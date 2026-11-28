@@ -188,7 +188,7 @@
 					"item": "text",
 					"key": "auth.whitelist",
 					"kind": "list",
-					"label": "IP whitelist (CIDR)"
+					"label": "Addresses signed in as Admin"
 				}
 			],
 			"id": "auth",

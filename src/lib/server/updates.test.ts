@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { latest, newer } from './updates.js';
+import { RELEASE_NOTES } from '#lib/docs.js';
 
 describe('update check', () => {
 	it('compares versions as numbers', () => {
@@ -21,11 +22,9 @@ describe('update check', () => {
 			return new Response(JSON.stringify({ tag_name: 'v0.1.90', html_url: 'https://x/r' }));
 		}) as typeof fetch;
 		expect(await latest(get, 1)).toEqual({
-			core: { version: '0.1.90', url: 'https://x/r' },
-			app: {
-				version: '0.1.12',
-				url: 'https://github.com/homeCore-io/hc-web-svelte/tree/v0.1.12'
-			}
+			core: { version: '0.1.90', url: RELEASE_NOTES },
+			// What's new is the release notes, not a GitHub page.
+			app: { version: '0.1.12', url: RELEASE_NOTES }
 		});
 		expect(asked).toHaveLength(3);
 		await latest(get, 2);

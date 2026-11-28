@@ -17,5 +17,6 @@ export function newer(a: string, b: string): boolean {
 
 export interface Latest {
 	version: string;
+	/** What changed: the release notes. */
 	url: string;
 }

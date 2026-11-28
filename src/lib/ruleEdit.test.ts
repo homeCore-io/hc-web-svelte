@@ -3,6 +3,8 @@ import { DEVICES } from './fixtures/rules.js';
 import {
 	commandOf,
 	commandsOf,
+	groupedCommands,
+	paramField,
 	featuresOf,
 	ifChecks,
 	ifCondition,
@@ -38,6 +40,7 @@ import {
 	type VariantSpec
 } from './ruleEdit.js';
 import type { CoreDevice } from './devices.js';
+import type { Rule } from './ruleWords.js';
 
 const d = (id: string) => DEVICES.find((x) => x.device_id === id)!;
 const labels = (xs: { label: string }[]) => xs.map((x) => x.label);
@@ -146,6 +149,61 @@ describe('what a device can be told', () => {
 	});
 });
 
+test('a rotation step with no rotation stops the save', () => {
+	const r = {
+		id: 'r',
+		name: 'Music',
+		enabled: true,
+		trigger: 'ManualTrigger',
+		conditions: [],
+		actions: [{ enabled: true, action: { PlayFromRotation: { rotation_id: '' } } }]
+	} as unknown as Rule;
+	expect(problemsOf(r, () => true)).toContain('A step still needs its rotation chosen.');
+});
+
+describe('a long list of commands, grouped', () => {
+	test('what plays comes first, settings last', () => {
+		const speaker = {
+			device_id: 'sp',
+			name: 'Speaker',
+			plugin_id: 'plugin.sonos',
+			available: true,
+			attributes: { volume: 10 },
+			schema: {
+				attributes: { volume: { kind: 'integer', writable: true, min: 0, max: 100 } },
+				actions: [
+					{ id: 'pause', label: 'Pause', category: 'Playback' },
+					{ id: 'play_favorite', label: 'Play a favourite', category: 'Content' },
+					{ id: 'join', label: 'Group with…', category: 'Grouping' }
+				]
+			}
+		} as unknown as CoreDevice;
+		const g = groupedCommands(commandsOf(speaker));
+		expect(g.map((x) => x.group)).toEqual(['Content', 'Basics', 'Playback', 'Grouping']);
+	});
+});
+
+test('a list of plain names is a choice: a speaker’s favorites', () => {
+	const d = {
+		device_id: 'sp',
+		name: 'Speaker',
+		plugin_id: 'plugin.sonos',
+		available: true,
+		attributes: { available_favorites: ['ALT Radio', 'Jazz'] }
+	} as unknown as CoreDevice;
+	const f = paramField(
+		{
+			name: 'favorite',
+			kind: 'enum',
+			required: true,
+			options_from: { attribute: { attribute: 'available_favorites' } }
+		},
+		d
+	);
+	expect(f.kind).toBe('choice');
+	expect(f.kind === 'choice' && f.options.map((o) => o.value)).toEqual(['ALT Radio', 'Jazz']);
+});
+
 describe('if/otherwise asks', () => {
 	const checks = [
 		{ DeviceState: { device_id: 'zz_door_1', attribute: 'open', op: 'Eq', value: true } },
@@ -238,7 +296,8 @@ test('the rest of the vocabulary, as fields', () => {
 		testAt: false,
 		ifAnyCheck: false,
 		alertRules: false,
-		roomLights: false
+		roomLights: false,
+		rotations: false
 	});
 	expect(
 		featuresOf({

@@ -592,22 +592,27 @@ function chartFor(d: CoreDevice, s: Schema): DetailsView['chart'] {
 	return undefined;
 }
 
-function optionsFromList(list: unknown, labelKey = 'name', valueKey?: string): Option[] {
+export function optionsFromList(list: unknown, labelKey = 'name', valueKey?: string): Option[] {
 	if (!Array.isArray(list)) return [];
-	return list
-		.map((item): Option | undefined => {
-			if (typeof item === 'string' || typeof item === 'number')
-				return { value: String(item), label: String(item) };
-			if (item && typeof item === 'object') {
-				const o = item as Record<string, unknown>;
-				const value = o[valueKey ?? 'id'] ?? o.value ?? o[labelKey];
-				const label = o[labelKey] ?? value;
-				if (value === undefined) return undefined;
-				return { value: String(value), label: String(label) };
-			}
-			return undefined;
-		})
-		.filter((o): o is Option => o !== undefined);
+	return (
+		list
+			.map((item): Option | undefined => {
+				if (typeof item === 'string' || typeof item === 'number')
+					return { value: String(item), label: String(item) };
+				if (item && typeof item === 'object') {
+					const o = item as Record<string, unknown>;
+					const value = o[valueKey ?? 'id'] ?? o.value ?? o[labelKey];
+					const label = o[labelKey] ?? o.label ?? value;
+					if (value === undefined) return undefined;
+					return { value: String(value), label: String(label) };
+				}
+				return undefined;
+			})
+			.filter((o): o is Option => o !== undefined)
+			// Once each: Sonos lists two favourites of the same title (from two
+			// services) as the same value, which a keyed list can't show twice.
+			.filter((o, i, all) => all.findIndex((x) => x.value === o.value) === i)
+	);
 }
 
 function lineFor(a: Record<string, unknown>, s: Schema, name: string): string | undefined {

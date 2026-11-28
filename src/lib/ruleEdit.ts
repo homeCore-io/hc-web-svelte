@@ -10,6 +10,8 @@
  * (D13). Everything here is pure: a value in, a value out.
  */
 import { cap, words } from './card.js';
+import { PLAYS } from './rotations.js';
+import { optionsFromList } from './details.js';
 import { displayName, type AttributeSchema, type CoreDevice, type ParamSpec } from './devices.js';
 import { tagOf, type Rule } from './ruleWords.js';
 
@@ -54,6 +56,8 @@ export interface Features {
 	alertRules: boolean;
 	/** A rule can turn a room's lights off and back on (0.1.103). */
 	roomLights: boolean;
+	/** A rule can play from a rotation (0.1.130). */
+	rotations: boolean;
 }
 
 export function featuresOf(v: Vocabulary | null | undefined): Features {
@@ -67,7 +71,8 @@ export function featuresOf(v: Vocabulary | null | undefined): Features {
 		testAt: f.has('test_at'),
 		ifAnyCheck: f.has('if_any_check'),
 		alertRules: f.has('alert_rules'),
-		roomLights: (v?.actions ?? []).some((a) => a.tag === 'RoomOn')
+		roomLights: (v?.actions ?? []).some((a) => a.tag === 'RoomOn'),
+		rotations: (v?.actions ?? []).some((a) => a.tag === 'PlayFromRotation')
 	};
 }
 
@@ -481,6 +486,8 @@ export function stateOf(c: Json): { key: string; id: string; value?: number } | 
 export interface Command {
 	key: string;
 	label: string;
+	/** Where it sits in a long list: the plugin's category for an action ("Content"), else "Settings". */
+	group?: string;
 	fields: Field[];
 	build(v: Record<string, unknown>): Json;
 	/** The values a state for this command carries, or undefined if it isn't this command. */
@@ -492,14 +499,12 @@ export function paramField(p: ParamSpec, d: CoreDevice): Field {
 	const label = p.label ?? cap(words(p.name));
 	const from = typeof p.options_from === 'object' ? p.options_from.attribute : undefined;
 	if (from) {
+		// Read as the device's own page and core read it: plain values (a
+		// Sonos's favorites are names) as well as objects. Only objects were
+		// read here, so a speaker's favorites and playlists were a text box.
 		const list = d.attributes[from.attribute];
 		if (Array.isArray(list)) {
-			const options = list
-				.filter((x): x is Record<string, unknown> => x !== null && typeof x === 'object')
-				.map((x) => ({
-					value: String(x[from.value_key ?? 'value']),
-					label: String(x[from.label_key ?? 'label'] ?? x[from.value_key ?? 'value'])
-				}));
+			const options = optionsFromList(list, from.label_key, from.value_key);
 			if (options.length)
 				return {
 					kind: 'choice',
@@ -767,7 +772,33 @@ export function commandsOf(d: CoreDevice): Command[] {
 			}
 		});
 	}
+	const category = new Map((d.schema?.actions ?? []).map((a) => [`act:${a.id}`, a.category]));
+	for (const c of out)
+		c.group = c.key.startsWith('act:') ? (category.get(c.key) ?? 'More') : 'Basics';
 	return out;
+}
+
+/**
+ * A device's commands in groups for a list: the groups with something that
+ * plays first (a speaker's "Content", a WLED's "Presets"), then the rest of
+ * its actions as the plugin orders them, then its settings. A speaker has
+ * thirty commands; "play a playlist" was the twenty-third.
+ */
+export function groupedCommands(cmds: Command[]): { group: string; cmds: Command[] }[] {
+	const groups = new Map<string, Command[]>();
+	for (const c of cmds) {
+		const g = c.group ?? 'Basics';
+		groups.set(g, [...(groups.get(g) ?? []), c]);
+	}
+	const plays = (list: Command[]) => list.some((c) => PLAYS.test(c.key.replace(/^act:/, '')));
+	return [...groups]
+		.map(([group, list]) => ({ group, cmds: list }))
+		.sort(
+			(a, b) =>
+				Number(plays(b.cmds)) - Number(plays(a.cmds)) ||
+				// On, off and levels next: what most steps set.
+				Number(b.group === 'Basics') - Number(a.group === 'Basics')
+		);
 }
 
 /** Choice values are strings in a form; numbers stay numbers elsewhere. */
@@ -832,7 +863,17 @@ export type WhenKind =
 	'device' | 'time' | 'sun' | 'mode' | 'start' | 'every' | 'webhook' | 'alert' | 'other';
 export type CheckKind = 'device' | 'mode' | 'time' | 'any' | 'alert' | 'other';
 export type StepKind =
-	'device' | 'scene' | 'room' | 'wait' | 'notify' | 'if' | 'together' | 'mode' | 'alert' | 'other';
+	| 'device'
+	| 'scene'
+	| 'room'
+	| 'rotation'
+	| 'wait'
+	| 'notify'
+	| 'if'
+	| 'together'
+	| 'mode'
+	| 'alert'
+	| 'other';
 
 /** The kinds this homeCore offers: the alert ones need `alert_rules`, a room's lights `RoomOn`. */
 export const offered = <K extends { kind: string }>(
@@ -843,7 +884,9 @@ export const offered = <K extends { kind: string }>(
 	kinds.filter(
 		(k) =>
 			k.kind === current ||
-			((k.kind !== 'alert' || f.alertRules) && (k.kind !== 'room' || f.roomLights))
+			((k.kind !== 'alert' || f.alertRules) &&
+				(k.kind !== 'room' || f.roomLights) &&
+				(k.kind !== 'rotation' || f.rotations))
 	);
 
 export const WHEN_KINDS: { kind: WhenKind; label: string; sub: string }[] = [
@@ -875,6 +918,7 @@ export const STEP_KINDS: { kind: StepKind; label: string; sub: string }[] = [
 	{ kind: 'device', label: 'Set a device', sub: 'On, off, a level, whatever it takes' },
 	{ kind: 'scene', label: 'Run a scene', sub: 'One of homeCore’s scenes' },
 	{ kind: 'room', label: 'A room’s lights', sub: 'Off, or back on as they were' },
+	{ kind: 'rotation', label: 'Play from a rotation', sub: 'The next preset or playlist' },
 	{ kind: 'wait', label: 'Wait', sub: 'For a time' },
 	{ kind: 'if', label: 'If / otherwise', sub: 'Do one thing or another' },
 	{ kind: 'notify', label: 'Tell someone', sub: 'Through a notification channel' },
@@ -933,6 +977,7 @@ export function stepKindOf(a: Json): StepKind {
 	if (kind === 'Parallel') return 'together';
 	if (kind === 'SetMode') return 'mode';
 	if (kind === 'RoomOn' || kind === 'RoomOff') return 'room';
+	if (kind === 'PlayFromRotation' || kind === 'AdvanceRotation') return 'rotation';
 	if (ALERT_STEPS.has(kind)) return 'alert';
 	return 'other';
 }
@@ -1027,6 +1072,8 @@ export function newStep(kind: StepKind, firstScene = ''): Json {
 			return { SetMode: { mode_id: 'mode_night', command: 'On' } };
 		case 'room':
 			return { RoomOff: { room: '' } };
+		case 'rotation':
+			return { PlayFromRotation: { rotation_id: '' } };
 		case 'alert':
 			return { PressAlert: {} };
 		default:
@@ -1256,6 +1303,14 @@ export function problemsOf(r: Rule, has: (id: string) => boolean): string[] {
 	if (!(r.actions ?? []).length) out.push('It doesn’t do anything yet. Add a step.');
 	const ifs = JSON.stringify(r.actions ?? []).includes('"Conditional":{"condition":""');
 	if (ifs) out.push('An if/otherwise doesn’t ask anything yet.');
+	// homeCore reads a rotation by its id, and an empty one is no id at all:
+	// the save failed with homeCore's words for that, not these.
+	if (
+		/"(PlayFromRotation|AdvanceRotation)":\{[^}]*"rotation_id":""/.test(
+			JSON.stringify(r.actions ?? [])
+		)
+	)
+		out.push('A step still needs its rotation chosen.');
 	return out;
 }
 

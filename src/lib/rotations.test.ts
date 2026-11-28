@@ -170,4 +170,12 @@ describe('rotations', () => {
 			})
 		).toBe('2 choices · shuffled · new every week');
 	});
+
+	it('lists a title the device has twice once', () => {
+		const twice = {
+			...sonos,
+			attributes: { available_favorites: ['BBC Radio 1', 'BBC Radio 1'], available_playlists: [] }
+		} as unknown as CoreDevice;
+		expect(choiceSources(twice)[0]!.options.map((o) => o.value)).toEqual(['BBC Radio 1']);
+	});
 });

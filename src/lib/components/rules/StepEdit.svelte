@@ -391,13 +391,20 @@
 			value={tag}
 			onchange={(v) => onchange({ [String(v)]: { rotation_id: f.rotation_id ?? '' } })}
 		/>
-		{#if tag === 'PlayFromRotation' && playOn.length}
+		<!-- Shown while it names one too, to be cleared, when the list can't be made. -->
+		{#if tag === 'PlayFromRotation' && (playOn.length || f.device_id)}
 			<FieldInput
 				field={{
 					kind: 'choice',
 					name: 'device_id',
 					label: 'On',
-					options: [{ value: 'own', label: 'its own device' }, ...playOn]
+					options: [
+						{ value: 'own', label: 'its own device' },
+						...playOn,
+						...(f.device_id && !playOn.some((o) => o.value === f.device_id)
+							? [{ value: f.device_id, label: f.device_id }]
+							: [])
+					]
 				}}
 				value={f.device_id ?? 'own'}
 				onchange={(v) => set('device_id', v === 'own' ? undefined : v)}

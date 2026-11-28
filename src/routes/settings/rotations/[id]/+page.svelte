@@ -6,7 +6,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { page } from '$app/state';
-	import { goto } from '$app/navigation';
+	import { beforeNavigate, goto } from '$app/navigation';
 	import ChevronUp from '@lucide/svelte/icons/chevron-up';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import X from '@lucide/svelte/icons/x';
@@ -41,6 +41,7 @@
 	import { heading } from '#lib/heading.svelte.js';
 	import { ask } from '#lib/confirm.svelte.js';
 	import type { Option } from '#lib/details.js';
+	import { radioKeys } from '#lib/radios.js';
 
 	const id = $derived(page.params.id ?? 'new');
 	const isNew = $derived(id === 'new');
@@ -120,6 +121,8 @@
 		const i = chosenIndex(s, o);
 		choices =
 			i >= 0 ? choices.filter((_, j) => j !== i) : [...choices, { command: commandFor(s, o) }];
+		// The rows below are by place: one taken out moves the open one on.
+		if (i >= 0) openWhen = null;
 	}
 	function move(i: number, by: number) {
 		const j = i + by;
@@ -129,19 +132,30 @@
 		choices = next;
 		openWhen = null;
 	}
-	/** Whether the device still lists it (else it is skipped when it comes round). */
-	const stillThere = (c: RotationChoice) =>
-		!sources.some((s) => s.action.id === c.command.action) ||
-		sources.some((s) => s.options.some((o) => isChoice(c, s, o)));
+	/**
+	 * Whether the device still lists it (else it is skipped when it comes
+	 * round). An empty list is one it hasn't filled in yet — a Sonos starting
+	 * up — and says nothing is gone, as homeCore reads it.
+	 */
+	const stillThere = (c: RotationChoice) => {
+		const from = sources.filter((s) => s.action.id === c.command.action);
+		return (
+			from.length === 0 ||
+			from.every((s) => s.options.length === 0) ||
+			from.some((s) => s.options.some((o) => isChoice(c, s, o)))
+		);
+	};
 
-	async function changeDevice(next: string) {
+	async function changeDevice(select: HTMLSelectElement) {
+		const next = select.value;
 		if (choices.length && next !== deviceId) {
 			const yes = await ask({
 				title: 'Choose for another device?',
 				body: 'Its choices are for this one, so they go.',
 				go: 'Change device'
 			});
-			if (!yes) return;
+			// Declined: the list shows the device it still is.
+			if (!yes) return void (select.value = deviceId);
 			choices = [];
 		}
 		deviceId = next;
@@ -155,6 +169,13 @@
 			.sort((a, b) => a.name.localeCompare(b.name))
 	);
 	const modeName = (id: string) => modes.find((m) => m.id === id)?.name ?? id;
+	/** The modes to tick for a choice: every mode, and any it names that is gone, to untick. */
+	const modesFor = (w: ChoiceWhen) => [
+		...modes,
+		...(w.modes ?? [])
+			.filter((m) => !modes.some((x) => x.id === m))
+			.map((m) => ({ id: m, name: `${m} (gone)` }))
+	];
 	let openWhen = $state<number | null>(null);
 	function setWhen(i: number, change: (w: ChoiceWhen) => ChoiceWhen) {
 		const next = [...choices];
@@ -181,28 +202,73 @@
 				? 'Choose a device.'
 				: choices.length === 0
 					? 'Choose at least one thing for it to play.'
-					: pace === 'schedule' && !cronLooksRight(cron)
-						? 'A schedule has six parts, seconds first: 0 0 */2 * * * is every two hours.'
-						: null
+					: choices.some(
+								(c) => c.only_when?.between && c.only_when.between.start === c.only_when.between.end
+						  )
+						? 'A choice’s “between” starts and ends at the same time, so it would never play.'
+						: pace === 'schedule' && !cronLooksRight(cron)
+							? 'A schedule has six parts, seconds first: 0 0 */2 * * * is every two hours.'
+							: null
 	);
+
+	const draft = $derived({ name: name.trim(), device_id: deviceId, choices, order, advance });
+	/** Whether there is anything here that isn't saved. */
+	const dirty = $derived(
+		isNew
+			? draft.name !== '' || choices.length > 0
+			: !!saved &&
+					stable(draft) !==
+						stable({
+							name: saved.name,
+							device_id: saved.device_id,
+							choices: saved.choices,
+							order: saved.order,
+							advance: saved.advance
+						})
+	);
+	/** Set on the way out after a save or delete, which the leave check lets by. */
+	let leaving = false;
+	beforeNavigate((nav) => {
+		if (!dirty || leaving || nav.to === null) return;
+		nav.cancel();
+		// Closing the tab: the browser asks; a page can't.
+		if (nav.type === 'leave') return;
+		const to = nav.to.url;
+		void ask({
+			title: 'Leave without saving?',
+			body: 'Your changes to this rotation haven’t been saved.',
+			go: 'Leave',
+			stay: 'Keep editing',
+			danger: true
+		}).then((yes) => {
+			if (!yes) return;
+			leaving = true;
+			void goto(`${to.pathname}${to.search}${to.hash}`);
+		});
+	});
 
 	async function save() {
 		if (problem) return void (note = problem);
 		busy = true;
-		const r = await rotations.save(isNew ? null : id, {
-			name: name.trim(),
-			device_id: deviceId,
-			choices,
-			order,
-			advance
-		});
+		const r = await rotations.save(isNew ? null : id, draft);
 		busy = false;
 		if (typeof r === 'string') return void (note = r);
 		note = 'Saved.';
 		if (isNew) {
 			filled = r.id;
-			void goto(`/settings/rotations/${r.id}`, { replace: true });
+			leaving = true;
+			await goto(`/settings/rotations/${r.id}`, { replace: true });
+			leaving = false;
 		}
+	}
+
+	/** JSON with its keys in order, to compare a draft with what's saved. */
+	function stable(v: unknown): string {
+		return JSON.stringify(v, (_, x) =>
+			x && typeof x === 'object' && !Array.isArray(x)
+				? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a.localeCompare(b)))
+				: x
+		);
 	}
 
 	async function tryIt() {
@@ -221,13 +287,17 @@
 		});
 		if (!yes) return;
 		const r = await rotations.remove(id);
-		if (r === true) void goto('/settings/rotations');
-		else note = r;
+		if (r === true) {
+			leaving = true;
+			void goto('/settings/rotations');
+		} else note = r;
 	}
 </script>
 
 {#if !session.can('automations:write')}
 	<p class="quiet">Making rotations is for those who may change automations.</p>
+{:else if !isNew && rotations.loaded && !saved && rotations.failed}
+	<p class="quiet">{rotations.failed} <a href="/settings/rotations">All rotations</a></p>
 {:else if !isNew && rotations.loaded && !saved}
 	<p class="quiet">This rotation is gone. <a href="/settings/rotations">All rotations</a></p>
 {:else}
@@ -239,7 +309,7 @@
 
 		<label class="field">
 			<span>Device</span>
-			<select value={deviceId} onchange={(e) => changeDevice(e.currentTarget.value)}>
+			<select value={deviceId} onchange={(e) => changeDevice(e.currentTarget)}>
 				<option value="" disabled>Choose a device…</option>
 				{#each candidates as c (c.d.device_id)}
 					<option value={c.d.device_id}>{c.name}{c.room ? ` · ${c.room}` : ''}</option>
@@ -325,12 +395,13 @@
 							>
 							{#if openWhen === i}
 								{@const w = c.only_when ?? {}}
+								{@const ms = modesFor(w)}
 								<div class="whenedit">
-									{#if modes.length}
+									{#if ms.length}
 										<div class="wrow">
 											<span class="wk">When</span>
 											<div class="chips">
-												{#each modes as m (m.id)}
+												{#each ms as m (m.id)}
 													<button
 														type="button"
 														aria-pressed={w.modes?.includes(m.id) ?? false}
@@ -414,12 +485,13 @@
 
 		<section>
 			<h2>Order</h2>
-			<div class="seg" role="radiogroup" aria-label="Order">
+			<div class="seg" role="radiogroup" aria-label="Order" tabindex="-1" onkeydown={radioKeys}>
 				{#each ORDERS as o (o.value)}
 					<button
 						type="button"
 						role="radio"
 						aria-checked={order === o.value}
+						tabindex={order === o.value ? 0 : -1}
 						onclick={() => (order = o.value)}>{o.label}</button
 					>
 				{/each}
@@ -429,23 +501,26 @@
 
 		<section>
 			<h2>Moves on</h2>
-			<div class="seg" role="radiogroup" aria-label="Moves on">
+			<div class="seg" role="radiogroup" aria-label="Moves on" tabindex="-1" onkeydown={radioKeys}>
 				<button
 					type="button"
 					role="radio"
 					aria-checked={pace === 'each_use'}
+					tabindex={pace === 'each_use' ? 0 : -1}
 					onclick={() => (pace = 'each_use')}>Each time</button
 				>
 				<button
 					type="button"
 					role="radio"
 					aria-checked={pace === 'every'}
+					tabindex={pace === 'every' ? 0 : -1}
 					onclick={() => (pace = 'every')}>Every so often</button
 				>
 				<button
 					type="button"
 					role="radio"
 					aria-checked={pace === 'schedule'}
+					tabindex={pace === 'schedule' ? 0 : -1}
 					onclick={() => (pace = 'schedule')}>On a schedule</button
 				>
 			</div>
@@ -482,7 +557,9 @@
 		<div class="actions">
 			<button type="button" class="primary" disabled={busy} onclick={save}>Save</button>
 			{#if !isNew && session.mayUse}
-				<button type="button" class="btn" disabled={busy} onclick={tryIt}>Play now</button>
+				<button type="button" class="btn" disabled={busy} onclick={tryIt}
+					>{dirty ? 'Play as saved' : 'Play now'}</button
+				>
 			{/if}
 			{#if !isNew}
 				<button type="button" class="btn danger" disabled={busy} onclick={remove}>Delete</button>

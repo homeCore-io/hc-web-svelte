@@ -57,4 +57,42 @@ describe('rotations, kept current', () => {
 		await vi.waitFor(() => expect(get.mock.calls.length).toBe(before + 1));
 		await vi.waitFor(() => expect(rotations.byId('c')).toBeDefined());
 	});
+
+	it('a refetch answering after a removal doesn’t bring it back', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(() => Promise.resolve(json([rot('e', 'One')])))
+		);
+		await rotations.load();
+		let answer: (r: Response) => void = () => {};
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(() => new Promise<Response>((r) => (answer = r)))
+		);
+		frame?.({ type: 'rotation_advanced', rotation_id: 'e' });
+		frame?.({ type: 'rotation_removed', rotation_id: 'e' });
+		answer(json(rot('e', 'Two')));
+		await new Promise((r) => setTimeout(r, 0));
+		expect(rotations.byId('e')).toBeUndefined();
+	});
+
+	it('of two refetches, the later asked is what stays', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(() => Promise.resolve(json([rot('f', 'One')])))
+		);
+		await rotations.load();
+		const answers: ((r: Response) => void)[] = [];
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(() => new Promise<Response>((r) => answers.push(r)))
+		);
+		frame?.({ type: 'rotation_advanced', rotation_id: 'f' });
+		frame?.({ type: 'rotation_advanced', rotation_id: 'f' });
+		answers[1]!(json(rot('f', 'Three')));
+		await new Promise((r) => setTimeout(r, 0));
+		answers[0]!(json(rot('f', 'Two')));
+		await new Promise((r) => setTimeout(r, 0));
+		expect(rotations.byId('f')?.now?.current_name).toBe('Three');
+	});
 });

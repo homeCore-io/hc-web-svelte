@@ -112,14 +112,17 @@ class Rotations {
 		return r.data as { current_name: string };
 	}
 
-	#put(r: Rotation): void {
-		this.#touched.set(r.id, ++this.#seq);
+	/** `r` as read at `at`: when it was asked for, so an older answer can tell. */
+	#put(r: Rotation, at = ++this.#seq): void {
+		this.#touched.set(r.id, at);
 		this.list = sorted([...this.list.filter((x) => x.id !== r.id), r]);
 	}
 
 	async #refetch(id: string): Promise<void> {
+		const asked = ++this.#seq;
 		const r = await call(`/api/v1/rotations/${encodeURIComponent(id)}`);
-		if (r.ok) this.#put(r.data as Rotation);
+		// Changed or removed since it asked: what it read is older.
+		if (r.ok && (this.#touched.get(id) ?? 0) < asked) this.#put(r.data as Rotation, asked);
 	}
 
 	#follow(): void {

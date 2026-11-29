@@ -58,7 +58,16 @@
 	}
 	onMount(() => {
 		void load();
-		void loadRegistry().then((r) => (r.ok ? (registry = r.data.plugins) : (noRegistry = r.error)));
+		// Read again now and then, and on coming back to the tab, so a version
+		// published while the page was open shows up without a reload.
+		const readRegistry = () =>
+			void loadRegistry().then((r) =>
+				r.ok ? (registry = r.data.plugins) : (noRegistry = r.error)
+			);
+		readRegistry();
+		const regEvery = setInterval(readRegistry, 5 * 60_000);
+		const onShow = () => document.visibilityState === 'visible' && readRegistry();
+		document.addEventListener('visibilitychange', onShow);
 		if (session.can('plugins:write'))
 			void loadRuntimes().then((r) => {
 				if (r.ok) runtimes = r.data.runtimes.length;
@@ -87,6 +96,8 @@
 		return () => {
 			stop();
 			clearInterval(every);
+			clearInterval(regEvery);
+			document.removeEventListener('visibilitychange', onShow);
 		};
 	});
 

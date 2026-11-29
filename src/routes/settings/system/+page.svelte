@@ -57,6 +57,7 @@
 	} from '#lib/systemAdmin.js';
 	import { loadStatus as loadPlugins } from '#lib/pluginAdmin.js';
 	import { newer, type Latest } from '#lib/updates.js';
+	import { RELEASE_NOTES } from '#lib/docs.js';
 
 	let status = $state<Status | null>(null);
 	let failed = $state<string | null>(null);
@@ -462,9 +463,7 @@
 			{#each extra as [k, v] (k)}<span>{k} <strong class="mono">{v}</strong></span>{/each}
 			<span>time zone <strong>{status.timezone}</strong></span>
 			<span class="grow"></span>
-			<a href="https://homecore-io.github.io/docs/release-notes" target="_blank" rel="noreferrer"
-				>Release notes</a
-			>
+			<a href={RELEASE_NOTES} target="_blank" rel="noreferrer">Release notes</a>
 		</section>
 		{#if coreNew || appNew}
 			<p class="banner info" role="status">

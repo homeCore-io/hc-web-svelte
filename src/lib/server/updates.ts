@@ -5,6 +5,7 @@
  */
 
 import { newer, type Latest } from '#lib/updates.js';
+import { RELEASE_NOTES } from '#lib/docs.js';
 export { newer };
 
 const REPOS = { core: 'homeCore-io/homeCore', app: 'homeCore-io/hc-web-svelte' } as const;
@@ -29,9 +30,8 @@ export async function latest(get: typeof fetch = fetch, now = Date.now()): Promi
 					});
 				const res = await ask('releases/latest');
 				if (res.ok) {
-					const r = (await res.json()) as { tag_name?: string; html_url?: string };
-					if (r.tag_name)
-						data[k] = { version: r.tag_name.replace(/^v/, ''), url: r.html_url ?? '' };
+					const r = (await res.json()) as { tag_name?: string };
+					if (r.tag_name) data[k] = { version: r.tag_name.replace(/^v/, ''), url: RELEASE_NOTES };
 					return;
 				}
 				// A repo that tags its releases without publishing them on GitHub.
@@ -45,7 +45,7 @@ export async function latest(get: typeof fetch = fetch, now = Date.now()): Promi
 				if (top)
 					data[k] = {
 						version: top.replace(/^v/, ''),
-						url: `https://github.com/${REPOS[k]}/tree/${top}`
+						url: RELEASE_NOTES
 					};
 			} catch {
 				// No internet is fine: there's simply nothing to say.

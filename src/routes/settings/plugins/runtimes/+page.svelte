@@ -22,6 +22,7 @@
 		loadInterpreters,
 		loadKinds,
 		loadPlacements,
+		loadRegistry,
 		loadRuntimes,
 		openBroker,
 		removeRuntime,
@@ -45,6 +46,8 @@
 		runtimeState,
 		seriesName
 	} from '#lib/runtimes.js';
+	import { compareVersions, latestOf, type RegistryPlugin } from '#lib/plugins.js';
+	import { core } from '#lib/core.svelte.js';
 
 	$effect(() => heading.show('Plugin runtimes', { href: '/settings/plugins', label: 'Plugins' }));
 
@@ -75,9 +78,19 @@
 	}
 	/** Read from the registry, so less often than the rest. */
 	async function loadInterpreterUses() {
-		const r = await loadInterpreters();
+		const [r, g] = await Promise.all([loadInterpreters(), loadRegistry()]);
 		if (r.ok) interpreters = r.data;
+		if (g.ok) registry = g.data.plugins;
 	}
+	let registry = $state<RegistryPlugin[]>([]);
+	/** A newer version of a plugin placed here, that runs on this homeCore. */
+	const newerOf = (p: Placement) => {
+		const latest = latestOf(
+			registry.find((x) => x.id === p.plugin_id),
+			core.version
+		);
+		return latest && compareVersions(latest, p.version) > 0 ? latest : undefined;
+	};
 	onMount(() => {
 		void load();
 		void loadInterpreterUses();
@@ -523,10 +536,17 @@
 						{#if mine.length}
 							<ul>
 								{#each mine as p (p.plugin_id)}
+									{@const newer = newerOf(p)}
 									<li>
 										<a href={`/settings/plugins/${encodeURIComponent(p.plugin_id)}`}
 											>{pluginLabel(p.plugin_id)}</a
 										>
+										{#if newer}<a
+												class="upd"
+												href={`/settings/plugins/${encodeURIComponent(p.plugin_id)}`}
+												aria-label={`${pluginLabel(p.plugin_id)}: update to ${newer}`}
+												>Update to {newer}</a
+											>{/if}
 										<span class="mono quiet">{p.version}</span>
 										{#if p.interpreter}<span class="quiet py-ver"
 												>{interpreterName(p.interpreter)}</span
@@ -837,6 +857,15 @@
 		font-weight: 700;
 		color: var(--ink);
 		text-decoration: none;
+	}
+	/* A newer version in the registry: opens the plugin's page, which updates it. */
+	.plugins li a.upd {
+		flex: none;
+		padding: 2px 8px;
+		border-radius: 10px;
+		background: var(--lit-bg);
+		color: var(--lit-ink);
+		font-size: 12px;
 	}
 	.pill {
 		display: inline-flex;

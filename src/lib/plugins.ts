@@ -20,6 +20,40 @@ export interface Notice {
 	remedy?: string;
 }
 
+export interface HealthProblem {
+	code: string;
+	state: 'failing' | 'degraded' | 'ok';
+	message: string;
+	remedy?: string;
+	/** `homecore` for what core found; `plugin` repeats one of its notices. */
+	source: string;
+	/** `knocked_off`: how many times in the last 5 minutes. */
+	count?: number;
+	since?: string;
+}
+
+export interface PluginHealth {
+	state: 'failing' | 'degraded' | 'ok';
+	problems: HealthProblem[];
+}
+
+/**
+ * Everything to tell a person about a plugin: its own notices, then what
+ * homeCore found that the plugin can't say itself (being knocked off the
+ * broker, not running), shown the same way.
+ */
+export function noticesOf(p: Pick<PluginRecord, 'notices' | 'health'>): Notice[] {
+	const found = (p.health?.problems ?? [])
+		.filter((x) => x.source === 'homecore')
+		.map((x): Notice => ({
+			level: x.state === 'failing' ? 'error' : 'warning',
+			code: `homecore.${x.code}`,
+			message: x.message,
+			remedy: x.remedy
+		}));
+	return [...found, ...(p.notices ?? [])];
+}
+
 /**
  * What a finished action handed back, as lines a person reads: each field
  * of an object by its name; a list by how many; nested objects as JSON.
@@ -113,6 +147,8 @@ export interface PluginRecord {
 	installed_version?: string;
 	supports_management: boolean;
 	notices?: Notice[];
+	/** Whether it can do its job, as homeCore works it out (core 0.1.132+). */
+	health?: PluginHealth;
 	capabilities?: { actions?: PluginAction[] };
 	config_descriptor?: unknown;
 }
@@ -285,9 +321,7 @@ export function rowsOf(
 	return list
 		.map((p) => {
 			const r = registry.find((x) => x.id === p.plugin_id);
-			const notices = [...(p.notices ?? [])].sort(
-				(a, b) => NOTICE_RANK[a.level] - NOTICE_RANK[b.level]
-			);
+			const notices = [...noticesOf(p)].sort((a, b) => NOTICE_RANK[a.level] - NOTICE_RANK[b.level]);
 			return {
 				id: p.plugin_id,
 				name: knownPluginName(p.plugin_id) ?? r?.name ?? pluginLabel(p.plugin_id),

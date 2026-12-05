@@ -15,6 +15,7 @@ import {
 	paramDefaults,
 	paramFields,
 	rowsOf,
+	noticesOf,
 	runAfter,
 	startRun,
 	stateOf,
@@ -144,6 +145,30 @@ describe('how it is, in words', () => {
 			['Hue', '0.1.17', 'Bridge unreachable'],
 			['YoLink', undefined, undefined]
 		]);
+	});
+
+	test('what homeCore found about a plugin shows first, beside its own notices', () => {
+		const p = rec({
+			notices: [{ level: 'warning', code: 'no_rooms', message: 'No rooms' }],
+			health: {
+				state: 'failing',
+				problems: [
+					{
+						code: 'knocked_off',
+						state: 'failing',
+						message: 'Keeps being knocked off homeCore',
+						remedy: 'Stop the other copy.',
+						source: 'homecore'
+					},
+					{ code: 'no_rooms', state: 'degraded', message: 'No rooms', source: 'plugin' }
+				]
+			}
+		});
+		expect(noticesOf(p).map((n) => [n.level, n.code])).toEqual([
+			['error', 'homecore.knocked_off'],
+			['warning', 'no_rooms']
+		]);
+		expect(rowsOf([p], REGISTRY, NOW)[0]?.notice?.message).toBe('Keeps being knocked off homeCore');
 	});
 
 	test('the list counts the devices homeCore holds, as a plugin’s page does', () => {

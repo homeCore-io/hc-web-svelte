@@ -35,6 +35,32 @@ export interface HealthProblem {
 export interface PluginHealth {
 	state: 'failing' | 'degraded' | 'ok';
 	problems: HealthProblem[];
+	/** What homeCore did about it by itself, in the last 24 hours (core 0.1.133). */
+	remediation?: Remediation;
+}
+
+/** homeCore restarting a plugin by itself, and whether that helped (core 0.1.133). */
+export interface Remediation {
+	last_restart_at: string;
+	reason: string;
+	result: 'restart_failed' | 'checking' | 'knock_offs_stopped' | 'knock_offs_continued' | string;
+}
+
+/**
+ * Which running copy of a plugin sent its latest heartbeat, and how its
+ * connection has gone (core 0.1.133). Every field is the plugin's to send:
+ * one on an older SDK sends none.
+ */
+export interface PluginInstance {
+	instance_id?: string;
+	pid?: number;
+	connects?: number;
+	replaced?: number;
+	dropped_commands?: number;
+	diagnostics?: Record<string, unknown>;
+	last_heartbeat_at?: string;
+	/** Every copy heard from lately: more than one is two processes under one id. */
+	copies?: { instance_id: string; pid?: number; first_seen: string; last_seen: string }[];
 }
 
 /**
@@ -149,6 +175,8 @@ export interface PluginRecord {
 	notices?: Notice[];
 	/** Whether it can do its job, as homeCore works it out (core 0.1.132+). */
 	health?: PluginHealth;
+	/** Its running copy, as its heartbeat says (core 0.1.133). */
+	instance?: PluginInstance;
 	capabilities?: { actions?: PluginAction[] };
 	config_descriptor?: unknown;
 }

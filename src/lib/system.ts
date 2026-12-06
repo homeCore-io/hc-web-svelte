@@ -249,6 +249,22 @@ export function eventRow(e: Json, house: EventHouse): EventRow | undefined {
 				words: [p('Sent to '), s(name(e.device_id, e.device_name)), p(`: ${cmd}`)]
 			};
 		}
+		case 'device_command_unconfirmed': {
+			// A command nothing was seen to act on: no state change and no
+			// reply within 5 s, or the plugin said it failed.
+			const failed = e.status === 'failed';
+			return {
+				...base,
+				key: `u:${e.device_id}`,
+				kind: 'warn',
+				words: [
+					p(failed ? 'Command to ' : 'Nothing happened after a command to '),
+					s(name(e.device_id, e.device_name)),
+					p(failed ? ` failed: ${e.message}` : ` (${e.message})`)
+				],
+				href: `/settings/devices/${encodeURIComponent(e.device_id)}`
+			};
+		}
 		case 'scene_activated':
 			return {
 				...base,
@@ -662,6 +678,14 @@ export function auditWords(a: AuditEntry): { t: string; strong?: boolean }[] {
 				: [who, p(' couldn’t put a restored backup in place')];
 		case 'system.restart_requested':
 			return [who, p(' restarted homeCore')];
+		case 'broker.deny_added':
+			return name
+				? [who, p(' refused '), s(name), p(' at the broker')]
+				: [who, p(' refused a connection at the broker')];
+		case 'broker.deny_removed':
+			return name
+				? [who, p(' let '), s(name), p(' connect to the broker again')]
+				: [who, p(' removed a broker refusal')];
 		case 'notify.test':
 			return [who, p(' sent a test notification')];
 		case 'api_key.created':

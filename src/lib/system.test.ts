@@ -77,6 +77,33 @@ describe('events, in words', () => {
 		expect(eventRow({ type: 'plugin_heartbeat' }, house)).toBeUndefined();
 	});
 
+	it('says when a command was not seen to work, and when it failed', () => {
+		const nothing = eventRow(
+			{
+				type: 'device_command_unconfirmed',
+				device_id: 'fan',
+				status: 'unconfirmed',
+				message: 'no state change followed within 5 s'
+			},
+			house
+		)!;
+		expect(text(nothing.words)).toBe(
+			'Nothing happened after a command to Exhaust Fan (no state change followed within 5 s)'
+		);
+		expect(nothing.kind).toBe('warn');
+		expect(nothing.href).toBe('/settings/devices/fan');
+		const failed = eventRow(
+			{
+				type: 'device_command_unconfirmed',
+				device_id: 'plug',
+				status: 'failed',
+				message: 'bridge unreachable'
+			},
+			house
+		)!;
+		expect(text(failed.words)).toBe('Command to Office AC failed: bridge unreachable');
+	});
+
 	it('says what was added, renamed, removed or put right — and anything new by its name', () => {
 		const say = (e: Record<string, unknown>) => text(eventRow(e, house)!.words);
 		expect(
@@ -154,6 +181,20 @@ describe('the audit, in words', () => {
 		result: 'success',
 		detail: {},
 		...over
+	});
+
+	it('says who refused a connection at the broker, and who let it back', () => {
+		const deny = (event_type: string, name?: string) =>
+			text(
+				auditWords(entry({ event_type, target_kind: 'broker_deny', detail: name ? { name } : {} }))
+			);
+		expect(deny('broker.deny_added', 'plugin.hue from 10.0.0.5')).toBe(
+			'admin refused plugin.hue from 10.0.0.5 at the broker'
+		);
+		expect(deny('broker.deny_removed', 'plugin.hue')).toBe(
+			'admin let plugin.hue connect to the broker again'
+		);
+		expect(deny('broker.deny_added')).toBe('admin refused a connection at the broker');
 	});
 
 	it('puts who did what to what as a sentence', () => {

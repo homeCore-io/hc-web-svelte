@@ -15,6 +15,7 @@
 	import type { AlertIgnore } from '#lib/alerts.js';
 	import { onMount } from 'svelte';
 	import { session } from '#lib/me.svelte.js';
+	import { core } from '#lib/core.svelte.js';
 	import { houseUnits } from '#lib/houseUnits.svelte.js';
 	import type { TemperatureUnit } from '#lib/units.js';
 	import { clock } from '#lib/clock.svelte.js';
@@ -147,6 +148,9 @@
 		href?: string;
 		bad?: boolean;
 	}
+	// Diagnostics (`GET /diagnostics`) came in core 0.1.133, for admins.
+	const diagnosable = $derived(session.isAdmin && core.since('0.1.133'));
+
 	const tiles = $derived.by((): Tile[] => {
 		if (!status) return [];
 		const due = backupDue(status.last_backup_at, clock.now);
@@ -165,6 +169,18 @@
 				href: '/settings/plugins',
 				bad: !!plugins && (plugins.running < plugins.all || plugins.trouble > 0)
 			},
+			// Something needs a look: everything homeCore finds wrong, in one place.
+			...(diagnosable && plugins && (plugins.running < plugins.all || plugins.trouble > 0)
+				? [
+						{
+							label: 'Diagnostics',
+							value: 'What’s wrong',
+							detail: 'Plugins, the broker, commands and rules, in one place',
+							href: '/settings/system/diagnostics',
+							bad: true
+						}
+					]
+				: []),
 			{
 				label: 'Devices',
 				value: String(devices.loaded ? deviceList.length : status.devices_total),
@@ -316,6 +332,7 @@
 			<a class="plain" href="/settings/logs?from=system">Logs</a>
 			<a class="plain" href="/settings/events?from=system">Events</a>
 			<a class="plain" href="/settings/audit?from=system">Audit</a>
+			{#if diagnosable}<a class="plain" href="/settings/system/diagnostics">Diagnostics</a>{/if}
 			<span class="grow"></span>
 			<button class="plain" onclick={restartNow} disabled={restarting === 'Restarting…'}
 				>Restart homeCore…</button

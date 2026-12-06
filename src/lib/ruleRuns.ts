@@ -51,11 +51,67 @@ export interface Record_ {
 		description: string;
 		outcome: { status: 'ok' | 'error' | 'skipped' | 'warning'; message?: string };
 		duration_ms: number;
+		/**
+		 * How the commands it sent to plugins' devices settled (core 0.1.133):
+		 * `pending` for up to 5 s after the run, then the record is updated —
+		 * `unconfirmed` comes with a `warning`, `failed` with an `error`.
+		 * Absent when it sent no such command.
+		 */
+		confirmation?: Confirmation;
 	}[];
 	eval_ms: number;
 }
 
-export type Tone = 'good' | 'quiet' | 'bad' | 'muted';
+export type Confirmation = 'pending' | 'confirmed' | 'unconfirmed' | 'failed';
+
+/** `warn`: done, but it may not have worked; `pending`: still waiting to hear. */
+export type Tone = 'good' | 'quiet' | 'bad' | 'muted' | 'warn' | 'pending';
+
+type Step = Record_['actions'][number];
+
+/** A step's outcome in a few words, and its tone. */
+export function stepMark(a: Step, gone = false): { mark: string; tone: Tone } {
+	const { status, message } = a.outcome;
+	if (status === 'error')
+		return {
+			mark:
+				a.confirmation === 'failed'
+					? `the device’s plugin says it failed${message ? `: ${message}` : ''}`
+					: `failed${message ? `: ${message}` : ''}`,
+			tone: 'bad'
+		};
+	if (status === 'skipped') return { mark: 'skipped', tone: 'muted' };
+	if (status === 'warning')
+		return {
+			mark:
+				message ??
+				(a.confirmation === 'unconfirmed'
+					? 'sent, but the device didn’t answer within 5 s'
+					: 'sent, but it may not arrive'),
+			tone: 'warn'
+		};
+	if (gone) return { mark: 'sent to no such device', tone: 'bad' };
+	if (a.confirmation === 'pending')
+		return { mark: 'sent, waiting for the device', tone: 'pending' };
+	return {
+		mark: a.confirmation === 'confirmed' ? 'done, the device answered' : 'done',
+		tone: 'good'
+	};
+}
+
+/** Whether a run still waits to hear whether its commands worked. */
+export const stillPending = (r: Record_) => r.actions.some((a) => a.confirmation === 'pending');
+
+/** How long after a run it's worth looking again for its devices' word. */
+export const PENDING_WATCH_MS = 30_000;
+
+/**
+ * Whether to look at the history again for a run still waiting: only one
+ * younger than {@link PENDING_WATCH_MS}. homeCore settles it within 5 s; one
+ * still `pending` long after won't change by asking again.
+ */
+export const worthWatching = (records: Record_[], now = Date.now()) =>
+	records.some((r) => stillPending(r) && now - Date.parse(r.timestamp) < PENDING_WATCH_MS);
 
 /** What a check found: "20:13" for a time, else the value in words. */
 export function actualText(v: unknown): string {
@@ -165,26 +221,7 @@ export function runOf(h: House, rule: Rule, r: Record_): Run {
 		const step = rule.actions?.[a.index];
 		const words = step ? stepOf(h, step.action).words : [{ t: a.description }];
 		const gone = words.some((b) => b.missing);
-		lines.push({
-			label: `Step ${a.index + 1}`,
-			words,
-			mark:
-				a.outcome.status === 'error'
-					? `failed${a.outcome.message ? `: ${a.outcome.message}` : ''}`
-					: a.outcome.status === 'skipped'
-						? 'skipped'
-						: a.outcome.status === 'warning'
-							? (a.outcome.message ?? 'sent, but it may not arrive')
-							: gone
-								? 'sent to no such device'
-								: 'done',
-			tone:
-				a.outcome.status === 'error' || a.outcome.status === 'warning' || gone
-					? 'bad'
-					: a.outcome.status === 'skipped'
-						? 'muted'
-						: 'good'
-		});
+		lines.push({ label: `Step ${a.index + 1}`, words, ...stepMark(a, gone) });
 	}
 	const failedCheck = r.outcome.type === 'condition_failed' ? r.outcome.at_index : undefined;
 	const summary: Phrase = [...cause(h, rule, r)];
@@ -192,19 +229,31 @@ export function runOf(h: House, rule: Rule, r: Record_): Run {
 		summary.push({ t: ', but a check said no: ' }, ...checkPhrase(h, rule.conditions[failedCheck]));
 	else if (!ran) summary.push({ t: `: ${notRun(r).toLowerCase()}` });
 	const failed = r.actions.some((a) => a.outcome.status === 'error');
+	const pluginSaid = r.actions.some(
+		(a) => a.outcome.status === 'error' && a.confirmation === 'failed'
+	);
+	const unanswered = r.actions.some(
+		(a) => a.outcome.status === 'warning' && a.confirmation === 'unconfirmed'
+	);
 	const unsure = r.actions.some((a) => a.outcome.status === 'warning');
-	const bad = failed || unsure;
+	const waiting = stillPending(r);
 	return {
 		at: r.timestamp,
 		ran,
 		outcome: ran
 			? failed
-				? 'Ran, with a failure'
-				: unsure
-					? 'Ran, but a command may not arrive'
-					: 'Ran'
+				? pluginSaid
+					? 'Ran, but a device’s plugin says it failed'
+					: 'Ran, with a failure'
+				: unanswered
+					? 'Ran, but a device didn’t answer'
+					: unsure
+						? 'Ran, but a command may not arrive'
+						: waiting
+							? 'Ran, waiting for devices'
+							: 'Ran'
 			: (SKIP[r.outcome.type] ?? 'Didn’t run'),
-		tone: ran ? (bad ? 'bad' : 'good') : 'quiet',
+		tone: ran ? (failed ? 'bad' : unsure ? 'warn' : waiting ? 'pending' : 'good') : 'quiet',
 		summary,
 		lines
 	};

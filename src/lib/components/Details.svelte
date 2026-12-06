@@ -80,6 +80,8 @@
 	// readings and chart would say them twice.
 	const panelClimate = $derived(!!custom && !customFailed && kindOf(device) === 'thermostat');
 	const note = $derived(commands.notes[id]);
+	// homeCore sent the last command, but warned that its plugin isn't well.
+	const warning = $derived(commands.warnings[id]);
 	const room = $derived(roomOf(device, rooms.list));
 	// Offline, or someone who may only look: every control here is still.
 	const off = $derived(!device.available || !session.mayUse);
@@ -174,6 +176,7 @@
 			{#if card.waiting}<span class="working" aria-label="Waiting for the house"></span>{/if}
 			{[room?.name, note ?? card.stateLine].filter(Boolean).join(' · ')}
 		</p>
+		{#if warning}<p class="warning" role="status">{warning}</p>{/if}
 	</div>
 	{#if session.can('devices:write')}
 		<a
@@ -762,6 +765,12 @@
 	.title p.note {
 		color: var(--alert);
 		font-weight: 600;
+	}
+	.title p.warning {
+		display: block;
+		color: var(--lit-ink);
+		font-size: 13px;
+		line-height: 1.4;
 	}
 	.close {
 		color: inherit;

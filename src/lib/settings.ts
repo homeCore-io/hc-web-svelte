@@ -178,7 +178,7 @@ export const SETTINGS: SettingsItem[] = [
 		label: 'System',
 		group: 'system',
 		words:
-			'version health status uptime storage restart log level maintenance units temperature fahrenheit celsius region timezone zone',
+			'version health status uptime storage restart log level maintenance units temperature fahrenheit celsius region timezone zone diagnostics troubleshooting broker deny refuse',
 		detail: 'Version, health, storage'
 	}
 ];

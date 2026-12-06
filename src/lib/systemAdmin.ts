@@ -7,6 +7,13 @@
 import { putConfig, restart } from './config.js';
 import type { AuditEntry, LogLine } from './system.js';
 import type { Latest } from './updates.js';
+import {
+	denyBody,
+	type BrokerConnections,
+	type DenyEntry,
+	type DenyTarget,
+	type Diagnostics
+} from './diagnostics.js';
 
 export type Answer<T> =
 	{ ok: true; data: T } | { ok: false; error: string; status?: number; body?: unknown };
@@ -419,3 +426,17 @@ export const exportScenes = () => call<unknown>('GET', '/scenes/export');
 /** homeCore adds each as a new scene, whatever its id — so choose what to bring. */
 export const importScenes = (scenes: unknown[]) =>
 	call<{ imported: number }>('POST', '/scenes/import', scenes);
+
+// ---- what's wrong (core 0.1.133) ----
+
+/** Everything homeCore finds wrong, in one; 404 on an older homeCore. */
+export const loadDiagnostics = () => call<Diagnostics>('GET', '/diagnostics');
+/** Who is connected to the embedded broker; 503 with an external one. */
+export const loadBrokerConnections = () => call<BrokerConnections>('GET', '/broker/connections');
+export const loadDeny = () =>
+	call<{ enforced: boolean; entries: DenyEntry[] }>('GET', '/broker/deny');
+/** Refuse logins for a while: they take effect when the connection next reconnects. */
+export const addDeny = (t: DenyTarget, secs: number, reason?: string) =>
+	call<DenyEntry & { enforced?: boolean }>('POST', '/broker/deny', denyBody(t, secs, reason));
+export const removeDeny = (id: string) =>
+	call<null>('DELETE', `/broker/deny/${encodeURIComponent(id)}`);

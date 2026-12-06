@@ -39,7 +39,7 @@
 		rowsOf
 	} from '#lib/ruleList.js';
 	import { describeStep } from '#lib/pluginUi/describe.js';
-	import { runsOf, tested, type Record_, type Tested } from '#lib/ruleRuns.js';
+	import { runsOf, stillPending, tested, type Record_, type Tested } from '#lib/ruleRuns.js';
 	import {
 		cloneRule,
 		deleteRule,
@@ -113,6 +113,13 @@
 				f.rule_id === id
 			)
 				void loadHistory();
+			// A step's command not seen to work (core 0.1.133): its run is updated.
+			else if (
+				f.type === 'device_command_unconfirmed' &&
+				(f as { source?: string; source_id?: string }).source === 'rule' &&
+				(f as { source_id?: string }).source_id === id
+			)
+				void loadHistory();
 			// Any rule running may pause or resume this one.
 			else if (f.type === 'rule_fired' || (f.type === 'rule_changed' && f.rule?.id === id))
 				void loadPause();
@@ -158,6 +165,13 @@
 	const reading = $derived(rule ? readRule(house, rule) : null);
 	const words = $derived(rule ? sentence(house, rule) : []);
 	const runs = $derived(rule ? runsOf(house, rule, records) : []);
+	// A run still waiting to hear from its devices settles within 5 s; a
+	// confirmed one sends no event, so look again once it should have.
+	$effect(() => {
+		if (!records.some(stillPending)) return;
+		const t = setTimeout(loadHistory, 6000);
+		return () => clearTimeout(t);
+	});
 	const family = $derived(rule && all ? familiesOf(all).get(rule.id) : undefined);
 	const kin = $derived(
 		family ? (all ?? []).filter((r) => family.ids.includes(r.id) && r.id !== id) : []
@@ -1020,6 +1034,43 @@
 	}
 	.mark.muted,
 	.mark.quiet {
+		color: var(--ink-muted);
+	}
+	.mark.warn {
+		color: var(--lit-ink);
+	}
+	.mark.pending {
+		color: var(--ink-muted);
+	}
+	/* Still waiting to hear from the device: a small turning ring. */
+	.mark.pending::before {
+		content: '';
+		display: inline-block;
+		width: 0.8em;
+		height: 0.8em;
+		margin-right: 6px;
+		border: 2px solid currentColor;
+		border-right-color: transparent;
+		border-radius: 50%;
+		vertical-align: -0.1em;
+		animation: turn 0.9s linear infinite;
+	}
+	@keyframes turn {
+		to {
+			transform: rotate(360deg);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.mark.pending::before {
+			animation: none;
+		}
+	}
+	.pill.warn {
+		background: var(--lit-bg);
+		color: var(--lit-ink);
+	}
+	.pill.pending {
+		background: var(--surface-2);
 		color: var(--ink-muted);
 	}
 	@media (max-width: 699px) {

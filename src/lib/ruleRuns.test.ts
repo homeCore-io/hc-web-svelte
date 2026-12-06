@@ -2,7 +2,16 @@ import { expect, test } from 'vitest';
 import { DEVICES, RULES } from './fixtures/rules.js';
 import { houseOf } from './ruleList.js';
 import { plain } from './ruleWords.js';
-import { actualText, lastRuns, runOf, runsOf, tested, type Record_ } from './ruleRuns.js';
+import {
+	actualText,
+	lastRuns,
+	runOf,
+	runsOf,
+	stepMark,
+	stillPending,
+	tested,
+	type Record_
+} from './ruleRuns.js';
 
 const h = houseOf(Object.fromEntries(DEVICES.map((d) => [d.device_id, d])));
 const rule = (id: string) => RULES.find((r) => r.id === id)!;
@@ -175,8 +184,61 @@ test('a step sent to a plugin that can’t act on it says so, not “done”', (
 	};
 	const run = runOf(h, rule('r-music-am'), unsure);
 	expect(run.outcome).toBe('Ran, but a command may not arrive');
-	expect(run.tone).toBe('bad');
+	expect(run.tone).toBe('warn');
 	expect(run.lines.at(-1)?.mark).toBe(
 		'sent, but Hue can’t act on it: Keeps being knocked off homeCore.'
 	);
+});
+
+test('a step waiting to hear from its device says so, then how it settled', () => {
+	const sent = (over: Partial<Record_['actions'][number]>): Record_ => ({
+		...fired,
+		actions: [{ ...fired.actions[0]!, ...over }]
+	});
+	const waiting = sent({ confirmation: 'pending' });
+	expect(stillPending(waiting)).toBe(true);
+	const w = runOf(h, rule('r-music-am'), waiting);
+	expect(w.outcome).toBe('Ran, waiting for devices');
+	expect(w.tone).toBe('pending');
+	expect(w.lines.at(-1)).toMatchObject({ mark: 'sent, waiting for the device', tone: 'pending' });
+
+	const quiet = sent({
+		confirmation: 'unconfirmed',
+		outcome: { status: 'warning', message: 'no state change followed within 5 s: Den Lamp' }
+	});
+	expect(stillPending(quiet)).toBe(false);
+	const q = runOf(h, rule('r-music-am'), quiet);
+	expect(q.outcome).toBe('Ran, but a device didn’t answer');
+	expect(q.tone).toBe('warn');
+	expect(q.lines.at(-1)).toMatchObject({
+		mark: 'no state change followed within 5 s: Den Lamp',
+		tone: 'warn'
+	});
+
+	const no = sent({
+		confirmation: 'failed',
+		outcome: { status: 'error', message: 'Den Lamp: bridge unreachable' }
+	});
+	const n = runOf(h, rule('r-music-am'), no);
+	expect(n.outcome).toBe('Ran, but a device’s plugin says it failed');
+	expect(n.tone).toBe('bad');
+	expect(n.lines.at(-1)?.mark).toBe(
+		'the device’s plugin says it failed: Den Lamp: bridge unreachable'
+	);
+
+	const yes = sent({ confirmation: 'confirmed' });
+	expect(runOf(h, rule('r-music-am'), yes).outcome).toBe('Ran');
+});
+
+test('a step’s mark without a message still says what happened', () => {
+	const a = fired.actions[0]!;
+	expect(stepMark({ ...a, outcome: { status: 'warning' }, confirmation: 'unconfirmed' })).toEqual({
+		mark: 'sent, but the device didn’t answer within 5 s',
+		tone: 'warn'
+	});
+	expect(stepMark({ ...a, outcome: { status: 'warning' } }).mark).toBe(
+		'sent, but it may not arrive'
+	);
+	expect(stepMark(a)).toEqual({ mark: 'done', tone: 'good' });
+	expect(stepMark(a, true)).toEqual({ mark: 'sent to no such device', tone: 'bad' });
 });

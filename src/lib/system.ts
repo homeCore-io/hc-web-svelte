@@ -8,7 +8,7 @@ import { byWhom } from './activity.js';
 import { pluginLabel } from './inventory.js';
 import { roleName } from './people.js';
 import type { Change, Schema } from './devices.js';
-import { isRunning, type PluginRecord } from './plugins.js';
+import { isRunning, noticesOf, type PluginRecord } from './plugins.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Json = any;
@@ -744,7 +744,7 @@ export function pluginHealth(list: PluginRecord[]): PluginHealth {
 		trouble: list.filter(
 			(p) =>
 				(p.enabled || p.status === 'active') &&
-				(p.notices ?? []).some((n) => n.level === 'error' || n.level === 'warning')
+				noticesOf(p).some((n) => n.level === 'error' || n.level === 'warning')
 		).length
 	};
 }

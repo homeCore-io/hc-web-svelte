@@ -49,7 +49,7 @@ export interface Record_ {
 		index: number;
 		action_type: string;
 		description: string;
-		outcome: { status: 'ok' | 'error' | 'skipped'; message?: string };
+		outcome: { status: 'ok' | 'error' | 'skipped' | 'warning'; message?: string };
 		duration_ms: number;
 	}[];
 	eval_ms: number;
@@ -173,11 +173,13 @@ export function runOf(h: House, rule: Rule, r: Record_): Run {
 					? `failed${a.outcome.message ? `: ${a.outcome.message}` : ''}`
 					: a.outcome.status === 'skipped'
 						? 'skipped'
-						: gone
-							? 'sent to no such device'
-							: 'done',
+						: a.outcome.status === 'warning'
+							? (a.outcome.message ?? 'sent, but it may not arrive')
+							: gone
+								? 'sent to no such device'
+								: 'done',
 			tone:
-				a.outcome.status === 'error' || gone
+				a.outcome.status === 'error' || a.outcome.status === 'warning' || gone
 					? 'bad'
 					: a.outcome.status === 'skipped'
 						? 'muted'
@@ -189,11 +191,19 @@ export function runOf(h: House, rule: Rule, r: Record_): Run {
 	if (failedCheck !== undefined && rule.conditions?.[failedCheck] !== undefined)
 		summary.push({ t: ', but a check said no: ' }, ...checkPhrase(h, rule.conditions[failedCheck]));
 	else if (!ran) summary.push({ t: `: ${notRun(r).toLowerCase()}` });
-	const bad = r.actions.some((a) => a.outcome.status === 'error');
+	const failed = r.actions.some((a) => a.outcome.status === 'error');
+	const unsure = r.actions.some((a) => a.outcome.status === 'warning');
+	const bad = failed || unsure;
 	return {
 		at: r.timestamp,
 		ran,
-		outcome: ran ? (bad ? 'Ran, with a failure' : 'Ran') : (SKIP[r.outcome.type] ?? 'Didn’t run'),
+		outcome: ran
+			? failed
+				? 'Ran, with a failure'
+				: unsure
+					? 'Ran, but a command may not arrive'
+					: 'Ran'
+			: (SKIP[r.outcome.type] ?? 'Didn’t run'),
 		tone: ran ? (bad ? 'bad' : 'good') : 'quiet',
 		summary,
 		lines

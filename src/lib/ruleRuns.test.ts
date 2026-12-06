@@ -159,3 +159,24 @@ test('a run someone asked for says so, and who', () => {
 	expect(plain(runOf(h, rule('r-door'), r).summary)).toMatch(/^run now by sam/);
 	expect(runOf(h, rule('r-door'), r).summary).toContainEqual({ t: 'sam', person: '' });
 });
+
+test('a step sent to a plugin that can’t act on it says so, not “done”', () => {
+	const unsure: Record_ = {
+		...fired,
+		actions: [
+			{
+				...fired.actions[0]!,
+				outcome: {
+					status: 'warning',
+					message: 'sent, but Hue can’t act on it: Keeps being knocked off homeCore.'
+				}
+			}
+		]
+	};
+	const run = runOf(h, rule('r-music-am'), unsure);
+	expect(run.outcome).toBe('Ran, but a command may not arrive');
+	expect(run.tone).toBe('bad');
+	expect(run.lines.at(-1)?.mark).toBe(
+		'sent, but Hue can’t act on it: Keeps being knocked off homeCore.'
+	);
+});

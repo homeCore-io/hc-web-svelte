@@ -34,6 +34,7 @@
 		incomingVersion,
 		updateOf,
 		versionOf,
+		noticesOf,
 		type LogLine,
 		type PluginRecord,
 		type RegistryPlugin
@@ -522,7 +523,7 @@
 					<button type="button" class="go" disabled={busy} onclick={doUpdate}>Update</button>
 				</div>
 			{/if}
-			{#each plugin.notices ?? [] as n (n.code)}
+			{#each noticesOf(plugin) as n (n.code)}
 				<div class="banner {n.level === 'error' ? 'bad' : n.level === 'warning' ? 'lit' : 'info'}">
 					<span
 						><strong>{n.message}</strong>{#if n.remedy}{' '}{n.remedy}{/if}</span

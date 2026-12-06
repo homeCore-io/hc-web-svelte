@@ -14,9 +14,11 @@ import {
 	hostOf,
 	instanceFacts,
 	peersOf,
+	refuseLabel,
 	remediationText,
 	restartText,
 	shortWarning,
+	stepText,
 	stepsByRule,
 	type BrokerConnection,
 	type BrokerConnections,
@@ -222,6 +224,24 @@ describe('refusing', () => {
 		// A whole client id refuses the plugin too: said so.
 		const all = denyQuestion({ client_id: 'plugin.hue' }, 3600);
 		expect(all.lost.join(' ')).toMatch(/the plugin itself included/);
+		// The list is kept on disk: a restart doesn't clear it.
+		expect(q.lost.join(' ')).not.toMatch(/clears the list/);
+		expect(q.lost.at(-1)).toBe(
+			'The refusal stays in force across a restart of homeCore; lift it sooner with “Let it in”.'
+		);
+		// A live connection, or the only address seen, may be the plugin itself.
+		expect(q.lost.join(' ')).not.toMatch(/may be the plugin itself/);
+		const mine = denyQuestion({ client_id: 'plugin.hue', peer: '172.18.0.4' }, 3600, true);
+		expect(mine.lost).toContain(
+			'This may be the plugin itself; it will be refused when it next reconnects.'
+		);
+	});
+
+	test('each Refuse button says what it refuses', () => {
+		expect(refuseLabel({ client_id: 'plugin.hue', peer: '172.18.0.4:40112' })).toBe(
+			'Refuse plugin.hue from 172.18.0.4'
+		);
+		expect(refuseLabel({ client_id: 'plugin.hue' })).toBe('Refuse every connection as plugin.hue');
 	});
 
 	test('durations in words', () => {
@@ -243,7 +263,9 @@ describe('refusing', () => {
 			refused: 0,
 			last_refused_at: null
 		};
-		expect(denyText(e, NOW)).toMatch(/^nothing refused yet · until today, .* · by admin$/);
+		// Who added it is an id: the audit log says who, not this line.
+		expect(denyText(e, NOW)).toMatch(/^nothing refused yet · until today, [^·]*$/);
+		expect(denyText({ ...e, created_by: '5f0c…-uuid' }, NOW)).not.toMatch(/by /);
 		expect(denyText({ ...e, refused: 2, last_refused_at: '2026-12-05T10:02:00Z' }, NOW)).toMatch(
 			/^refused twice, last at /
 		);
@@ -308,14 +330,24 @@ describe('the diagnostics page', () => {
 			rule_id,
 			rule_name: rule_id.toUpperCase(),
 			run_at,
-			step: 0,
-			status: 'warning'
+			step: 'Turn on Den Lamp',
+			step_index: 1,
+			action_type: 'SetDeviceState',
+			status: 'warning',
+			message: 'no state change followed within 5 s'
 		});
 		const g = stepsByRule([s('a', '1'), s('b', '1'), s('b', '2')]);
 		expect(g.map((x) => [x.name, x.steps.map((y) => y.run_at)])).toEqual([
 			['B', ['2', '1']],
 			['A', ['1']]
 		]);
+		// `step` is the step in words; its place is `step_index`, from 0.
+		expect(stepText(s('a', '1'))).toBe(
+			'Step 2: Turn on Den Lamp: no state change followed within 5 s'
+		);
+		expect(stepText({ ...s('a', '1'), status: 'error', message: '' })).toBe(
+			'Step 2: Turn on Den Lamp: failed'
+		);
 	});
 });
 

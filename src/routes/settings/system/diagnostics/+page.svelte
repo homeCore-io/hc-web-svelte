@@ -6,7 +6,7 @@
 	work, rule steps with trouble, restarts homeCore made, and the log.
 -->
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { untrack } from 'svelte';
 	import { notAdmin } from '#lib/refusals.js';
 	import { session } from '#lib/me.svelte.js';
 	import { heading } from '#lib/heading.svelte.js';
@@ -34,8 +34,10 @@
 		denyQuestion,
 		denyText,
 		peersOf,
+		refuseLabel,
 		remediationText,
 		restartText,
+		stepText,
 		stepsByRule,
 		type BrokerConnections,
 		type DenyEntry,
@@ -52,22 +54,31 @@
 	let deny = $state<{ enforced: boolean; entries: DenyEntry[] } | null>(null);
 	let note = $state<string | null>(null);
 	let secs = $state<number>(DENY_DURATIONS[0].secs);
+	/** A later poll that didn't go through: the page keeps what it had. */
+	let stale = $state<string | null>(null);
+	/** A refusal or "Let it in" on its way: the buttons wait for it. */
+	let busy = $state(false);
 
 	async function load() {
 		const [d, b, l] = await Promise.all([loadDiagnostics(), loadBrokerConnections(), loadDeny()]);
 		if (!d.ok) {
 			tooOld = d.status === 404;
-			failed = d.error;
+			// Once something is showing, keep it and say it couldn't be refreshed.
+			if (diag && !tooOld) stale = d.error;
+			else failed = d.error;
 			return;
 		}
 		failed = null;
+		stale = null;
 		tooOld = false;
 		diag = d.data;
 		broker = b.ok ? b.data : null;
 		deny = l.ok ? l.data : d.data.broker.deny;
 	}
-	onMount(() => {
-		void load();
+	// Admins only: anyone else is told so, and nothing is asked for.
+	$effect(() => {
+		if (!session.isAdmin) return;
+		untrack(() => void load());
 		const every = setInterval(load, 30_000);
 		return () => clearInterval(every);
 	});
@@ -81,16 +92,36 @@
 	const enforced = $derived(deny?.enforced ?? broker?.deny_enforced ?? false);
 	const brokerHere = $derived(diag?.broker.available !== false);
 
-	async function refuse(t: DenyTarget) {
-		if (!(await ask(denyQuestion(t, secs)))) return;
-		const r = await addDeny(t, secs, 'refused from Diagnostics');
-		note = r.ok ? `Refused ${r.data.label}. It takes effect the next time it reconnects.` : r.error;
-		await load();
+	/**
+	 * `mayBePlugin`: the target is connected now, or is the only address seen
+	 * using the id — refusing it may lock out the real plugin.
+	 */
+	async function refuse(t: DenyTarget, mayBePlugin = false) {
+		if (busy) return;
+		// The duration asked about is the one sent, whatever the picker says by then.
+		const howLong = secs;
+		if (!(await ask(denyQuestion(t, howLong, mayBePlugin)))) return;
+		busy = true;
+		try {
+			const r = await addDeny(t, howLong, 'refused from Diagnostics');
+			note = r.ok
+				? `Refused ${r.data.label}. It takes effect the next time it reconnects.`
+				: r.error;
+			await load();
+		} finally {
+			busy = false;
+		}
 	}
 	async function unrefuse(e: DenyEntry) {
-		const r = await removeDeny(e.id);
-		note = r.ok || r.status === 404 ? `${e.label} can connect again.` : r.error;
-		await load();
+		if (busy) return;
+		busy = true;
+		try {
+			const r = await removeDeny(e.id);
+			note = r.ok || r.status === 404 ? `${e.label} can connect again.` : r.error;
+			await load();
+		} finally {
+			busy = false;
+		}
 	}
 </script>
 
@@ -116,6 +147,9 @@
 				>What this page shows</a
 			>
 		</p>
+		{#if stale}<p class="sub" role="status">
+				Couldn’t refresh ({stale}); showing what was gathered.
+			</p>{/if}
 		{#if note}<p class="lit" role="status">{note}</p>{/if}
 
 		<section class="card" class:calm={!anyTrouble(diag)}>
@@ -206,8 +240,13 @@
 												<button
 													type="button"
 													class="plain danger"
-													onclick={() => refuse({ client_id: k.client_id, peer: p.host })}
-													>Refuse this client…</button
+													disabled={busy}
+													aria-label={`${refuseLabel({ client_id: k.client_id, peer: p.host })}…`}
+													onclick={() =>
+														refuse(
+															{ client_id: k.client_id, peer: p.host },
+															p.live || peers.length === 1
+														)}>Refuse from this address…</button
 												>
 											{/if}
 										</li>
@@ -226,7 +265,10 @@
 								<button
 									type="button"
 									class="plain danger"
-									onclick={() => refuse({ client_id: k.client_id })}>Refuse this client…</button
+									disabled={busy}
+									aria-label={`${refuseLabel({ client_id: k.client_id })}…`}
+									onclick={() => refuse({ client_id: k.client_id })}
+									>Refuse this id everywhere…</button
 								>
 							{/if}
 						</div>
@@ -248,12 +290,14 @@
 										<span class="sub">{connectionText(c, clock.now)}</span></span
 									>
 									{#if enforced && c.client_id && c.client_id !== CORE_CLIENT}
+										{@const t = { client_id: c.client_id, peer: c.peer ?? undefined }}
 										<button
 											type="button"
 											class="plain danger"
-											onclick={() =>
-												refuse({ client_id: c.client_id ?? undefined, peer: c.peer ?? undefined })}
-											>Refuse this client…</button
+											disabled={busy}
+											aria-label={`${refuseLabel(t)}…`}
+											onclick={() => refuse(t, true)}
+											>{t.peer ? 'Refuse from this address…' : 'Refuse this id everywhere…'}</button
 										>
 									{/if}
 								</li>
@@ -272,7 +316,13 @@
 									<span class="sub">{denyText(e, clock.now)}{e.reason ? ` · ${e.reason}` : ''}</span
 									></span
 								>
-								<button type="button" class="plain" onclick={() => unrefuse(e)}>Let it in</button>
+								<button
+									type="button"
+									class="plain"
+									disabled={busy}
+									aria-label={`Let ${e.label} in`}
+									onclick={() => unrefuse(e)}>Let it in</button
+								>
 							</li>
 						{/each}
 					</ul>
@@ -338,7 +388,7 @@
 							{#each g.steps as s, i (i)}
 								<li class={s.status === 'error' ? 'failing' : 'degraded'}>
 									<span class="t">{momentOf(s.run_at, clock.now)}</span>
-									Step {s.step + 1}: {s.message ?? (s.status === 'error' ? 'failed' : 'a warning')}
+									{stepText(s)}
 								</li>
 							{/each}
 						</ul>

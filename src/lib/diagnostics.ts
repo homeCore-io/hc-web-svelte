@@ -101,7 +101,11 @@ export interface Diagnostics {
 		rule_id: string;
 		rule_name?: string;
 		run_at: string;
-		step: number;
+		/** The step in words ("step 1", or its description). */
+		step: string;
+		/** Where it sits in the rule, from 0. */
+		step_index: number;
+		action_type: string;
 		status: string;
 		message?: string;
 	}[];
@@ -277,9 +281,12 @@ export const denyBody = (t: DenyTarget, secs: number, reason?: string) => ({
 
 /**
  * The question before refusing: what it refuses, that it takes effect only
- * when that connection next reconnects, and for how long.
+ * when that connection next reconnects, and for how long. `mayBePlugin`
+ * when the target could be the real plugin — a connection up now, or the
+ * only address seen using the id (both copies on one host) — so refusing
+ * it may lock the plugin out.
  */
-export function denyQuestion(t: DenyTarget, secs: number) {
+export function denyQuestion(t: DenyTarget, secs: number, mayBePlugin = false) {
 	const host = hostOf(t.peer);
 	const who =
 		t.client_id && host
@@ -295,7 +302,11 @@ export function denyQuestion(t: DenyTarget, secs: number) {
 		lost.push(
 			`This refuses every connection under ${t.client_id}, the plugin itself included, wherever it connects from.`
 		);
-	lost.push('Restarting homeCore clears the list.');
+	else if (mayBePlugin)
+		lost.push('This may be the plugin itself; it will be refused when it next reconnects.');
+	lost.push(
+		'The refusal stays in force across a restart of homeCore; lift it sooner with “Let it in”.'
+	);
 	return {
 		title: `Refuse ${who}?`,
 		lost,
@@ -304,16 +315,33 @@ export function denyQuestion(t: DenyTarget, secs: number) {
 	};
 }
 
-/** "Refused 12 times, last at 14:02 · until today, 15:00". */
+/**
+ * "Refused 12 times, last at 14:02 · until today, 15:00". Who added it is
+ * left out: `created_by` is a user or key id, and the audit log says who.
+ */
 export function denyText(e: DenyEntry, now = Date.now()): string {
-	const parts = [
+	return [
 		e.refused
 			? `refused ${times(e.refused)}${e.last_refused_at ? `, last at ${timeOf(e.last_refused_at, true)}` : ''}`
 			: 'nothing refused yet',
 		`until ${momentOf(e.expires_at, now, true)}`
-	];
-	if (e.created_by) parts.push(`by ${e.created_by}`);
-	return parts.join(' · ');
+	].join(' · ');
+}
+
+/** A Refuse button's words for a screen reader: what it refuses, where from. */
+export function refuseLabel(t: DenyTarget): string {
+	const host = hostOf(t.peer);
+	return t.client_id && host
+		? `Refuse ${t.client_id} from ${host}`
+		: t.client_id
+			? `Refuse every connection as ${t.client_id}`
+			: `Refuse anything from ${host}`;
+}
+
+/** A rule step with trouble, in a line: "Step 2: Turn on the lamp: no reply". */
+export function stepText(s: Diagnostics['rule_steps'][number]): string {
+	const what = s.message || (s.status === 'error' ? 'failed' : 'a warning');
+	return [`Step ${s.step_index + 1}`, s.step, what].filter(Boolean).join(': ');
 }
 
 // ---- the diagnostics page ----

@@ -112,7 +112,7 @@
 				diag.generated_at,
 				true
 			)} ·
-			<a href={`${DOCS}/administration/system-status`} target="_blank" rel="noreferrer"
+			<a href={`${DOCS}/administration/troubleshooting`} target="_blank" rel="noreferrer"
 				>What this page shows</a
 			>
 		</p>
@@ -158,7 +158,11 @@
 		<section class="card">
 			<div class="head">
 				<h2>The broker</h2>
-				<a href={`${DOCS}/administration/broker`} target="_blank" rel="noreferrer">How it works</a>
+				<a
+					href={`${DOCS}/administration/troubleshooting#who-is-connected-to-the-broker`}
+					target="_blank"
+					rel="noreferrer">How it works</a
+				>
 			</div>
 			{#if !brokerHere}
 				<p class="sub">homeCore uses an external broker, so it can’t see who connects to it.</p>

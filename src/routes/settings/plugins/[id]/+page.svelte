@@ -139,6 +139,11 @@
 		const r = await loadBrokerConnections();
 		broker = r.ok ? r.data : null;
 	}
+	// Once who's signed in is known (the first load may come before it), and
+	// for each plugin shown: not 15 s later with the next refresh.
+	$effect(() => {
+		if (session.isAdmin && id) untrack(() => void loadBroker());
+	});
 	const conns = $derived(connectionsFor(broker, id));
 	const facts = $derived(instanceFacts(plugin?.instance, clock.now));
 	const copies = $derived(extraCopies(plugin?.instance));

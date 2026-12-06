@@ -39,7 +39,7 @@
 		rowsOf
 	} from '#lib/ruleList.js';
 	import { describeStep } from '#lib/pluginUi/describe.js';
-	import { runsOf, stillPending, tested, type Record_, type Tested } from '#lib/ruleRuns.js';
+	import { runsOf, tested, worthWatching, type Record_, type Tested } from '#lib/ruleRuns.js';
 	import {
 		cloneRule,
 		deleteRule,
@@ -166,10 +166,20 @@
 	const words = $derived(rule ? sentence(house, rule) : []);
 	const runs = $derived(rule ? runsOf(house, rule, records) : []);
 	// A run still waiting to hear from its devices settles within 5 s; a
-	// confirmed one sends no event, so look again once it should have.
+	// confirmed one sends no event, so look again once it should have — for a
+	// recent run only, so one left `pending` isn't asked about forever — and
+	// a few times at most in a row, in case this browser's clock runs behind.
+	let looks = 0;
 	$effect(() => {
-		if (!records.some(stillPending)) return;
-		const t = setTimeout(loadHistory, 6000);
+		if (!worthWatching(records)) {
+			looks = 0;
+			return;
+		}
+		if (looks >= 5) return;
+		const t = setTimeout(() => {
+			looks++;
+			void loadHistory();
+		}, 6000);
 		return () => clearTimeout(t);
 	});
 	const family = $derived(rule && all ? familiesOf(all).get(rule.id) : undefined);

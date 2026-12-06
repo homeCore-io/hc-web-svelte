@@ -10,6 +10,7 @@ import {
 	stepMark,
 	stillPending,
 	tested,
+	worthWatching,
 	type Record_
 } from './ruleRuns.js';
 
@@ -207,6 +208,13 @@ test('a step waiting to hear from its device says so, then how it settled', () =
 		outcome: { status: 'warning', message: 'no state change followed within 5 s: Den Lamp' }
 	});
 	expect(stillPending(quiet)).toBe(false);
+
+	// Looked at again only while the run is recent: not forever.
+	const at = Date.parse(waiting.timestamp);
+	expect(worthWatching([waiting], at + 6_000)).toBe(true);
+	expect(worthWatching([waiting], at + 31_000)).toBe(false);
+	expect(worthWatching([quiet], at + 6_000)).toBe(false);
+	expect(worthWatching([], at)).toBe(false);
 	const q = runOf(h, rule('r-music-am'), quiet);
 	expect(q.outcome).toBe('Ran, but a device didn’t answer');
 	expect(q.tone).toBe('warn');

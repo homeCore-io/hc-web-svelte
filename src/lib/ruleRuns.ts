@@ -102,6 +102,17 @@ export function stepMark(a: Step, gone = false): { mark: string; tone: Tone } {
 /** Whether a run still waits to hear whether its commands worked. */
 export const stillPending = (r: Record_) => r.actions.some((a) => a.confirmation === 'pending');
 
+/** How long after a run it's worth looking again for its devices' word. */
+export const PENDING_WATCH_MS = 30_000;
+
+/**
+ * Whether to look at the history again for a run still waiting: only one
+ * younger than {@link PENDING_WATCH_MS}. homeCore settles it within 5 s; one
+ * still `pending` long after won't change by asking again.
+ */
+export const worthWatching = (records: Record_[], now = Date.now()) =>
+	records.some((r) => stillPending(r) && now - Date.parse(r.timestamp) < PENDING_WATCH_MS);
+
 /** What a check found: "20:13" for a time, else the value in words. */
 export function actualText(v: unknown): string {
 	if (typeof v === 'string') {

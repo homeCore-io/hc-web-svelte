@@ -61,6 +61,16 @@
 	import MatterPanel from '#lib/components/plugins/MatterPanel.svelte';
 	import PluginSlot from '#lib/pluginUi/PluginSlot.svelte';
 	import { pluginUis } from '#lib/pluginUi/uis.svelte.js';
+	import { loadBrokerConnections } from '#lib/systemAdmin.js';
+	import {
+		connectionText,
+		connectionsFor,
+		diagnosticFacts,
+		extraCopies,
+		instanceFacts,
+		remediationText,
+		type BrokerConnections
+	} from '#lib/diagnostics.js';
 
 	const id = $derived(page.params.id ?? '');
 	const tab = $derived(page.url.searchParams.get('tab') ?? 'overview');
@@ -118,7 +128,29 @@
 			return void (failed = res.status === 404 ? `There is no plugin called “${id}”.` : res.error);
 		failed = null;
 		plugin = res.data;
+		void loadBroker();
 	}
+
+	// Its connections to the broker (core 0.1.133, admins only): nothing is
+	// shown when they can't be read — an older homeCore, an external broker.
+	let broker = $state<BrokerConnections | null>(null);
+	async function loadBroker() {
+		if (!session.isAdmin) return;
+		const r = await loadBrokerConnections();
+		broker = r.ok ? r.data : null;
+	}
+	const conns = $derived(connectionsFor(broker, id));
+	const facts = $derived(instanceFacts(plugin?.instance, clock.now));
+	const copies = $derived(extraCopies(plugin?.instance));
+	const diag = $derived(diagnosticFacts(plugin?.instance?.diagnostics));
+	const remedied = $derived(plugin?.health?.remediation);
+	const showConnection = $derived(
+		facts.length > 0 ||
+			diag.length > 0 ||
+			!!remedied ||
+			conns.live.length > 0 ||
+			conns.recent.length > 0
+	);
 	onMount(() => {
 		void load();
 		void loadRegistry().then((r) => r.ok && (reg = r.data.plugins.find((p) => p.id === id)));
@@ -623,6 +655,84 @@
 				</label>
 			</section>
 
+			{#if showConnection}
+				<section class="card connection">
+					<h2>Connection</h2>
+					{#if remedied}
+						<p
+							class="remedied"
+							class:bad={remedied.result === 'restart_failed' ||
+								remedied.result === 'knock_offs_continued'}
+						>
+							{remediationText(remedied, clock.now)}
+							{#if remedied.result === 'knock_offs_continued' && session.isAdmin}
+								<a href="/settings/system/diagnostics">Open Diagnostics</a>
+							{/if}
+						</p>
+					{/if}
+					{#if facts.length}
+						<dl>
+							{#each facts as f (f.label)}
+								<dt>{f.label}</dt>
+								<dd class:mono={f.label === 'Copy id'}>{f.value}</dd>
+							{/each}
+						</dl>
+					{/if}
+					{#if copies.length}
+						<div>
+							<p class="trouble">
+								{copies.length} copies of {name} are running under one id, and they push each other off
+								the broker. Stop the one that shouldn’t be running.
+							</p>
+							<ul class="conns">
+								{#each copies as c (c.instance_id)}
+									<li>
+										<span class="mono">{c.instance_id}</span>
+										{c.pid !== undefined ? ` · process ${c.pid}` : ''} · first heard {timeOf(
+											c.first_seen
+										)}, last {timeOf(c.last_seen, true)}
+									</li>
+								{/each}
+							</ul>
+						</div>
+					{/if}
+					{#if conns.live.length || conns.recent.length}
+						<div>
+							<h3>On the broker, as {id}</h3>
+							{#if conns.knocked}
+								<p class="trouble">
+									Pushed off {conns.knocked.count === 1 ? 'once' : `${conns.knocked.count} times`}
+									since {timeOf(conns.knocked.first)} by another connection under its id.
+									<a href="/settings/system/diagnostics">Diagnostics</a> can refuse it.
+								</p>
+							{/if}
+							<ul class="conns">
+								{#each conns.live as c (c.id)}
+									<li><b>Connected</b> {connectionText(c, clock.now)}</li>
+								{/each}
+								{#each conns.recent.slice(0, 5) as c (c.id)}
+									<li class="muted">
+										<b>{c.replaced ? 'Pushed off' : 'Closed'}</b>
+										{connectionText(c, clock.now)}
+									</li>
+								{/each}
+							</ul>
+						</div>
+					{/if}
+					{#if diag.length}
+						<div>
+							<h3>What {name} reports about itself</h3>
+							<dl>
+								{#each diag as f (f.label)}
+									<dt>{f.label}</dt>
+									<dd>{f.value}</dd>
+								{/each}
+							</dl>
+						</div>
+					{/if}
+				</section>
+			{/if}
+
 			{#if canWrite}
 				<section class="card danger-zone">
 					<h2>{plugin.enabled && !runsOn ? 'Turn off or uninstall' : 'Uninstall'}</h2>
@@ -949,5 +1059,35 @@
 	.end {
 		align-self: flex-start;
 		margin-top: var(--space-2);
+	}
+	h3 {
+		margin: 0 0 6px;
+		font-size: 14px;
+		font-weight: 700;
+	}
+	.remedied {
+		margin: 0;
+		padding: var(--space-2) var(--space-3);
+		border-radius: 10px;
+		background: var(--surface-2);
+		line-height: 1.45;
+	}
+	.remedied.bad {
+		background: var(--alert-bg);
+		color: var(--alert);
+	}
+	.connection .trouble {
+		margin-bottom: 6px;
+	}
+	.conns {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		font-size: 13.5px;
+		line-height: 1.45;
+		overflow-wrap: anywhere;
 	}
 </style>

@@ -3,14 +3,19 @@
  * up (C8). See `pending.ts` for what counts as confirmed.
  */
 import { confirmed, patienceFor, type Pending } from './pending.js';
+import { shortWarning } from './diagnostics.js';
 
 /** How long a "didn't respond" note stays on a card. */
 const NOTE_MS = 4_000;
+/** How long homeCore's warning on a command stays (it's longer to read). */
+const WARNING_MS = 10_000;
 
 class Commands {
 	pending = $state<Record<string, Pending>>({});
 	/** A short message on a card: "Didn't respond", "Couldn't send". */
 	notes = $state<Record<string, string>>({});
+	/** homeCore's warning on a command it sent anyway: its plugin isn't well. */
+	warnings = $state<Record<string, string>>({});
 
 	/**
 	 * Set attributes: `{ on: true }`, `{ brightness_pct: 40 }`. Asking for what
@@ -101,12 +106,34 @@ class Commands {
 				headers: { 'content-type': 'application/json' },
 				body: JSON.stringify(body)
 			});
-			if (res.ok) return true;
+			if (res.ok) {
+				// Sent, but its plugin isn't well (core 0.1.133): said at once.
+				const said = (await res.json().catch(() => null)) as { warning?: unknown } | null;
+				if (typeof said?.warning === 'string') this.#warn(id, said.warning);
+				else this.#clearWarning(id);
+				return true;
+			}
 			this.#note(id, res.status === 403 ? 'Not allowed' : "Couldn't send");
 		} catch {
 			this.#note(id, "Couldn't reach homeCore");
 		}
 		return false;
+	}
+
+	/** A card's few words, and the whole sentence for the device's own page. */
+	#warn(id: string, text: string): void {
+		this.warnings = { ...this.warnings, [id]: text };
+		this.#note(id, shortWarning(text), WARNING_MS);
+		setTimeout(() => {
+			if (this.warnings[id] === text) this.#clearWarning(id);
+		}, WARNING_MS);
+	}
+
+	#clearWarning(id: string): void {
+		if (!(id in this.warnings)) return;
+		const rest = { ...this.warnings };
+		delete rest[id];
+		this.warnings = rest;
 	}
 
 	#expire(id: string, until: number): void {
@@ -124,11 +151,11 @@ class Commands {
 		this.pending = rest;
 	}
 
-	#note(id: string, text: string): void {
+	#note(id: string, text: string, ms = NOTE_MS): void {
 		this.notes = { ...this.notes, [id]: text };
 		setTimeout(() => {
 			if (this.notes[id] === text) this.#clearNote(id);
-		}, NOTE_MS);
+		}, ms);
 	}
 
 	#clearNote(id: string): void {

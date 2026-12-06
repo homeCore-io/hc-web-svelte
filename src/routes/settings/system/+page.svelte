@@ -165,6 +165,18 @@
 				href: '/settings/plugins',
 				bad: !!plugins && (plugins.running < plugins.all || plugins.trouble > 0)
 			},
+			// Something needs a look: everything homeCore finds wrong, in one place.
+			...(plugins && (plugins.running < plugins.all || plugins.trouble > 0)
+				? [
+						{
+							label: 'Diagnostics',
+							value: 'What’s wrong',
+							detail: 'Plugins, the broker, commands and rules, in one place',
+							href: '/settings/system/diagnostics',
+							bad: true
+						}
+					]
+				: []),
 			{
 				label: 'Devices',
 				value: String(devices.loaded ? deviceList.length : status.devices_total),
@@ -316,6 +328,7 @@
 			<a class="plain" href="/settings/logs?from=system">Logs</a>
 			<a class="plain" href="/settings/events?from=system">Events</a>
 			<a class="plain" href="/settings/audit?from=system">Audit</a>
+			<a class="plain" href="/settings/system/diagnostics">Diagnostics</a>
 			<span class="grow"></span>
 			<button class="plain" onclick={restartNow} disabled={restarting === 'Restarting…'}
 				>Restart homeCore…</button

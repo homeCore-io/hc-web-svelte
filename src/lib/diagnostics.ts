@@ -332,10 +332,10 @@ export function denyText(e: DenyEntry, now = Date.now()): string {
 export function refuseLabel(t: DenyTarget): string {
 	const host = hostOf(t.peer);
 	return t.client_id && host
-		? `Refuse ${t.client_id} from ${host}`
+		? `Refuse from this address: ${t.client_id} from ${host}`
 		: t.client_id
-			? `Refuse every connection as ${t.client_id}`
-			: `Refuse anything from ${host}`;
+			? `Refuse this id everywhere: ${t.client_id}`
+			: `Refuse from this address: anything from ${host}`;
 }
 
 /** A rule step with trouble, in a line: "Step 2: Turn on the lamp: no reply". */

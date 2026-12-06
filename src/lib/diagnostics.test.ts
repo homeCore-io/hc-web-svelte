@@ -237,11 +237,12 @@ describe('refusing', () => {
 		);
 	});
 
+	// The accessible name starts with the visible label (WCAG 2.5.3).
 	test('each Refuse button says what it refuses', () => {
 		expect(refuseLabel({ client_id: 'plugin.hue', peer: '172.18.0.4:40112' })).toBe(
-			'Refuse plugin.hue from 172.18.0.4'
+			'Refuse from this address: plugin.hue from 172.18.0.4'
 		);
-		expect(refuseLabel({ client_id: 'plugin.hue' })).toBe('Refuse every connection as plugin.hue');
+		expect(refuseLabel({ client_id: 'plugin.hue' })).toBe('Refuse this id everywhere: plugin.hue');
 	});
 
 	test('durations in words', () => {

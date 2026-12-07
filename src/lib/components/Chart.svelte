@@ -5,6 +5,8 @@
 -->
 <script lang="ts">
 	import { placesOf, shownUnit, toShown } from '#lib/units.js';
+	import { historyKept } from '#lib/historyKept.svelte.js';
+	import { keptText, reachesPastKept } from '#lib/historyKept.js';
 
 	const DAY = 24 * 3600_000;
 	let {
@@ -146,6 +148,12 @@
 	const day = (t: number) =>
 		new Date(t).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
 	const past = $derived(end !== undefined);
+	/** The window starts before the oldest reading homeCore keeps: say why it's empty there. */
+	const keptNote = $derived(
+		reachesPastKept(historyKept.days, span, past ? Math.max(0, Date.now() - until) : 0)
+			? `homeCore keeps ${keptText(historyKept.days)} of history; older readings are deleted.`
+			: null
+	);
 	const unitText = $derived(shownAs === '%' ? '%' : shownAs ? ` ${shownAs}` : '');
 	const rangeText = $derived(
 		!shape || bool
@@ -176,7 +184,11 @@
 	{:else if points === null}
 		<div class="placeholder"></div>
 	{:else if shape === null}
-		<p class="quiet">Nothing recorded in {past ? 'those' : 'the last'} {spanText}.</p>
+		<p class="quiet">
+			Nothing recorded in {past ? 'those' : 'the last'}
+			{spanText}.{#if keptNote}
+				{keptNote}{/if}
+		</p>
 	{:else}
 		<svg
 			viewBox={`0 0 ${W} ${H}`}
@@ -200,6 +212,7 @@
 				homeCore stopped at as many readings as it reads at once, so the earliest part is missing.
 			</p>
 		{/if}
+		{#if keptNote}<p class="quiet">{keptNote}</p>{/if}
 	{/if}
 </div>
 

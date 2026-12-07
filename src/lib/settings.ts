@@ -135,7 +135,8 @@ export const SETTINGS: SettingsItem[] = [
 		slug: 'configuration',
 		label: 'Configuration',
 		group: 'system',
-		words: 'homecore.toml config port broker mqtt location influx logging auth whitelist',
+		words:
+			'homecore.toml config port broker mqtt location influx logging auth whitelist storage history retention keep days delete prune',
 		detail: 'homecore.toml'
 	},
 	{

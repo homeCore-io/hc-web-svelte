@@ -69,6 +69,8 @@ export interface Status {
 	plugins_active: number;
 	state_db_bytes: number;
 	history_db_bytes: number;
+	/** Days of device history kept; 0 keeps all of it. Missing before core 0.1.134. */
+	history_retention_days?: number;
 	timezone: string;
 	last_backup_at: string | null;
 }

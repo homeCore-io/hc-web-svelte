@@ -59,6 +59,7 @@
 	import { loadStatus as loadPlugins } from '#lib/pluginAdmin.js';
 	import { newer, type Latest } from '#lib/updates.js';
 	import { RELEASE_NOTES } from '#lib/docs.js';
+	import { keptText } from '#lib/historyKept.js';
 
 	let status = $state<Status | null>(null);
 	let failed = $state<string | null>(null);
@@ -204,7 +205,15 @@
 			{
 				label: 'Storage',
 				value: size(status.history_db_bytes + status.state_db_bytes),
-				detail: `history ${size(status.history_db_bytes)} · everything else ${size(status.state_db_bytes)}`
+				detail: `history ${size(status.history_db_bytes)}${
+					status.history_retention_days === undefined
+						? ''
+						: `, ${keptText(status.history_retention_days) ?? 'all'} kept`
+				} · everything else ${size(status.state_db_bytes)}`,
+				href:
+					status.history_retention_days === undefined
+						? undefined
+						: '/settings/configuration?s=storage'
 			}
 		];
 	});

@@ -37,6 +37,8 @@
 	import { ecosystemName, loadDeviceEcosystem } from '#lib/mqttDevices.js';
 	import { rotations } from '#lib/rotations.svelte.js';
 	import { rotatable } from '#lib/rotations.js';
+	import { historyKept } from '#lib/historyKept.svelte.js';
+	import { canGoEarlier } from '#lib/historyKept.js';
 
 	const id = $derived(page.params.id ?? '');
 	const device = $derived(devices.byId[id]);
@@ -298,6 +300,8 @@
 	/** How many periods back the charts end: 0 is now. */
 	let ago = $state(0);
 	const chartEnd = $derived(ago === 0 ? undefined : Date.now() - ago * period.ms);
+	/** Further back is past what homeCore keeps: nothing there to show. */
+	const earlier = $derived(canGoEarlier(historyKept.days, period.ms, ago));
 	const charts = $derived(device ? chartable(device) : []);
 
 	// ---- delete ----
@@ -603,9 +607,11 @@
 						{/each}
 					</div>
 					<div class="when">
-						<button type="button" class="plain" onclick={() => (ago += 1)}
-							>← Earlier {period.label}</button
-						>
+						{#if earlier}
+							<button type="button" class="plain" onclick={() => (ago += 1)}
+								>← Earlier {period.label}</button
+							>
+						{/if}
 						{#if ago > 0}
 							<button type="button" class="plain" onclick={() => (ago -= 1)}
 								>Later {period.label} →</button

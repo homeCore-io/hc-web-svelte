@@ -95,7 +95,7 @@
 	async function editFile() {
 		const yes = await ask({
 			title: 'Edit homecore.toml itself?',
-			body: 'You’ll see the whole file, passwords and tokens included. homeCore checks it is valid TOML before saving, but not that every setting makes sense.',
+			body: 'You’ll see the whole file. Passwords and tokens stay hidden: leave “__redacted__” as it is to keep one. homeCore checks it is valid TOML before saving, but not that every setting makes sense.',
 			go: 'Edit the file'
 		});
 		if (!yes || !config) return;

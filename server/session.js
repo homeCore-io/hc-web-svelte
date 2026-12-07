@@ -171,6 +171,36 @@ const refreshes = new Map();
 const KEEP_MS = 30_000;
 
 /**
+ * Refresh tokens homeCore has refused, and when.
+ *
+ * A refused token never works again, but the browser keeps sending its cookie.
+ * Asking homeCore again on each request is a fresh "reuse" in its audit log —
+ * one every half-minute from a tab left open, for days. So a refused token is
+ * remembered and not sent again, and the cookies are cleared (`staleCookies`).
+ * @type {Map<string, number>}
+ */
+const refused = new Map();
+const REFUSED_MAX = 1000;
+
+/**
+ * Whether homeCore has refused this refresh token.
+ * @param {string} refreshToken
+ */
+export function wasRefused(refreshToken) {
+	return refused.has(refreshToken);
+}
+
+/** @param {string} refreshToken */
+function markRefused(refreshToken) {
+	refused.set(refreshToken, Date.now());
+	// Oldest first: a Map keeps insertion order.
+	for (const key of refused.keys()) {
+		if (refused.size <= REFUSED_MAX) break;
+		refused.delete(key);
+	}
+}
+
+/**
  * A new access token for this refresh token — at most one request to homeCore
  * per refresh token, however many callers ask.
  * @param {string} core
@@ -182,6 +212,7 @@ export function refreshGrant(core, refreshToken, now = Date.now()) {
 	for (const [key, entry] of refreshes) {
 		if (now - entry.at > KEEP_MS) refreshes.delete(key);
 	}
+	if (refused.has(refreshToken)) return Promise.resolve(undefined);
 	const known = refreshes.get(refreshToken);
 	if (known !== undefined) return known.grant;
 	const grant = requestRefresh(core, refreshToken);
@@ -201,6 +232,8 @@ async function requestRefresh(core, refreshToken) {
 			headers: { 'content-type': 'application/json' },
 			body: JSON.stringify({ refresh_token: refreshToken })
 		});
+		// Only homeCore saying no is a refusal; it being down or restarting is not.
+		if (res.status === 401) markRefused(refreshToken);
 		if (!res.ok) return undefined;
 		const body = await res.json();
 		return typeof body?.token === 'string' ? body : undefined;
@@ -240,5 +273,23 @@ export async function resolveSession(cookieHeader, opts) {
 			return { token: grant.token, setCookies: grantCookies(grant, opts.secure), display };
 	}
 	// Nobody signed in here — on a display, it is the display.
-	return display === undefined ? undefined : { token: display, setCookies: [], display };
+	return display === undefined
+		? undefined
+		: { token: display, setCookies: staleCookies(cookieHeader, opts.secure), display };
+}
+
+/**
+ * Cookies that clear a person's session homeCore will no longer honour, for a
+ * request that has not got one: so the browser stops sending a refresh token
+ * that was refused. Nothing when there is nothing to clear, or when homeCore
+ * may only have been unreachable.
+ * @param {string | undefined | null} cookieHeader
+ * @param {boolean} secure
+ * @returns {string[]}
+ */
+export function staleCookies(cookieHeader, secure) {
+	const refresh = parseCookies(cookieHeader)[REFRESH];
+	return refresh !== undefined && refresh !== '' && refused.has(refresh)
+		? clearCookies(secure)
+		: [];
 }

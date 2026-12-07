@@ -11,7 +11,9 @@ import {
 	isFresh,
 	parseCookies,
 	refreshGrant,
-	resolveSession
+	resolveSession,
+	staleCookies,
+	wasRefused
 } from './session.js';
 
 /** A JWT-shaped token with this payload; the signature is never checked here. */
@@ -113,6 +115,44 @@ describe('a refresh token', () => {
 		);
 		expect(fetch).toHaveBeenCalledTimes(1);
 		expect(all.every((g) => g?.token === 'once')).toBe(true);
+	});
+
+	it('is not sent again once homeCore has refused it', async () => {
+		// Each retry of a refused token is a fresh "reuse" in homeCore's audit
+		// log; a tab left open made one every half-minute for days.
+		const fetch = vi.fn(async () => new Response('{}', { status: 401 }));
+		vi.stubGlobal('fetch', fetch);
+		const header = `${REFRESH}=revoked-chain`;
+		const opts = { core: 'http://c', secure: false };
+		expect(await resolveSession(header, { ...opts, now: NOW })).toBeUndefined();
+		expect(await resolveSession(header, { ...opts, now: NOW + 60_000 })).toBeUndefined();
+		expect(await resolveSession(header, { ...opts, now: NOW + 3_600_000 })).toBeUndefined();
+		expect(fetch).toHaveBeenCalledTimes(1);
+		expect(wasRefused('revoked-chain')).toBe(true);
+		expect(staleCookies(header, false)).toEqual(clearCookies(false));
+	});
+
+	it('is tried again when homeCore was only unreachable', async () => {
+		const fetch = vi.fn(async () => {
+			throw new Error('ECONNREFUSED');
+		});
+		vi.stubGlobal('fetch', fetch);
+		const header = `${REFRESH}=core-restarting`;
+		await refreshGrant('http://c', 'core-restarting', NOW);
+		await refreshGrant('http://c', 'core-restarting', NOW + 60_000);
+		expect(fetch).toHaveBeenCalledTimes(2);
+		expect(staleCookies(header, false)).toEqual([]);
+	});
+
+	it('that was refused is cleared from a display, which stays itself', async () => {
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => new Response('{}', { status: 401 }))
+		);
+		const header = `${DISPLAY}=dk; ${REFRESH}=refused-on-display`;
+		const session = await resolveSession(header, { core: 'http://c', secure: false, now: NOW });
+		expect(session?.token).toBe('dk');
+		expect(session?.setCookies).toEqual(clearCookies(false));
 	});
 
 	it('is forgotten after a while, so the map does not grow forever', async () => {

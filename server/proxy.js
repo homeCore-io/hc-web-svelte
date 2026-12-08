@@ -13,7 +13,7 @@
  */
 import http from 'node:http';
 import https from 'node:https';
-import { resolveSession } from './session.js';
+import { resolveSession, staleCookies } from './session.js';
 
 /** @param {string | undefined} url */
 export function isCorePath(url) {
@@ -147,7 +147,11 @@ export async function proxyRequest(req, res, core) {
 			req.method
 		)
 	) {
-		res.writeHead(401, { 'content-type': 'application/json' });
+		/** @type {Record<string, string | string[]>} */
+		const headers = { 'content-type': 'application/json' };
+		const clear = staleCookies(req.headers.cookie, isSecure(req));
+		if (clear.length > 0) headers['set-cookie'] = clear;
+		res.writeHead(401, headers);
 		res.end(JSON.stringify({ error: 'Not signed in.' }));
 		return;
 	}

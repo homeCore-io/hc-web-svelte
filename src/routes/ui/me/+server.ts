@@ -6,7 +6,7 @@
  */
 import type { RequestHandler } from './$types';
 import { coreUrl } from '#server/config.js';
-import { expiresAt, resolveSession } from '#server/session.js';
+import { expiresAt, resolveSession, staleCookies } from '#server/session.js';
 import { json, secure } from '#lib/server/http.js';
 import { displayFor } from '#lib/server/display.js';
 
@@ -15,7 +15,12 @@ export const GET: RequestHandler = async (event) => {
 		core: coreUrl(),
 		secure: secure(event)
 	});
-	if (session === undefined) return json({ error: 'Not signed in.' }, 401);
+	if (session === undefined)
+		return json(
+			{ error: 'Not signed in.' },
+			401,
+			staleCookies(event.request.headers.get('cookie'), secure(event))
+		);
 
 	let res: Response;
 	try {

@@ -5,7 +5,7 @@
  */
 import type { RequestEvent } from '@sveltejs/kit';
 import { coreUrl } from '#server/config.js';
-import { resolveSession } from '#server/session.js';
+import { resolveSession, staleCookies } from '#server/session.js';
 import { secure } from './http.js';
 
 export interface Person {
@@ -30,7 +30,12 @@ export async function whoIs(event: RequestEvent): Promise<Identity> {
 		secure: secure(event)
 	});
 	if (session === undefined)
-		return { ok: false, status: 401, error: 'Not signed in.', setCookies: [] };
+		return {
+			ok: false,
+			status: 401,
+			error: 'Not signed in.',
+			setCookies: staleCookies(event.request.headers.get('cookie'), secure(event))
+		};
 	const { token, setCookies } = session;
 
 	const now = Date.now();

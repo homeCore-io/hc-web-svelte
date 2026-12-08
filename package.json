@@ -1,6 +1,6 @@
 {
 	"name": "hc-web",
-	"version": "0.1.99",
+	"version": "0.1.100",
 	"private": true,
 	"type": "module",
 	"license": "MIT OR Apache-2.0",

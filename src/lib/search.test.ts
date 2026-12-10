@@ -65,3 +65,44 @@ describe('rules and settings', () => {
 		expect(search('porch', { ...corpus, rules: undefined })).toEqual([]);
 	});
 });
+
+describe('a device by its id', () => {
+	const lamp = HOUSE.find((d) => d.device_id === 'hue_lamp')!;
+	const moved = { ...lamp, device_id: 'hue.0017_lamp' };
+	const ids = { ...corpus, devices: [moved, ...HOUSE.filter((d) => d !== lamp)] };
+
+	it('finds a device from its whole id, first', () => {
+		expect(search('hue.0017_lamp', ids)[0]).toMatchObject({
+			type: 'device',
+			id: 'hue.0017_lamp',
+			title: 'Reading lamp'
+		});
+		expect(search('  HUE.0017_LAMP ', ids)[0]).toMatchObject({ id: 'hue.0017_lamp' });
+	});
+
+	it('finds devices from the start of an id, once it looks like one', () => {
+		expect(search('hue.', ids).map((h) => ('id' in h ? h.id : ''))).toEqual(['hue.0017_lamp']);
+		expect(search('yolink_fr', ids)[0]).toMatchObject({ id: 'yolink_front_lock' });
+	});
+
+	it('finds the device an old id was renamed to (TRANSITION plugin-identity)', () => {
+		const renamed = new Map([['hue_lamp', 'hue.0017_lamp']]);
+		expect(search('hue_lamp', { ...ids, renamed })[0]).toMatchObject({ id: 'hue.0017_lamp' });
+	});
+
+	it('a word in a name doesn’t match ids', () => {
+		// "hue" starts every Hue device's id, but only names decide for a plain word.
+		expect(search('hue', ids).map((h) => h.title)).toEqual(['Hue bridge']);
+	});
+});
+
+describe('a hit found by its id', () => {
+	it('says the id beside where it is', () => {
+		expect(search('hue_lamp', corpus)[0]).toMatchObject({
+			title: 'Reading lamp',
+			detail: 'Den · Light · hue_lamp'
+		});
+		// Found by name, it says only where it is.
+		expect(search('reading', corpus)[0]).toMatchObject({ detail: 'Den · Light' });
+	});
+});

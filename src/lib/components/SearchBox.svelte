@@ -15,6 +15,7 @@
 	import { scenes } from '#lib/scenes.svelte.js';
 	import { session } from '#lib/me.svelte.js';
 	import { finder } from '#lib/finder.svelte.js';
+	import { renames } from '#lib/renames.svelte.js';
 	import { openDevice } from '#lib/popup.js';
 	import { mayOpen, hasSettings, SETTINGS } from '#lib/settings.js';
 
@@ -42,7 +43,9 @@
 			scenes: scenes.list,
 			pages,
 			rules,
-			settings: SETTINGS.filter((i) => mayOpen(i, (s) => session.can(s), session.isAdmin))
+			settings: SETTINGS.filter((i) => mayOpen(i, (s) => session.can(s), session.isAdmin)),
+			// TRANSITION(plugin-identity): an old device id still finds its device.
+			renamed: renames.map
 		})
 	);
 	$effect(() => {

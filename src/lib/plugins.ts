@@ -179,6 +179,9 @@ export interface PluginRecord {
 	instance?: PluginInstance;
 	capabilities?: { actions?: PluginAction[] };
 	config_descriptor?: unknown;
+	/** Where it came from, as a word (`declared`, `runtime`, …) and for people (core 0.2). */
+	publisher?: string;
+	publisher_label?: string;
 }
 
 export interface RegistryPlugin {

@@ -485,7 +485,11 @@
 				{#if !canWrite}
 					<!-- Look, don't touch. -->
 				{:else if runsOn}
-					<!-- Its runtime starts, stops and restarts it; homeCore can't. -->
+					<!-- Its runtime runs it for as long as it is placed there: no
+					     stop, but homeCore can ask the runtime to restart it. -->
+					<button type="button" class="plain" disabled={busy} onclick={() => act('restart')}
+						>Restart</button
+					>
 				{:else if plugin.enabled}
 					<button type="button" class="plain" disabled={busy} onclick={() => act('restart')}
 						>Restart</button

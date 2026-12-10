@@ -86,11 +86,21 @@ export interface Placed {
 	version: string;
 	note?: string;
 }
-export const install = (id: string, version?: string, runtimeId?: string) =>
+/**
+ * Install or update from the registry. With `replacePublisher` it installs
+ * over a plugin from another publisher on purpose (see `publisherConflict`).
+ */
+export const install = (
+	id: string,
+	version?: string,
+	runtimeId?: string,
+	replacePublisher = false
+) =>
 	call<Installed | Placed>('POST', '/plugins/install', {
 		id,
 		...(version ? { version } : {}),
-		...(runtimeId ? { runtime_id: runtimeId } : {})
+		...(runtimeId ? { runtime_id: runtimeId } : {}),
+		...(replacePublisher ? { replace_publisher: true } : {})
 	});
 export const wasPlaced = (r: Installed | Placed): r is Placed => 'placed_on' in r;
 /**
@@ -101,6 +111,126 @@ export function runtimesToChoose(r: Answer<unknown>): string[] {
 	if (r.ok || r.status !== 409) return [];
 	const ids = (r.body as { runtimes?: unknown } | null)?.runtimes;
 	return Array.isArray(ids) ? ids.filter((x): x is string => typeof x === 'string') : [];
+}
+
+// ---- publishers ----
+
+/**
+ * Who published a plugin, as a person reads it — homeCore's own words for
+ * each (`describe_publisher`): a registry key is homeCore's, `local` an
+ * uploaded package, `declared` one written into homecore.toml by hand.
+ */
+export function publisherText(p: string | undefined): string {
+	switch (p ?? '') {
+		case '':
+			return 'not recorded (installed before homeCore kept publishers)';
+		case 'local':
+			return 'an uploaded package';
+		case 'declared':
+			return 'homecore.toml (by hand)';
+		case 'runtime':
+			return 'homeCore, on a plugin runtime';
+		case 'runtime-host':
+			return 'homeCore (a plugin runtime)';
+		default:
+			return `homeCore (registry key ${p})`;
+	}
+}
+
+/** A plugin's publisher in words: homeCore's label when it sent one, else ours. */
+export const publisherOf = (p: { publisher?: string; publisher_label?: string }) =>
+	p.publisher_label?.replace(/`/g, '') || publisherText(p.publisher);
+
+/** An install refused because the package is from another publisher than what's installed. */
+export interface PublisherConflict {
+	pluginId: string;
+	/** Raw, as homeCore keeps them: `prod-1`, `local`, `declared`… */
+	installed: string;
+	offered: string;
+}
+
+/**
+ * homeCore's other 409 (core 0.2.2): the package comes from another
+ * publisher than the installed plugin, and would take over its login and
+ * devices. Null for any other answer, the runtime choice included.
+ */
+export function publisherConflict(r: Answer<unknown>, id = ''): PublisherConflict | null {
+	if (r.ok || r.status !== 409) return null;
+	const b = r.body as {
+		plugin_id?: unknown;
+		installed_publisher?: unknown;
+		offered_publisher?: unknown;
+	} | null;
+	if (typeof b?.installed_publisher !== 'string' || typeof b.offered_publisher !== 'string')
+		return null;
+	return {
+		pluginId: typeof b.plugin_id === 'string' ? b.plugin_id : id,
+		installed: b.installed_publisher,
+		offered: b.offered_publisher
+	};
+}
+
+/** The refusal in a sentence, both publishers named. */
+export const conflictText = (c: PublisherConflict, name: string) =>
+	`${name} here is from ${publisherText(c.installed)}; this package is from ${publisherText(c.offered)}. homeCore refused it, since it would take over ${name}’s login and devices.`;
+
+/** The warning before replacing the publisher on purpose. */
+export const replaceWarning = (c: PublisherConflict, name: string) =>
+	`The package from ${publisherText(c.offered)} takes the place of the one from ${publisherText(c.installed)}. It keeps ${name}’s settings, login and devices, so it can do everything ${name} does now. Only do this for a package you trust, such as your own build or a fork you chose.`;
+
+/** Each plugin's publisher, from `GET /plugins` (the only list that carries it). */
+export async function loadPublishers(): Promise<
+	Record<string, { publisher?: string; publisher_label?: string }>
+> {
+	const r = await loadPlugins();
+	if (!r.ok) return {};
+	return Object.fromEntries(
+		r.data
+			.filter((p) => p.publisher !== undefined)
+			.map((p) => [p.plugin_id, { publisher: p.publisher, publisher_label: p.publisher_label }])
+	);
+}
+
+// ---- uninstalling: what goes with it ----
+
+/** What uninstalling a plugin would do (`GET /plugins/{id}/removal`). Changes nothing. */
+export interface RemovalPreview {
+	plugin_id: string;
+	devices: { device_id: string; name: string }[];
+	automations: { id: string; name: string; enabled: boolean }[];
+}
+/** The preview, or null on a homeCore without it (or nothing to say). */
+export async function previewRemoval(id: string): Promise<RemovalPreview | null> {
+	const r = await call<RemovalPreview>('GET', `${one(id)}/removal`);
+	if (!r.ok || !r.data || typeof r.data !== 'object') return null;
+	return {
+		plugin_id: r.data.plugin_id ?? id,
+		devices: Array.isArray(r.data.devices) ? r.data.devices : [],
+		automations: Array.isArray(r.data.automations) ? r.data.automations : []
+	};
+}
+
+/** The uninstall dialog's lists: the devices it deletes, the automations it turns off. */
+export function removalLists(p: RemovalPreview): { heading: string; items: string[] }[] {
+	const out: { heading: string; items: string[] }[] = [];
+	const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
+	if (p.devices.length)
+		out.push({
+			heading: `Deletes ${n(p.devices.length, 'device', 'devices')}`,
+			items: [...p.devices].map((d) => d.name || d.device_id).sort((a, b) => a.localeCompare(b))
+		});
+	if (p.automations.length) {
+		const on = p.automations.filter((a) => a.enabled).length;
+		out.push({
+			heading: on
+				? `Turns off ${n(on, 'automation', 'automations')} that use${on === 1 ? 's' : ''} them`
+				: `${n(p.automations.length, 'automation uses', 'automations use')} them`,
+			items: [...p.automations]
+				.sort((a, b) => Number(b.enabled) - Number(a.enabled) || a.name.localeCompare(b.name))
+				.map((a) => (a.enabled ? a.name || a.id : `${a.name || a.id} (already off)`))
+		});
+	}
+	return out;
 }
 
 // ---- settings ----
@@ -392,7 +522,16 @@ export async function updateAll(
 	for (const [i, p] of list.entries()) {
 		step(i, p);
 		const r = await install(p.id, p.version, on(p.id));
-		done.push(r.ok ? { plugin: p, placed: wasPlaced(r.data) } : { plugin: p, error: r.error });
+		if (r.ok) {
+			done.push({ plugin: p, placed: wasPlaced(r.data) });
+			continue;
+		}
+		// Never replaced in passing: that's a choice made on the plugin's own page.
+		const c = publisherConflict(r, p.id);
+		done.push({
+			plugin: p,
+			error: c ? `${conflictText(c, p.name)} Its page offers to replace the publisher.` : r.error
+		});
 	}
 	return done;
 }

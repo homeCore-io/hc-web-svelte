@@ -41,10 +41,15 @@
 		runtimeName,
 		runtimesToChoose,
 		wasPlaced,
+		loadPublishers,
+		publisherConflict,
+		publisherOf,
+		type PublisherConflict,
 		type Placement,
 		type Runtime
 	} from '#lib/pluginAdmin.js';
 	import { installsAtOnce, kindName, runtimeNeeds, type Needs } from '#lib/runtimes.js';
+	import PublisherRefused from '#lib/components/plugins/PublisherRefused.svelte';
 
 	$effect(() => heading.show('Catalog', { href: '/settings/plugins', label: 'Plugins' }));
 
@@ -60,6 +65,8 @@
 	let runtimes = $state<Runtime[]>([]);
 	let placements = $state<Placement[]>([]);
 	let have = $state<PluginRecord[]>([]);
+	// Who published each installed plugin (core 0.2.2; only the full list says).
+	let publishers = $state<Record<string, { publisher?: string; publisher_label?: string }>>({});
 	let failed = $state<string | null>(null);
 
 	// Categories, from the registry; a plugin without one is Other.
@@ -89,6 +96,7 @@
 		registry = named(r.data.plugins).sort((a, b) => a.name.localeCompare(b.name));
 		if (s.ok) have = s.data;
 	});
+	onMount(async () => void (publishers = await loadPublishers()));
 
 	const chosenId = $derived(page.url.searchParams.get('id'));
 	const chosen = $derived(
@@ -206,14 +214,29 @@
 		watchFor(chosen.id);
 	});
 	const waiting = $derived(!!placed && placed.id === chosen?.id && looking);
-	async function go() {
+	// Refused as from another publisher than the one installed: said in full,
+	// with replacing it as a separate, confirmed step.
+	let refused = $state<PublisherConflict | null>(null);
+	$effect(() => {
+		void chosen;
+		void version;
+		refused = null;
+	});
+	async function go(replacePublisher = false) {
 		if (!chosen) return;
 		busy = true;
 		placed = null;
+		refused = null;
 		stopWatching();
 		note = `Downloading ${chosen.name} and checking its signature…`;
-		const r = await install(chosen.id, version, runOn || undefined);
+		const r = await install(chosen.id, version, runOn || undefined, replacePublisher);
 		busy = false;
+		const conflict = publisherConflict(r, chosen.id);
+		if (conflict) {
+			refused = conflict;
+			note = null;
+			return;
+		}
 		if (!r.ok) {
 			const ids = runtimesToChoose(r);
 			if (!ids.length) return void (note = r.error);
@@ -296,9 +319,8 @@
 						>
 							<strong>{p.name}</strong>
 							<span>{p.description || 'No description in the registry.'}</span>
-							{#if mine}<em>{installedText(mine)}</em>{:else if runtimeKind(p)}<em
-									>Runs in a {runtimeKind(p)} runtime</em
-								>{/if}
+							{#if mine}<em>{installedText(mine, publishers[p.id]?.publisher)}</em
+								>{:else if runtimeKind(p)}<em>Runs in a {runtimeKind(p)} runtime</em>{/if}
 						</button>
 					</li>
 				{:else}
@@ -383,6 +405,9 @@
 								? `Installed: ${versionOf(installed)}.`
 								: 'Installed, but its version isn’t known.'}</strong
 						>
+						{#if publishers[installed.plugin_id]}From {publisherOf(
+								publishers[installed.plugin_id]!
+							)}.{/if}
 						{#if !isInstalledVersion(version, installed)}Installing {version} replaces it and keeps its
 							settings.{/if}
 					</p>
@@ -414,7 +439,7 @@
 					class="go"
 					class:again={isInstalledVersion(version, installed) && !choices.length}
 					disabled={busy || waiting || !version || !!tooNew || blocked}
-					onclick={go}
+					onclick={() => go()}
 				>
 					{busy
 						? 'Installing…'
@@ -427,6 +452,15 @@
 									)}`
 								: installLabel(chosen.name, version, installed)}
 				</button>
+				{#if refused}
+					<PublisherRefused
+						conflict={refused}
+						name={chosen.name}
+						{busy}
+						onreplace={() => go(true)}
+						ondismiss={() => (refused = null)}
+					/>
+				{/if}
 				{#if placed}
 					<p class="note" role="status">
 						{placed.name} is going to <strong>{placed.on}</strong>, which {placed.now

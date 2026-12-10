@@ -4,10 +4,14 @@
  */
 import { compareVersions, versionOf, type PluginRecord } from './plugins.js';
 
-/** What an installed plugin is, in the Catalog's words: its version, or that it isn't known. */
-export const installedText = (p: PluginRecord) => {
+/**
+ * What an installed plugin is, in the Catalog's words: its version (or that
+ * it isn't known), and who published it when that's known.
+ */
+export const installedText = (p: PluginRecord, publisher?: string) => {
 	const v = versionOf(p);
-	return v ? `Installed · ${v}` : 'Installed, version unknown';
+	const from = publisherShort(publisher);
+	return `${v ? `Installed · ${v}` : 'Installed, version unknown'}${from ? ` · from ${from}` : ''}`;
 };
 
 /**
@@ -59,3 +63,21 @@ export const listed = <P extends { id: string }>(
 	have: PluginRecord[],
 	showInstalled: boolean
 ) => (showInstalled ? registry : registry.filter((p) => !have.some((h) => h.plugin_id === p.id)));
+
+/**
+ * An installed plugin's publisher in a word or two, for its Catalog row:
+ * homeCore for anything from the registry, "uploaded" for a local package,
+ * "homecore.toml" for one declared by hand. Undefined when not recorded.
+ */
+export function publisherShort(p: string | undefined): string | undefined {
+	switch (p ?? '') {
+		case '':
+			return undefined;
+		case 'local':
+			return 'uploaded';
+		case 'declared':
+			return 'homecore.toml';
+		default:
+			return 'homeCore';
+	}
+}

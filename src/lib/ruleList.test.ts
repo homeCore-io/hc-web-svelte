@@ -11,6 +11,7 @@ import {
 	likelyFor,
 	nameKey,
 	onlyTells,
+	replaceRemoved,
 	repoint,
 	rowsOf,
 	shows,
@@ -170,4 +171,26 @@ test('when it ran, as the list says it', () => {
 	const night = new Date(Date.parse('2026-10-15T22:10:00'));
 	expect(whenText(night.toISOString(), now)).toBe(`yesterday ${timeOf(night)}`);
 	expect(whenText(undefined, now)).toBe('');
+});
+
+describe('another device for a removed one, in a draft', () => {
+	const off = {
+		...RULES.find((x) => x.id === 'r-gone')!,
+		error: 'references deleted device: zz_old_lamp'
+	};
+	test('the placeholder is pointed at it, and the rule is on again', () => {
+		const next = replaceRemoved(off, 'zz_old_lamp', 'zz_lamp_9');
+		expect(JSON.stringify(next)).not.toContain('DELETED:');
+		expect(JSON.stringify(next)).toContain('"zz_lamp_9"');
+		expect(next.enabled).toBe(true);
+		expect(next.error).toBeUndefined();
+		// The draft it came from is left as it was.
+		expect(off.enabled).toBe(false);
+	});
+	test('it stays off while another removed device is left, or when off for another reason', () => {
+		const two = repoint(off, 'reading_lamp', 'DELETED:reading_lamp');
+		expect(replaceRemoved(two, 'zz_old_lamp', 'zz_lamp_9').enabled).toBe(false);
+		const byHand = { ...off, error: undefined };
+		expect(replaceRemoved(byHand, 'zz_old_lamp', 'zz_lamp_9').enabled).toBe(false);
+	});
 });

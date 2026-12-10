@@ -32,6 +32,7 @@
 		font-style: normal;
 	}
 	.missing {
+		overflow-wrap: anywhere;
 		color: var(--alert);
 		text-decoration: underline wavy var(--alert);
 		text-underline-offset: 3px;

@@ -179,8 +179,14 @@ export interface PluginRecord {
 	instance?: PluginInstance;
 	capabilities?: { actions?: PluginAction[] };
 	config_descriptor?: unknown;
-	/** Where it came from, as a word (`declared`, `runtime`, …) and for people (core 0.2). */
+	/**
+	 * Who published what runs under this id (core 0.2.2, `GET /plugins` only):
+	 * the registry key that signed it (`prod-1`), `local` for an uploaded
+	 * package, `runtime`, `runtime-host`, `declared`; empty when installed
+	 * before publishers were kept.
+	 */
 	publisher?: string;
+	/** The same as a person reads it: "homeCore (registry key `prod-1`)". */
 	publisher_label?: string;
 }
 

@@ -11,7 +11,10 @@
 <script lang="ts">
 	import { pluginLabel } from '#lib/inventory.js';
 	import { page } from '$app/state';
-	import { KIND_WORDS, ignoreFor, type Alert, type IgnoreScope } from '#lib/alerts.js';
+	import { KIND_WORDS, alertPlace, ignoreFor, type Alert, type IgnoreScope } from '#lib/alerts.js';
+	import { deleteRule, repointAll } from '#lib/ruleAdmin.js';
+	import { removedLabel } from '#lib/removedDevices.js';
+	import ReplaceDevice from './ReplaceDevice.svelte';
 	import { acknowledgeAlert, ignoreAlerts } from '#lib/admin.js';
 	import { session } from '#lib/me.svelte.js';
 	import { core } from '#lib/core.svelte.js';
@@ -135,7 +138,47 @@
 		if (note === null) ignoring = null;
 	}
 
+	// ---- an automation turned off because a device it used was removed ----
+	// Its fix: another device in the removed one's place (every automation
+	// naming it, which turns them back on), or deleting the automation.
+	const canFix = (a: Alert) =>
+		act && a.kind === 'automation' && !!a.key && session.can('automations:write');
+	let fixing = $state<string | null>(null);
+	let fixBusy = $state(false);
+	async function replaceWith(a: Alert, to: string) {
+		const d = devices.byId[to];
+		const toName = d ? displayName(d) : to;
+		const yes = await ask({
+			title: `Use ${toName} instead?`,
+			body: `Every automation that used the removed device ${a.device_id} will use ${toName}, and those turned off because it was removed are turned on again.`,
+			go: 'Use it'
+		});
+		if (!yes) return;
+		fixBusy = true;
+		const r = await repointAll(a.device_id, to);
+		fixBusy = false;
+		if (!r.ok) return void (note = r.error);
+		// homeCore clears the alert itself once the automation is back on.
+		note = null;
+		fixing = null;
+	}
+	async function deleteAutomation(a: Alert) {
+		if (!a.key) return;
+		const yes = await ask({
+			title: 'Delete this automation?',
+			body: a.message,
+			lost: ['It stops for good, and its file goes.'],
+			go: 'Delete',
+			danger: true
+		});
+		if (!yes) return;
+		const r = await deleteRule(a.key);
+		note = r.ok ? null : r.error;
+	}
+
 	const where = (a: Alert) => {
+		if (a.kind === 'automation') return removedLabel(a.device_id);
+		if (a.kind === 'refused' && a.plugin_id) return pluginLabel(a.plugin_id);
 		const d = devices.byId[a.device_id];
 		// Its room; with none, where it comes from — never "No room" on every alert.
 		return d ? (roomOf(d, rooms.list)?.name ?? (d.plugin_id ? pluginLabel(d.plugin_id) : '')) : '';
@@ -159,7 +202,9 @@
 		jammed: 'lock',
 		low_battery: 'alert',
 		rule: 'alert',
-		plugin: 'alert'
+		plugin: 'alert',
+		automation: 'alert',
+		refused: 'alert'
 	} as const;
 
 	// ---- a plugin's alerts (homeCore 0.1.85): its button, skipping this one ----
@@ -222,15 +267,17 @@
 {/if}
 <ul>
 	{#each list as a (a.id)}
+		{@const place = alertPlace(a)}
 		<li
 			class:critical={a.severity === 'critical'}
 			class:info={a.severity === 'info'}
 			class:seen={!!a.acknowledged}
 		>
+			<!-- About an automation or a plugin: that's where it opens, not a device's details. -->
 			<a
-				href={deviceHref(a.device_id, page.url)}
+				href={place ?? deviceHref(a.device_id, page.url)}
 				onclick={(e) => {
-					if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+					if (place || e.metaKey || e.ctrlKey || e.shiftKey) return;
 					e.preventDefault();
 					openDevice(a.device_id, page.url);
 				}}
@@ -246,8 +293,17 @@
 				</span>
 				<span class="since">{since(a.raised_at)}</span>
 			</a>
-			{#if canSee || canIgnore || canDo}
+			{#if canSee || canIgnore || canDo || canFix(a)}
 				<div class="acts">
+					{#if canFix(a)}
+						<button
+							type="button"
+							class="go"
+							aria-expanded={fixing === a.id}
+							onclick={() => (fixing = fixing === a.id ? null : a.id)}>Choose another device</button
+						>
+						<button type="button" class="del" onclick={() => deleteAutomation(a)}>Delete</button>
+					{/if}
 					{#if act && alertLinks.known}
 						{@const starts = startedBy(a, alertLinks.list)}
 						{#if starts.length}
@@ -313,6 +369,14 @@
 						</span>
 					{/if}
 				</div>
+				{#if fixing === a.id}
+					<ReplaceDevice
+						removed={a.device_id}
+						busy={fixBusy}
+						onpick={(to) => replaceWith(a, to)}
+						oncancel={() => (fixing = null)}
+					/>
+				{/if}
 				{#if ignoring === a.id}
 					<form
 						class="ignore"
@@ -382,6 +446,7 @@
 	}
 	.acts {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: 6px;
 		padding: 8px 10px;
@@ -462,6 +527,9 @@
 		background: none;
 		font-size: 13px;
 		color: var(--accent);
+	}
+	.acts .del {
+		color: var(--alert);
 	}
 	.acts .do {
 		border-color: color-mix(in srgb, var(--lit-ink) 40%, transparent);
@@ -570,6 +638,9 @@
 	}
 	.message {
 		font-weight: 600;
+	}
+	.where {
+		overflow-wrap: anywhere;
 	}
 	.where,
 	.since {

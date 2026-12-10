@@ -17,7 +17,26 @@ import { fromShown, shown, shownUnit } from './units.js';
 import { hhmmOf } from './when.js';
 
 export type AlertKind =
-	'wet' | 'smoke' | 'carbon_monoxide' | 'offline' | 'jammed' | 'low_battery' | 'rule' | 'plugin';
+	| 'wet'
+	| 'smoke'
+	| 'carbon_monoxide'
+	| 'offline'
+	| 'jammed'
+	| 'low_battery'
+	| 'rule'
+	| 'plugin'
+	/**
+	 * An automation turned off because a device it used was removed (core
+	 * 0.2.2): `key` is the automation's id, `device_id` the (first) removed
+	 * device. It clears once the automation is re-pointed or deleted.
+	 */
+	| 'automation'
+	/**
+	 * A plugin keeps being refused something that isn't its own (another
+	 * plugin's device, a topic its login may not use): `plugin_id` and
+	 * `device_id` are that plugin.
+	 */
+	| 'refused';
 
 /** A plugin alert's button (homeCore 0.1.85): one of the device's actions, or the plugin's. */
 export interface AlertAction {
@@ -78,8 +97,26 @@ export const KIND_WORDS: Record<AlertKind, string> = {
 	jammed: 'a jammed lock',
 	low_battery: 'low battery',
 	rule: 'a rule’s alert',
-	plugin: 'a plugin’s alert'
+	plugin: 'a plugin’s alert',
+	automation: 'automation turned off',
+	refused: 'plugin refused'
 };
+
+/**
+ * Where an alert that isn't about a device's state opens: an `automation`
+ * alert its automation, a `refused` one the plugin. Undefined for the rest,
+ * which open their device.
+ */
+export function alertPlace(
+	a: Pick<Alert, 'kind' | 'key' | 'plugin_id' | 'device_id'>
+): string | undefined {
+	if (a.kind === 'automation' && a.key) return `/settings/automations/${encodeURIComponent(a.key)}`;
+	if (a.kind === 'refused') {
+		const p = a.plugin_id || a.device_id;
+		return p ? `/settings/plugins/${encodeURIComponent(p)}` : undefined;
+	}
+	return undefined;
+}
 
 export type IgnoreScope = 'this' | 'kind' | 'device' | 'key';
 

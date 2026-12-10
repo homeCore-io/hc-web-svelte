@@ -18,6 +18,8 @@
 	import X from '@lucide/svelte/icons/x';
 	import Toggle from '#lib/components/Toggle.svelte';
 	import Words from '#lib/components/rules/Words.svelte';
+	import ReplaceDevice from '#lib/components/ReplaceDevice.svelte';
+	import { removedId, removedLabel } from '#lib/removedDevices.js';
 	import { devices } from '#lib/devices.svelte.js';
 	import { rooms } from '#lib/rooms.svelte.js';
 	import { displayName } from '#lib/devices.js';
@@ -244,6 +246,32 @@
 			go: 'Change it'
 		});
 		if (yes) await replace(repoint(rule, from, to), `It now names ${toName}.`);
+	}
+
+	// A device removed from under it (homeCore left `DELETED:<id>`): homeCore
+	// re-points every automation that used it and turns them back on.
+	let choosing = $state<string | null>(null);
+	async function replaceGone(gone: string, to: string) {
+		if (!rule) return;
+		const d = devices.byId[to];
+		const toName = d ? displayName(d) : to;
+		const others = rulesNaming(all ?? [], gone).filter((r) => r.id !== rule.id);
+		const yes = await ask({
+			title: `Use ${toName} instead?`,
+			body: `${others.length ? `This automation and ${others.length === 1 ? `“${others[0]!.name}”` : `${others.length} others`} used` : 'It used'} the removed device ${gone}. ${others.length ? 'They' : 'It'} will use ${toName} (${to}), and any turned off because it was removed are turned on again.`,
+			go: 'Use it'
+		});
+		if (!yes) return;
+		busy = true;
+		const res = await repointAll(gone, to);
+		busy = false;
+		note = res.ok
+			? `${res.data.changed.length === 1 ? 'It uses' : `${res.data.changed.length} automations use`} ${toName} now.`
+			: res.error;
+		if (res.ok) {
+			choosing = null;
+			await load();
+		}
 	}
 
 	// ---- tags (E9) ----
@@ -493,15 +521,42 @@
 				</div>
 			{/if}
 			{#each fixes as f (f.id)}
-				<div class="banner bad">
-					<strong
-						>It names “{f.id.replace(/^DELETED:/, '')}”, which homeCore has no device for. homeCore
-						reports its steps as done, but nothing receives them.</strong
-					>
-					{#if f.to && !madeBy && canWrite}
-						<button type="button" disabled={busy} onclick={() => sendTo(f.id, f.to!.device_id)}
-							>Send it to {displayName(f.to)} ({f.to.device_id})</button
-						>
+				{@const gone = removedId(f.id)}
+				<div class="fix">
+					<div class="banner bad">
+						{#if gone}
+							<strong
+								>{removedLabel(gone)}. The device was removed, so homeCore turned this automation
+								off until it uses another device.</strong
+							>
+						{:else}
+							<strong
+								>It names “{f.id}”, which homeCore has no device for. homeCore reports its steps as
+								done, but nothing receives them.</strong
+							>
+						{/if}
+						{#if f.to && !madeBy && canWrite}
+							<button
+								type="button"
+								disabled={busy}
+								onclick={() =>
+									gone ? replaceGone(gone, f.to!.device_id) : sendTo(f.id, f.to!.device_id)}
+								>Send it to {displayName(f.to)} ({f.to.device_id})</button
+							>
+						{/if}
+						{#if gone && !madeBy && canWrite && choosing !== gone}
+							<button type="button" disabled={busy} onclick={() => (choosing = gone)}
+								>Choose another device</button
+							>
+						{/if}
+					</div>
+					{#if gone && choosing === gone}
+						<ReplaceDevice
+							removed={gone}
+							{busy}
+							onpick={(to) => replaceGone(gone, to)}
+							oncancel={() => (choosing = null)}
+						/>
 					{/if}
 				</div>
 			{/each}
@@ -823,6 +878,8 @@
 	}
 	.banner {
 		display: flex;
+		/* A device id has no spaces: it breaks anywhere rather than widen the page. */
+		overflow-wrap: anywhere;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-2) var(--space-3);
@@ -830,6 +887,16 @@
 		padding: 10px 14px;
 		border-radius: 12px;
 		line-height: 1.45;
+	}
+	.fix {
+		display: flex;
+		flex-direction: column;
+	}
+	/* Choosing another device: the banner and the choice, one card. */
+	.fix:has(> :global(form)) {
+		border-radius: 12px;
+		background: var(--surface);
+		border: 1px solid var(--card-line);
 	}
 	.banner strong {
 		flex: 1 1 360px;

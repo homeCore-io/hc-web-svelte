@@ -15,6 +15,7 @@
 import { cap, words } from './card.js';
 import { displayName, type AttributeSchema, type CoreDevice, type ParamSpec } from './devices.js';
 import { numberText, shown } from './units.js';
+import { removedId } from './removedDevices.js';
 
 /** One piece of a phrase: plain words, a device by name, or text as written. */
 export interface Bit {
@@ -113,7 +114,9 @@ export const plain = (p: Phrase) => p.map((b) => b.t).join('');
 /** A device by its name, or marked when the house has no such device. */
 export function deviceBit(h: House, id: string): Bit {
 	if (id === '') return { t: '(choose a device)', todo: true };
-	if (id.startsWith('DELETED:')) return { t: 'a deleted device', device: id, missing: true };
+	// Removed from under the rule (homeCore left a placeholder): said so, with its id.
+	const gone = removedId(id);
+	if (gone) return { t: `the removed device “${gone}”`, device: id, missing: true };
 	const d = h.device(id);
 	return d ? { t: displayName(d), device: d.device_id } : { t: id, device: id, missing: true };
 }
@@ -515,7 +518,9 @@ const ALERT_KIND: Record<string, string> = {
 	jammed: 'jammed lock',
 	low_battery: 'low battery',
 	rule: 'time-rule',
-	plugin: 'plugin'
+	plugin: 'plugin',
+	automation: 'automation-turned-off',
+	refused: 'plugin-refused'
 };
 const SEVERITY: Record<string, string> = {
 	info: '',

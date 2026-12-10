@@ -1,5 +1,11 @@
 import { describe, expect, test } from 'vitest';
-import { installLabel, installedText, isInstalledVersion, listed } from './catalog.js';
+import {
+	installLabel,
+	installedText,
+	isInstalledVersion,
+	listed,
+	publisherShort
+} from './catalog.js';
 import type { PluginRecord } from './plugins.js';
 
 const rec = (version?: string): PluginRecord =>
@@ -41,5 +47,21 @@ describe('listed', () => {
 	test('leaves out installed plugins unless asked', () => {
 		expect(listed(registry, have, false).map((p) => p.id)).toEqual(['plugin.isy']);
 		expect(listed(registry, have, true).map((p) => p.id)).toEqual(['plugin.hue', 'plugin.isy']);
+	});
+});
+
+describe('who published an installed plugin, beside it in the Catalog', () => {
+	test('in a word or two', () => {
+		expect(installedText(rec('0.1.14'), 'prod-1')).toBe('Installed · 0.1.14 · from homeCore');
+		expect(installedText(rec('0.1.14'), 'local')).toBe('Installed · 0.1.14 · from uploaded');
+		expect(installedText(rec(), 'declared')).toBe(
+			'Installed, version unknown · from homecore.toml'
+		);
+	});
+	test('nothing when it isn’t recorded', () => {
+		expect(publisherShort('')).toBeUndefined();
+		expect(publisherShort(undefined)).toBeUndefined();
+		expect(installedText(rec('1.0.0'), '')).toBe('Installed · 1.0.0');
+		expect(publisherShort('runtime')).toBe('homeCore');
 	});
 });

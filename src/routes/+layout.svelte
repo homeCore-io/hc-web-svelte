@@ -21,6 +21,7 @@
 	import { personal } from '#lib/personal.svelte.js';
 	import { theme } from '#lib/theme.svelte.js';
 	import { household } from '#lib/household.svelte.js';
+	import { renames } from '#lib/renames.svelte.js';
 	import { houseUnits } from '#lib/houseUnits.svelte.js';
 	import { alerts } from '#lib/alerts.svelte.js';
 	import { lookOf, looksOf, paletteOf } from '#lib/layers.js';
@@ -89,6 +90,8 @@
 		const unhear = personal.onLoad((doc) => theme.adopt(doc.theme));
 		void personal.load();
 		void household.load();
+		// TRANSITION(plugin-identity): device ids homeCore renamed, followed in both documents.
+		void renames.load();
 		void houseUnits.load();
 		clock.start();
 		live.start();

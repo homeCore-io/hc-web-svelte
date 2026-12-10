@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Synced } from './synced.svelte.js';
+import { renameIds, renameMap } from './renames.js';
 
 type Doc = { version: number; items?: string[] };
 const push = (item: string) => (d: Doc) => ({ ...d, items: [...(d.items ?? []), item] });
@@ -109,5 +110,76 @@ describe('loading the document', () => {
 		expect(get).toHaveBeenCalledTimes(4);
 		expect(s.missing).toBe(true);
 		vi.useRealTimers();
+	});
+});
+
+// TRANSITION(plugin-identity): renamed device ids, read through a lens.
+describe('following renamed device ids', () => {
+	const map = renameMap([{ from: 'lutron_12', to: 'lutron.12' }]);
+	const lens = (d: Doc) => renameIds(d, map);
+
+	/** A UI server holding one document: GET answers it, PUT saves it. */
+	function holding(doc: Doc) {
+		let held = doc;
+		const puts: Doc[] = [];
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (_url: string, init?: RequestInit) => {
+				if (init?.method === 'PUT') {
+					const body = JSON.parse(String(init.body)) as Doc;
+					puts.push(body);
+					held = { ...body, version: held.version + 1 };
+				}
+				return new Response(JSON.stringify(held), { status: 200 });
+			})
+		);
+		return puts;
+	}
+
+	it('rewrites the loaded document and saves it, once', async () => {
+		const puts = holding({ version: 3, items: ['device:lutron_12', 'device:x'] });
+		const s = new Synced<Doc>('/ui/prefs', 'person');
+		await s.load();
+
+		s.lens(lens, () => true);
+		expect(s.doc.items).toEqual(['device:lutron.12', 'device:x']);
+		await vi.waitFor(() => expect(s.saved.version).toBe(4));
+		expect(puts).toEqual([{ version: 3, items: ['device:lutron.12', 'device:x'] }]);
+
+		// The same lens again finds nothing left to change, and saves nothing.
+		s.lens(lens, () => true);
+		await new Promise((r) => setTimeout(r));
+		expect(puts).toHaveLength(1);
+	});
+
+	it('reads through a lens set before loading, and saves what changed', async () => {
+		const puts = holding({ version: 1, items: ['lutron_12'] });
+		const s = new Synced<Doc>('/ui/prefs', 'person');
+		s.lens(lens, () => true);
+		await s.load();
+		expect(s.doc.items).toEqual(['lutron.12']);
+		await vi.waitFor(() => expect(puts).toHaveLength(1));
+		expect(puts[0]?.items).toEqual(['lutron.12']);
+	});
+
+	it('only shows it, unsaved, for someone who may not write the house', async () => {
+		const puts = holding({ version: 2, items: ['device:lutron_12'] });
+		const s = new Synced<Doc>('/ui/house', 'house');
+		await s.load();
+
+		s.lens(lens, () => false);
+		expect(s.doc.items).toEqual(['device:lutron.12']);
+		await new Promise((r) => setTimeout(r));
+		expect(puts).toEqual([]);
+		expect(s.trouble).toBeNull();
+	});
+
+	it('saves nothing when nothing in it was renamed', async () => {
+		const puts = holding({ version: 2, items: ['device:other'] });
+		const s = new Synced<Doc>('/ui/prefs', 'person');
+		await s.load();
+		s.lens(lens, () => true);
+		await new Promise((r) => setTimeout(r));
+		expect(puts).toEqual([]);
 	});
 });

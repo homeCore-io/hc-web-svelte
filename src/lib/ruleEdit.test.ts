@@ -262,6 +262,20 @@ describe('the whole rule', () => {
 			]
 		};
 		expect(problemsOf(ok, has)).toEqual(['It names “nope”, which the house doesn’t have.']);
+		const gone = {
+			...ok,
+			actions: [
+				...ok.actions,
+				{
+					enabled: true,
+					action: { SetDeviceState: { device_id: 'DELETED:hue_porch', state: { on: true } } }
+				}
+			]
+		};
+		expect(problemsOf(gone, has)).toEqual([
+			'It uses a removed device (hue_porch): choose another device for it.',
+			'It names “nope”, which the house doesn’t have.'
+		]);
 	});
 
 	test('step kinds', () => {

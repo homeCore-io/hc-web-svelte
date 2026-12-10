@@ -14,6 +14,7 @@ import { PLAYS } from './rotations.js';
 import { optionsFromList } from './details.js';
 import { displayName, type AttributeSchema, type CoreDevice, type ParamSpec } from './devices.js';
 import { tagOf, type Rule } from './ruleWords.js';
+import { removedId } from './removedDevices.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Json = any;
@@ -1292,7 +1293,12 @@ export function problemsOf(r: Rule, has: (id: string) => boolean): string[] {
 		actions: r.actions
 	});
 	if (missing.has('')) out.push('A part still needs its device chosen.');
-	const named = [...missing].filter((m) => m !== '');
+	const gone = [...missing].map(removedId).filter((m): m is string => m !== null);
+	if (gone.length)
+		out.push(
+			`It uses ${gone.length === 1 ? 'a removed device' : 'removed devices'} (${gone.join(', ')}): choose another device for ${gone.length === 1 ? 'it' : 'each'}.`
+		);
+	const named = [...missing].filter((m) => m !== '' && removedId(m) === null);
 	if (named.length)
 		out.push(`It names ${named.map((m) => `“${m}”`).join(', ')}, which the house doesn’t have.`);
 	const hooks = [r.trigger, ...((r as Json).triggers ?? [])]

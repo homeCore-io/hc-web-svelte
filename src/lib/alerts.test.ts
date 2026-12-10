@@ -1,6 +1,9 @@
 import { hhmmOf } from './when.js';
 import { describe, expect, it } from 'vitest';
+import { BUILT_IN_KINDS } from './alertKinds.svelte.js';
 import {
+	KIND_WORDS,
+	alertPlace,
 	alertsAfter,
 	byDevice,
 	describeIgnore,
@@ -261,5 +264,60 @@ describe('a plugin’s alerts (homeCore 0.1.85)', () => {
 				label
 			)
 		).toBe('Firmware update available about 17.0.0 on Eaves lights');
+	});
+});
+
+describe('alerts that aren’t about a device’s state', () => {
+	const broken: Alert = {
+		id: 'automation:r-porch',
+		kind: 'automation',
+		device_id: 'hue_porch',
+		key: 'r-porch',
+		message: 'Porch at dusk is off: its device Porch was removed',
+		reason: 'Its device was removed',
+		severity: 'warning',
+		raised_at: '2026-12-09T10:00:00Z'
+	};
+	const refused: Alert = {
+		...broken,
+		id: 'refused:plugin.rogue',
+		kind: 'refused',
+		device_id: 'plugin.rogue',
+		plugin_id: 'plugin.rogue',
+		key: undefined
+	};
+
+	it('have words for every kind', () => {
+		expect(KIND_WORDS.automation).toBe('automation turned off');
+		expect(KIND_WORDS.refused).toBe('plugin refused');
+		expect(BUILT_IN_KINDS.map((k) => k.value)).toEqual(
+			expect.arrayContaining(['automation', 'refused'])
+		);
+	});
+
+	it('open the automation, or the plugin, not a device', () => {
+		expect(alertPlace(broken)).toBe('/settings/automations/r-porch');
+		expect(alertPlace(refused)).toBe('/settings/plugins/plugin.rogue');
+		expect(alertPlace({ ...refused, plugin_id: undefined })).toBe('/settings/plugins/plugin.rogue');
+		expect(alertPlace({ ...broken, key: undefined })).toBeUndefined();
+		expect(alertPlace(a('w', 'warning', '2026-12-09T10:00:00Z'))).toBeUndefined();
+	});
+
+	it('are ignored by their kind, and said so', () => {
+		expect(ignoreFor(broken, 'kind')).toEqual({ kind: 'automation' });
+		expect(
+			describeIgnore(
+				{ id: 'i', kind: 'automation' },
+				(d) => d,
+				() => undefined
+			)
+		).toBe('Every automation turned off');
+		expect(
+			describeIgnore(
+				{ id: 'i', kind: 'refused', device_id: 'plugin.rogue' },
+				() => 'Rogue',
+				() => undefined
+			)
+		).toBe('Plugin refused on Rogue');
 	});
 });

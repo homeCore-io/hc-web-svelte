@@ -6,6 +6,7 @@
 	import { displayName, type CoreDevice } from '#lib/devices.js';
 	import { byRoomName } from '#lib/ruleEdit.js';
 	import { editor } from './context.js';
+	import { removedId, removedLabel } from '#lib/removedDevices.js';
 
 	let {
 		value,
@@ -26,13 +27,16 @@
 	const known = $derived(value === '' || !!ctx.house.device(value));
 	// A name in rules (`kitchen.ceiling`) shows as the device it is.
 	const shown = $derived(ctx.house.device(value)?.device_id ?? value);
+	// Removed from under the rule: said so, by its id, not as the raw placeholder.
+	const gone = $derived(removedId(value));
 </script>
 
 <label class="pick">
 	<span>{label}</span>
 	<select value={shown} class:missing={!known} onchange={(e) => onchange(e.currentTarget.value)}>
 		<option value="" disabled={!optional}>{optional ? 'None' : 'Choose a device…'}</option>
-		{#if !known}<option {value}>{value} (not in the house)</option>{/if}
+		{#if !known}<option {value}>{gone ? removedLabel(gone) : `${value} (not in the house)`}</option
+			>{/if}
 		{#each groups as g (g.room)}
 			<optgroup label={g.room}>
 				{#each g.devices as d (d.device_id)}<option value={d.device_id}>{displayName(d)}</option

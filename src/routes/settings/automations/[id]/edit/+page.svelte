@@ -15,6 +15,11 @@
 	import { loadRules, modeMade, saveRule } from '#lib/ruleAdmin.js';
 	import { dropDraft, keepDraft, readDraft, same } from '#lib/ruleDraft.js';
 	import RuleEditor from '#lib/components/rules/RuleEditor.svelte';
+	import ReplaceDevice from '#lib/components/ReplaceDevice.svelte';
+	import { removedIn, removedLabel } from '#lib/removedDevices.js';
+	import { replaceRemoved } from '#lib/ruleList.js';
+	import { devices } from '#lib/devices.svelte.js';
+	import { displayName } from '#lib/devices.js';
 
 	const id = $derived(page.params.id ?? '');
 	const back = $derived(`/settings/automations/${encodeURIComponent(id)}`);
@@ -103,6 +108,17 @@
 		void goto(back);
 	}
 
+	// ---- a device removed from under it: another in its place, in the draft ----
+	const removed = $derived(draft ? removedIn(draft) : []);
+	let replacing = $state<string | null>(null);
+	function useInstead(id: string, to: string) {
+		if (!draft) return;
+		draft = replaceRemoved($state.snapshot(draft) as Rule, id, to);
+		replacing = null;
+		const d = devices.byId[to];
+		note = `It uses ${d ? displayName(d) : to} now. Save to keep it.`;
+	}
+
 	function takeTheirs() {
 		if (!theirs) return;
 		saved = theirs;
@@ -142,6 +158,27 @@
 				</p>
 			{/if}
 			{#if gone}<p class="banner bad">Someone deleted this rule while you were changing it.</p>{/if}
+			{#each removed as r (r)}
+				<div class="removed">
+					<p class="banner bad">
+						<span
+							>{removedLabel(r)}. The device was removed, so homeCore turned this automation off
+							until it uses another device.</span
+						>
+						{#if replacing !== r}<button type="button" onclick={() => (replacing = r)}
+								>Choose another device</button
+							>{/if}
+					</p>
+					{#if replacing === r}
+						<ReplaceDevice
+							removed={r}
+							help="Every place this automation used it will use the device you choose, and it’s turned on again once no removed device is left. Nothing is kept until you save."
+							onpick={(to) => useInstead(r, to)}
+							oncancel={() => (replacing = null)}
+						/>
+					{/if}
+				</div>
+			{/each}
 		{/snippet}
 	</RuleEditor>
 {:else}
@@ -149,11 +186,20 @@
 {/if}
 
 <style>
+	.removed {
+		display: flex;
+		flex-direction: column;
+		border-radius: 12px;
+		background: var(--surface);
+		border: 1px solid var(--card-line);
+	}
 	.quiet {
 		color: var(--ink-muted);
 	}
 	.banner {
 		display: flex;
+		/* A device id has no spaces: it breaks anywhere rather than widen the page. */
+		overflow-wrap: anywhere;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-2) var(--space-3);

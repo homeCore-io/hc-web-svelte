@@ -9,6 +9,7 @@ import { knownPluginName } from './inventory.js';
 import { plain, refsOf, sentence, tagOf, type House, type Phrase, type Rule } from './ruleWords.js';
 import type { AutomationAlerts } from './alertStarts.js';
 import { dateOf, timeOf } from './when.js';
+import { PLACEHOLDER, removedIn } from './removedDevices.js';
 
 /** What the list knows of a rule's recent runs (from its history). */
 export interface LastRuns {
@@ -346,6 +347,25 @@ export function repoint<T>(rule: T, from: string, to: string): T {
 		return v;
 	};
 	return walk(rule, '') as T;
+}
+
+/**
+ * A draft with a removed device's placeholder (`DELETED:<id>`) pointed at
+ * `to`, as `POST /automations/repoint` does to the saved rule: once no
+ * removed device is left in it, a rule homeCore turned off for one is on
+ * again, and its error goes.
+ */
+export function replaceRemoved<T extends Pick<Rule, 'enabled' | 'error'>>(
+	rule: T,
+	id: string,
+	to: string
+): T {
+	const next = repoint(rule, `${PLACEHOLDER}${id}`, to);
+	if (removedIn(next).length > 0) return next;
+	const offForIt = !next.enabled && /deleted device/.test(next.error ?? '');
+	if (!offForIt) return next;
+	const { error: _gone, ...rest } = next;
+	return { ...rest, enabled: true } as T;
 }
 
 // ---- time, as the list says it ----

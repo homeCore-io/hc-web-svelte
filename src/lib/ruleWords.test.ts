@@ -78,13 +78,13 @@ describe('a rule in one sentence', () => {
 });
 
 describe('what a rule names', () => {
-	test('a deleted device is missing; a name the house resolves is not', () => {
+	test('a removed device is missing, named by its id; a name the house resolves is not', () => {
 		expect(refsOf(h, rule('r-gone'))).toEqual([
 			{ id: 'DELETED:zz_old_lamp', missing: true },
 			{ id: 'reading_lamp', missing: false }
 		]);
 		expect(plain(sentence(h, rule('r-gone')))).toContain(
-			'turn a deleted device and Reading Lamp off'
+			'turn the removed device “zz_old_lamp” and Reading Lamp off'
 		);
 	});
 

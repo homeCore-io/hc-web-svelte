@@ -133,7 +133,7 @@ export class Synced<D extends { version: number }> {
 		}
 		if (res.status === 409 && tries < 3) {
 			const body = (await res.json().catch(() => ({}))) as { current?: D };
-			this.#saved = this.#migrate(body.current ?? ({ version: 0 } as D));
+			this.#saved = this.#read(body.current ?? ({ version: 0 } as D));
 			return this.#save(edit, tries + 1);
 		}
 		if (res.status === 403) {
@@ -150,9 +150,36 @@ export class Synced<D extends { version: number }> {
 	}
 
 	#take(doc: D): void {
-		this.#saved = this.#migrate(doc);
+		const migrated = this.#migrate(doc);
+		this.#saved = this.#lens ? this.#lens.edit(migrated) : migrated;
 		this.#show();
 		for (const l of this.#listeners) l(this.#saved);
+		// What the server holds still has what the lens changes: put it right there too.
+		if (this.#saved !== migrated && this.#lens?.save()) void this.change(this.#lens.edit);
+	}
+
+	#read(doc: D): D {
+		const migrated = this.#migrate(doc);
+		return this.#lens ? this.#lens.edit(migrated) : migrated;
+	}
+
+	// TRANSITION(plugin-identity): device ids homeCore renamed (renames.ts).
+	#lens: { edit: Edit<D>; save: () => boolean } | undefined;
+
+	/**
+	 * TRANSITION(plugin-identity): read the document through `edit` from now
+	 * on — now, and each time it is loaded — to follow renamed device ids.
+	 * `edit` must hand back the very same document when it has nothing to
+	 * change. Where it changes something and `save()` says this screen may
+	 * write the document, the change is saved; otherwise it is only shown.
+	 */
+	lens(edit: Edit<D>, save: () => boolean): void {
+		this.#lens = { edit, save };
+		const next = edit(this.#saved);
+		if (next === this.#saved) return;
+		this.#saved = next;
+		this.#show();
+		if (save()) void this.change(edit);
 	}
 
 	async #reload(): Promise<void> {

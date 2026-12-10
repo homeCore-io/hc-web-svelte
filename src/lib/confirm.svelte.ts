@@ -10,6 +10,8 @@ export interface Question {
 	body?: string;
 	/** What is lost, one line each. */
 	lost?: string[];
+	/** Longer lists under their own heading (the devices an uninstall deletes), each scrolling on its own. */
+	lists?: { heading: string; items: string[] }[];
 	/** The button that goes ahead — a verb: "Remove", "Restart". */
 	go: string;
 	/** Defaults to "Cancel". */

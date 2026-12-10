@@ -2,7 +2,8 @@
 	One device, for an admin (A1): its name and room, the console tab it
 	shows on in its room and whether it counts for security (both for the
 	whole household), its name in rules, what
-	it reports and its history, where it is used, and deleting it.
+	it reports and its history, where it is used, its id, plugin and hub
+	(`DeviceAbout`), and deleting it.
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
@@ -29,6 +30,7 @@
 	import { deleteDevices, patchDevice } from '#lib/deviceAdmin.js';
 	import Chart from '#lib/components/Chart.svelte';
 	import SaveBar from '#lib/components/admin/SaveBar.svelte';
+	import DeviceAbout from '#lib/components/DeviceAbout.svelte';
 	import { household } from '#lib/household.svelte.js';
 	import { devicesIn, TABS, tabChoicesOf, type TabId } from '#lib/console/room.js';
 	import { guards } from '#lib/security.js';
@@ -286,9 +288,6 @@
 		buttonDraft = {};
 		buttonNote = 'Saved.';
 	}
-	const parent = $derived(
-		device?.parent_device_id ? devices.byId[device.parent_device_id] : undefined
-	);
 
 	// ---- history ----
 	const PERIODS = [
@@ -447,10 +446,6 @@
 							? `${uses.rules.length === 1 ? 'One rule uses' : `${uses.rules.length} rules use`} it.`
 							: 'No rules use it.'}
 					</p>
-					<div class="row">
-						<span class="k">Id</span>
-						<code>{id}</code>
-					</div>
 				</div>
 			</section>
 
@@ -527,7 +522,7 @@
 				</div>
 			</section>
 
-			{#if device.manufacturer || device.model || device.sw_version || device.parent_device_id}
+			{#if device.manufacturer || device.model || device.sw_version}
 				<section>
 					<h2>Hardware</h2>
 					<div class="rows">
@@ -540,14 +535,6 @@
 						{#if device.sw_version}<div class="row">
 								<span class="k">Firmware</span><code>{device.sw_version}</code>
 							</div>{/if}
-						{#if device.parent_device_id}
-							<div class="row">
-								<span class="k">Behind</span>
-								{#if parent}<a href={`/settings/devices/${encodeURIComponent(parent.device_id)}`}
-										>{displayName(parent)}</a
-									>{:else}<code>{device.parent_device_id}</code>{/if}
-							</div>
-						{/if}
 					</div>
 				</section>
 			{/if}
@@ -663,6 +650,11 @@
 						>Who has changed it, in the audit</a
 					>
 				{/if}
+			</section>
+
+			<section>
+				<h2>About this device</h2>
+				<DeviceAbout {device} hubHref={(hub) => `/settings/devices/${encodeURIComponent(hub)}`} />
 			</section>
 
 			<section>

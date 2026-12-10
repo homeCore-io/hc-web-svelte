@@ -46,6 +46,14 @@
 					{#each q.lost as line, i (i)}<li>{line}</li>{/each}
 				</ul>
 			{/if}
+			{#each q.lists ?? [] as l, i (i)}
+				<section class="list" aria-label={l.heading}>
+					<h3>{l.heading}</h3>
+					<ul>
+						{#each l.items as item, j (j)}<li>{item}</li>{/each}
+					</ul>
+				</section>
+			{/each}
 			{#if q.typed !== undefined}
 				<label class="typed">
 					<span>Type <code>{q.typed}</code> to confirm</span>
@@ -104,6 +112,27 @@
 		display: flex;
 		flex-direction: column;
 		gap: 4px;
+	}
+	.list {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
+	h3 {
+		margin: 0;
+		font-size: 14px;
+		font-weight: 700;
+	}
+	/* A long list scrolls in its own box, so the buttons stay in view. */
+	.list ul {
+		max-height: 9.5em;
+		overflow-y: auto;
+		padding: 6px 10px 6px 1.6em;
+		border: 1px solid var(--line);
+		border-radius: 10px;
+		background: var(--bg);
+		gap: 2px;
+		font-size: 14px;
 	}
 	.typed {
 		display: flex;

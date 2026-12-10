@@ -8,6 +8,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { alerts } from '#lib/alerts.svelte.js';
+	import { alertPlace } from '#lib/alerts.js';
 	import { cardFor } from '#lib/card.js';
 	import { cardOpen, cardSecurity } from '#lib/security.js';
 	import { clock } from '#lib/clock.svelte.js';
@@ -28,7 +29,9 @@
 		jammed: 'lock',
 		low_battery: 'alert',
 		rule: 'alert',
-		plugin: 'alert'
+		plugin: 'alert',
+		automation: 'alert',
+		refused: 'alert'
 	} as const;
 	// Counted as the big numbers' Open is.
 	const openCards = $derived(
@@ -74,11 +77,12 @@
 {:else if place === 'side'}
 	<ul class="side">
 		{#each alerts.list.slice(0, 5) as a (a.id)}
+			{@const at = alertPlace(a)}
 			<li>
 				<a
-					href={deviceHref(a.device_id, page.url)}
+					href={at ?? deviceHref(a.device_id, page.url)}
 					onclick={(e) => {
-						if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+						if (at || e.metaKey || e.ctrlKey || e.shiftKey) return;
 						e.preventDefault();
 						openDevice(a.device_id, page.url);
 					}}

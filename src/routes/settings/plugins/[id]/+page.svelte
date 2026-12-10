@@ -49,6 +49,12 @@
 		loadRuntimes,
 		loadRegistry,
 		removeDevices,
+		previewRemoval,
+		removalLists,
+		publisherConflict,
+		publisherOf,
+		loadPublishers,
+		type PublisherConflict as Conflict,
 		setEnabled,
 		setLogLevel,
 		runtimeName,
@@ -58,6 +64,7 @@
 	} from '#lib/pluginAdmin.js';
 	import ActionRun from '#lib/components/plugins/ActionRun.svelte';
 	import PluginSettings from '#lib/components/plugins/PluginSettings.svelte';
+	import PublisherRefused from '#lib/components/plugins/PublisherRefused.svelte';
 	import MatterPanel from '#lib/components/plugins/MatterPanel.svelte';
 	import PluginSlot from '#lib/pluginUi/PluginSlot.svelte';
 	import { pluginUis } from '#lib/pluginUi/uis.svelte.js';
@@ -160,6 +167,7 @@
 		void load();
 		void loadRegistry().then((r) => r.ok && (reg = r.data.plugins.find((p) => p.id === id)));
 		void findRuntime();
+		void findPublisher();
 		const stop = live.listen((f) => {
 			const e = f as { type: string; plugin_id?: string };
 			if (
@@ -174,6 +182,13 @@
 			clearInterval(every);
 		};
 	});
+
+	// Who published it (core 0.2.2): only the full list says, so it's read from
+	// there. Nothing is shown on a homeCore that doesn't keep publishers.
+	let publisher = $state<{ publisher?: string; publisher_label?: string } | null>(null);
+	async function findPublisher() {
+		publisher = (await loadPublishers())[id] ?? null;
+	}
 
 	// Where it runs: homeCore itself, or a plugin runtime it was placed on.
 	let runsOn = $state<{ id: string; name: string; now: boolean } | null>(null);
@@ -290,11 +305,24 @@
 			go: 'Update'
 		});
 		if (!yes) return;
+		await updateTo(update);
+	}
+	// Refused as from another publisher: said on the page, replaced only on purpose.
+	let refused = $state<{ conflict: Conflict; version: string } | null>(null);
+	async function updateTo(version: string, replacePublisher = false) {
 		busy = true;
+		refused = null;
 		note = `Updating ${name}…`;
 		// On a runtime it stays on that runtime, even where another could run it.
-		const r = await install(id, update, runsOn?.id);
+		const r = await install(id, version, runsOn?.id, replacePublisher);
 		busy = false;
+		const conflict = publisherConflict(r, id);
+		if (conflict) {
+			refused = { conflict, version };
+			note = null;
+			return;
+		}
+		if (r.ok && replacePublisher) void findPublisher();
 		note = !r.ok
 			? r.error
 			: wasPlaced(r.data)
@@ -331,20 +359,34 @@
 	}
 
 	async function remove() {
+		// What goes with it, from homeCore, before anything is asked (core 0.2.2).
+		// An older homeCore can't say: then it's said as before, by count.
+		busy = true;
+		const preview = await previewRemoval(id);
+		busy = false;
+		const lists = preview ? removalLists(preview) : [];
+		const gone = preview ? preview.devices.length : mine.length;
 		const yes = await ask({
 			title: `Uninstall ${name}?`,
 			body: 'It’s stopped and its program deleted. You can add it again from the registry.',
 			lost: [
-				...(mine.length
-					? [
-							`${cap(its(mine.length, 'goes', 'go'))}, with names and rooms; rules that use them are turned off.`
-						]
-					: []),
+				...(preview
+					? preview.automations.length
+						? [
+								'Each automation that uses them is turned off and keeps a placeholder for the device it lost, with an alert, until you choose another device for it or delete it.'
+							]
+						: []
+					: mine.length
+						? [
+								`${cap(its(mine.length, 'goes', 'go'))}, with names and rooms; rules that use them are turned off.`
+							]
+						: []),
 				'You choose next whether its settings go too.'
 			],
+			lists,
 			go: 'Uninstall',
 			danger: true,
-			typed: mine.length > 5 ? name.toLowerCase() : undefined
+			typed: gone > 5 ? name.toLowerCase() : undefined
 		});
 		if (!yes) return;
 		// Closing this keeps them: losing credentials is the step to take on purpose.
@@ -474,6 +516,15 @@
 			</div>
 		</header>
 
+		{#if refused}
+			<PublisherRefused
+				conflict={refused.conflict}
+				{name}
+				{busy}
+				onreplace={() => refused && updateTo(refused.version, true)}
+				ondismiss={() => (refused = null)}
+			/>
+		{/if}
 		{#if note}<p class="note" role="status">{note}</p>{/if}
 		{#if page_ && pageFailed}
 			<!-- Never a silent swap: this generic page stands in only when its own didn't load. -->
@@ -621,6 +672,8 @@
 							? `${versionOf(plugin)}${reg && latestOf(reg, core.version) && !update ? ' · the latest' : ''}`
 							: 'Not known'}
 					</dd>
+					{#if publisher}<dt>Publisher</dt>
+						<dd>{publisherOf(publisher)}</dd>{/if}
 					<dt>Runs on</dt>
 					<dd>
 						{#if runsOn}<a href="/settings/plugins/runtimes">{runsOn.name}</a>, a plugin runtime{:else}homeCore{/if}

@@ -4,6 +4,7 @@ import {
 	houseDevices,
 	pluginSceneCount,
 	kindLabel,
+	pluginKind,
 	pluginLabel,
 	plugins,
 	rowsOf,
@@ -106,5 +107,15 @@ describe('the device list', () => {
 			'homeCore helpers 1',
 			'YoLink 1'
 		]);
+	});
+});
+
+describe('a copy of a plugin', () => {
+	it('is named and known as the plugin it copies', () => {
+		expect(pluginLabel('plugin.zwave-2')).toBe('Z-Wave 2');
+		expect(pluginLabel('plugin.zwave')).toBe('Z-Wave');
+		expect(pluginKind('plugin.lutron-2')).toBe('lutron');
+		expect(pluginKind('plugin.lutron')).toBe('lutron');
+		expect(pluginKind('plugin.my-thing-2')).toBe('my-thing-2');
 	});
 });

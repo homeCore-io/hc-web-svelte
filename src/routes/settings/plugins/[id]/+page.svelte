@@ -33,6 +33,9 @@
 		stateOf,
 		incomingVersion,
 		updateOf,
+		nameOf,
+		packageOf,
+		registryOf,
 		versionOf,
 		noticesOf,
 		type LogLine,
@@ -57,6 +60,7 @@
 		type PublisherConflict as Conflict,
 		setEnabled,
 		setLogLevel,
+		setName,
 		runtimeName,
 		uninstall,
 		wasPlaced,
@@ -91,7 +95,9 @@
 
 	let plugin = $state<PluginRecord | null>(null);
 	let failed = $state<string | null>(null);
-	let reg = $state<RegistryPlugin | undefined>(undefined);
+	// The registry's plugins; this one's entry is its package's.
+	let registry = $state<RegistryPlugin[]>([]);
+	const reg = $derived(plugin ? registryOf(plugin, registry) : registry.find((p) => p.id === id));
 	let note = $state<string | null>(null);
 	// A note about a change on its way ("…is restarting") goes once it has
 	// happened, instead of staying up while the status underneath moves on.
@@ -138,6 +144,19 @@
 		void loadBroker();
 	}
 
+	// The name it's shown by (core 0.3.2): what tells two copies of a plugin
+	// apart ("Z-Wave upstairs", "Z-Wave garage").
+	let naming = $state<string | null>(null);
+	let nameNote = $state<string | null>(null);
+	async function saveName() {
+		if (naming === null) return;
+		const r = await setName(id, naming);
+		if (!r.ok) return void (nameNote = r.error);
+		naming = null;
+		nameNote = null;
+		await load();
+	}
+
 	// Its connections to the broker (core 0.1.133, admins only): nothing is
 	// shown when they can't be read — an older homeCore, an external broker.
 	let broker = $state<BrokerConnections | null>(null);
@@ -165,7 +184,7 @@
 	);
 	onMount(() => {
 		void load();
-		void loadRegistry().then((r) => r.ok && (reg = r.data.plugins.find((p) => p.id === id)));
+		void loadRegistry().then((r) => r.ok && (registry = r.data.plugins));
 		void findRuntime();
 		void findPublisher();
 		const stop = live.listen((f) => {
@@ -227,7 +246,9 @@
 	});
 	onDestroy(() => clearInterval(watching));
 
-	const name = $derived(knownPluginName(id) ?? reg?.name ?? pluginLabel(id));
+	const name = $derived(
+		plugin ? nameOf(plugin, reg) : (knownPluginName(id) ?? reg?.name ?? pluginLabel(id))
+	);
 	$effect(() => heading.show(name, { href: '/settings/plugins', label: 'Plugins' }));
 	const health = $derived(plugin ? stateOf(plugin, clock.now) : null);
 	const update = $derived(plugin ? updateOf(plugin, reg, core.version) : undefined);
@@ -314,7 +335,13 @@
 		refused = null;
 		note = `Updating ${name}…`;
 		// On a runtime it stays on that runtime, even where another could run it.
-		const r = await install(id, version, runsOn?.id, replacePublisher);
+		const r = await install(
+			plugin ? packageOf(plugin) : id,
+			version,
+			runsOn?.id,
+			replacePublisher,
+			{ instance: id }
+		);
 		busy = false;
 		const conflict = publisherConflict(r, id);
 		if (conflict) {
@@ -539,6 +566,31 @@
 		{/if}
 
 		{#if tab === 'settings' && canWrite}
+			{#if core.since('0.3.2')}
+				<section class="card naming">
+					<label for="plugin-name">Name</label>
+					<p class="quiet">
+						What it’s called in the app. Useful when you run more than one copy of a plugin: “Z-Wave
+						upstairs”, “Z-Wave garage”.
+					</p>
+					<div class="name-row">
+						<input
+							id="plugin-name"
+							maxlength="64"
+							value={naming ?? plugin.display_name ?? ''}
+							placeholder={name}
+							oninput={(e) => (naming = e.currentTarget.value)}
+						/>
+						<button
+							type="button"
+							class="go"
+							disabled={naming === null || naming.trim() === (plugin.display_name ?? '')}
+							onclick={saveName}>Save</button
+						>
+					</div>
+					{#if nameNote}<p class="trouble">{nameNote}</p>{/if}
+				</section>
+			{/if}
 			<!-- Read again when it restarts: a new version can bring a new form. -->
 			{#key started}
 				<PluginSettings pluginId={id} {name} running={plugin.enabled} runtime={runsOn?.name} />
@@ -1151,5 +1203,27 @@
 		font-size: 13.5px;
 		line-height: 1.45;
 		overflow-wrap: anywhere;
+	}
+	.naming {
+		margin-bottom: var(--space-3);
+	}
+	.naming label {
+		font-weight: 600;
+	}
+	.name-row {
+		display: flex;
+		gap: var(--space-2);
+		flex-wrap: wrap;
+	}
+	.name-row input {
+		flex: 1 1 200px;
+		min-width: 0;
+		height: 36px;
+		padding: 0 12px;
+		border-radius: 10px;
+		border: 1px solid var(--line);
+		background: var(--surface);
+		color: var(--ink);
+		font: inherit;
 	}
 </style>

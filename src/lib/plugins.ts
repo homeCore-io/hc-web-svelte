@@ -8,7 +8,7 @@
  * `/plugins/{id}/capabilities`, the command stream) — only what the app reads.
  */
 import { cap, words, ago } from './card.js';
-import { knownPluginName, pluginLabel } from './inventory.js';
+import { copyOf, knownPluginName, pluginLabel } from './inventory.js';
 import type { Field } from './ruleEdit.js';
 import { timeOf } from './when.js';
 import type { CoreDevice } from './devices.js';
@@ -188,6 +188,13 @@ export interface PluginRecord {
 	publisher?: string;
 	/** The same as a person reads it: "homeCore (registry key `prod-1`)". */
 	publisher_label?: string;
+	/**
+	 * The package it runs (core 0.3.2): its own id, or for a copy the
+	 * package it is a copy of (`plugin.zwave` for `plugin.zwave-2`).
+	 */
+	package?: string;
+	/** The name the operator gave it ("Z-Wave upstairs"), if any (core 0.3.2). */
+	display_name?: string | null;
 }
 
 export interface RegistryPlugin {
@@ -195,6 +202,8 @@ export interface RegistryPlugin {
 	name: string;
 	description: string;
 	category?: string;
+	/** It runs once per homeCore: no "Add another" (core 0.3.2). */
+	single_instance?: boolean;
 	versions: {
 		version: string;
 		min_core?: string;
@@ -247,12 +256,26 @@ export const latestOf = (r: RegistryPlugin | undefined, core?: string | null) =>
 /** The version it runs: what it says, else what was installed. */
 export const versionOf = (p: PluginRecord) => p.version ?? p.installed_version;
 
-/** A newer version in the registry that runs on `core`, if there is one. */
+/** The package a plugin runs: its own id, or for a copy the package's. */
+export const packageOf = (p: PluginRecord): string => p.package || p.plugin_id;
+
+/** The registry entry for what a plugin runs, matched on its package. */
+export const registryOf = (
+	p: PluginRecord,
+	registry: RegistryPlugin[] = []
+): RegistryPlugin | undefined => registry.find((r) => r.id === packageOf(p));
+
+/**
+ * A newer version in the registry that runs on `core`, if there is one. Not
+ * for an uploaded package: the registry's is another publisher's, and
+ * installing it over this one is refused.
+ */
 export function updateOf(
 	p: PluginRecord,
 	r: RegistryPlugin | undefined,
 	core?: string | null
 ): string | undefined {
+	if (p.publisher === 'local') return undefined;
 	const have = versionOf(p);
 	const latest = latestOf(r, core);
 	return have && latest && compareVersions(latest, have) > 0 ? latest : undefined;
@@ -349,6 +372,21 @@ export const withHeld = (rows: Row[], held: Record<string, number> | null): Row[
 
 const NOTICE_RANK = { error: 0, warning: 1, info: 2 } as const;
 
+/**
+ * The name a plugin is shown by: what the operator called it, else the
+ * house's spelling, the registry's name, or one made from its id. A copy
+ * with no name of its own is the package's name and its number ("Z-Wave 2").
+ */
+export function nameOf(p: PluginRecord, r?: RegistryPlugin): string {
+	if (p.display_name) return p.display_name;
+	const known = knownPluginName(p.plugin_id);
+	if (known) return known;
+	const copy = packageOf(p) !== p.plugin_id ? copyOf(p.plugin_id) : undefined;
+	const base = knownPluginName(packageOf(p)) ?? r?.name;
+	if (copy && base) return `${base} ${copy[1]}`;
+	return base ?? pluginLabel(p.plugin_id);
+}
+
 export function rowsOf(
 	list: PluginRecord[],
 	registry: RegistryPlugin[] = [],
@@ -357,11 +395,11 @@ export function rowsOf(
 ): Row[] {
 	return list
 		.map((p) => {
-			const r = registry.find((x) => x.id === p.plugin_id);
+			const r = registryOf(p, registry);
 			const notices = [...noticesOf(p)].sort((a, b) => NOTICE_RANK[a.level] - NOTICE_RANK[b.level]);
 			return {
 				id: p.plugin_id,
-				name: knownPluginName(p.plugin_id) ?? r?.name ?? pluginLabel(p.plugin_id),
+				name: nameOf(p, r),
 				what: r?.description ?? '',
 				version: versionOf(p),
 				update: updateOf(p, r, core),

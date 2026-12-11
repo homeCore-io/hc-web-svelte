@@ -2,7 +2,8 @@
 	An install or update homeCore refused (409) because the package comes from
 	another publisher than the plugin installed under its id: both named, and
 	replacing the publisher offered as a step of its own, with what it keeps
-	said first. Never done in passing.
+	said first. Never done in passing. Or installed beside it, as a plugin of
+	its own (`plugin.hue-2`), which takes nothing from the one there.
 -->
 <script lang="ts">
 	import { ask } from '#lib/confirm.svelte.js';
@@ -14,6 +15,7 @@
 		name,
 		busy = false,
 		onreplace,
+		onbeside,
 		ondismiss
 	}: {
 		conflict: PublisherConflict;
@@ -21,6 +23,11 @@
 		busy?: boolean;
 		/** Repeat the install with `replace_publisher`. */
 		onreplace: () => void;
+		/**
+		 * Install it as another plugin beside this one, with its own devices
+		 * (core 0.3.2). Not offered where it can only run once.
+		 */
+		onbeside?: () => void;
 		ondismiss: () => void;
 	} = $props();
 
@@ -43,6 +50,9 @@
 		>
 	</p>
 	<div class="buttons">
+		{#if onbeside}
+			<button type="button" disabled={busy} onclick={onbeside}>Install beside it</button>
+		{/if}
 		<button type="button" class="danger" disabled={busy} onclick={replace}
 			>Replace publisher…</button
 		>

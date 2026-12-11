@@ -7,7 +7,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { createHost } from './host.svelte.js';
-	import { isStale, loadModule, type PluginUi, type UiSlot } from './uis.svelte.js';
+	import { elementFor, isStale, loadModule, type PluginUi, type UiSlot } from './uis.svelte.js';
 	import type { PluginElement } from './types.js';
 
 	let {
@@ -72,7 +72,7 @@
 		loadModule(pluginId, ui, tag)
 			.then(() => {
 				if (gone || !box) return;
-				const made = document.createElement(tag) as PluginElement;
+				const made = document.createElement(elementFor(pluginId, tag)) as PluginElement;
 				made.host = createHost(pluginId);
 				if (deviceId !== undefined) made.deviceId = deviceId;
 				if (form !== undefined) made.form = form;

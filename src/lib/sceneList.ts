@@ -10,6 +10,7 @@
  * opens to list each room's copy. Pickers list every copy on its own.
  */
 import { kindOf } from './card.js';
+import { pluginKind } from './inventory.js';
 import { displayName, type CoreDevice, type Devices } from './devices.js';
 import { pluginLabel } from './inventory.js';
 import { roomOf } from './summary.js';
@@ -57,7 +58,7 @@ export interface SceneRow {
 /** "Phantom button 80", "Keypad scene", "Office (room)"; blank where a plugin says nothing. */
 export function sceneDetail(d: CoreDevice): string {
 	const a = d.attributes;
-	const bare = d.plugin_id?.split('.').pop();
+	const bare = d.plugin_id ? pluginKind(d.plugin_id) : undefined;
 	if (bare === 'lutron')
 		return typeof a.phantom_button === 'number'
 			? `Phantom button ${a.phantom_button}`

@@ -61,6 +61,13 @@ export const setEnabled = (id: string, enabled: boolean) =>
 export const setLogLevel = (id: string, log_level: string) =>
 	call<PluginRecord>('PATCH', one(id), { log_level });
 
+/**
+ * The name it is shown by ("Z-Wave upstairs"), for telling copies of a plugin
+ * apart; empty goes back to its own (core 0.3.2).
+ */
+export const setName = (id: string, name: string) =>
+	call<{ plugin_id: string; display_name: string | null }>('PATCH', one(id), { name });
+
 export interface Uninstalled {
 	devices_removed: number;
 	affected_rules: string[];
@@ -86,21 +93,32 @@ export interface Placed {
 	version: string;
 	note?: string;
 }
+/** Which copy of a package an install is for (core 0.3.2). */
+export type Copy =
+	/** Update this installed plugin (`plugin.zwave-2`). */
+	| { instance: string }
+	/** Add another copy under the next free id. */
+	| { newInstance: true };
 /**
- * Install or update from the registry. With `replacePublisher` it installs
- * over a plugin from another publisher on purpose (see `publisherConflict`).
+ * Install or update from the registry. `id` is the package. With
+ * `replacePublisher` it installs over a plugin from another publisher on
+ * purpose (see `publisherConflict`). An update names the plugin it updates
+ * (`copy`), so a package from someone else is refused, never added beside it.
  */
 export const install = (
 	id: string,
 	version?: string,
 	runtimeId?: string,
-	replacePublisher = false
+	replacePublisher = false,
+	copy?: Copy
 ) =>
 	call<Installed | Placed>('POST', '/plugins/install', {
 		id,
 		...(version ? { version } : {}),
 		...(runtimeId ? { runtime_id: runtimeId } : {}),
-		...(replacePublisher ? { replace_publisher: true } : {})
+		...(replacePublisher ? { replace_publisher: true } : {}),
+		...(copy && 'instance' in copy ? { instance: copy.instance } : {}),
+		...(copy && 'newInstance' in copy ? { new_instance: true } : {})
 	});
 export const wasPlaced = (r: Installed | Placed): r is Placed => 'placed_on' in r;
 /**
@@ -496,6 +514,8 @@ export const removeNode = (node_id: string) =>
 /** One plugin to bring up to a newer version. */
 export interface Pending {
 	id: string;
+	/** The package it runs: its own id, or a copy's package. */
+	package?: string;
 	name: string;
 	version: string;
 }
@@ -521,7 +541,7 @@ export async function updateAll(
 	const done: Updated[] = [];
 	for (const [i, p] of list.entries()) {
 		step(i, p);
-		const r = await install(p.id, p.version, on(p.id));
+		const r = await install(p.package ?? p.id, p.version, on(p.id), false, { instance: p.id });
 		if (r.ok) {
 			done.push({ plugin: p, placed: wasPlaced(r.data) });
 			continue;

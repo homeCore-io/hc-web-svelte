@@ -20,6 +20,8 @@ import {
 	startRun,
 	stateOf,
 	updateOf,
+	nameOf,
+	packageOf,
 	type PluginRecord,
 	type RegistryPlugin,
 	type Run
@@ -359,5 +361,29 @@ describe('incomingVersion', () => {
 		expect(incomingVersion(placed, rec({ plugin_id: 'plugin.hue', version: '0.2.9' }))).toBe(
 			undefined
 		);
+	});
+});
+
+describe('copies of a plugin (core 0.3.2)', () => {
+	const zwave = reg('plugin.zwave', 'Z-Wave', ['0.1.2', '0.1.3']);
+	const first = rec({ plugin_id: 'plugin.zwave', version: '0.1.2' });
+	const second = rec({ plugin_id: 'plugin.zwave-2', package: 'plugin.zwave', version: '0.1.2' });
+
+	it('matches the registry on the package, so a copy is offered its updates', () => {
+		expect(packageOf(second)).toBe('plugin.zwave');
+		expect(packageOf(first)).toBe('plugin.zwave');
+		const [a, b] = rowsOf([first, second], [zwave], NOW);
+		expect([a!.update, b!.update]).toEqual(['0.1.3', '0.1.3']);
+		expect(b!.what).toBe('Z-Wave things');
+	});
+
+	it('names a copy by its own name, else the package and its number', () => {
+		expect(nameOf(second, zwave)).toBe('Z-Wave 2');
+		expect(nameOf({ ...second, display_name: 'Z-Wave garage' }, zwave)).toBe('Z-Wave garage');
+		expect(nameOf(first, zwave)).toBe('Z-Wave');
+	});
+
+	it('offers no registry update to an uploaded package', () => {
+		expect(updateOf({ ...first, publisher: 'local' }, zwave)).toBeUndefined();
 	});
 });

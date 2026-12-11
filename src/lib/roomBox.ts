@@ -15,6 +15,7 @@ import { isCameraLight } from './cameraLights.js';
 import { playingNow } from './playing.js';
 import { cardOpen, cardUnlocked, openWords } from './security.js';
 import { shownUnit, toShown, type Units } from './units.js';
+import { pluginKind } from './inventory.js';
 
 /** Readings in homeCore's own units, to compare against a fixed °C. */
 const CELSIUS: Units = { temperature: 'C', measures: 'metric' };
@@ -42,7 +43,7 @@ const THERMOMETERS = new Set(['temperature_sensor', 'weather_station']);
 /** Kinds whose temperature is the device's own, never the room's: a leak sensor's. */
 const NOT_AIR = new Set(['water_sensor', 'leak_sensor']);
 /** Plugins whose thermostats read a heated floor, not the air above it. */
-const FLOOR_HEAT = new Set(['plugin.nuheat']);
+const FLOOR_HEAT = new Set(['nuheat']);
 /** Names that say a sensor sits in something cold. */
 const COLD_STORE = /freez|fridge|refrigerat|cooler/i;
 
@@ -69,7 +70,7 @@ export function airReaders(near: CoreDevice[]): CoreDevice[] {
 		if (typeof d.attributes.temperature !== 'number') return false;
 		const kind = kindOf(d);
 		if (NOT_AIR.has(kind) || NOT_AIR.has(d.device_type ?? '')) return false;
-		if (kind === 'thermostat' && FLOOR_HEAT.has(d.plugin_id ?? '')) return false;
+		if (kind === 'thermostat' && FLOOR_HEAT.has(pluginKind(d.plugin_id ?? ''))) return false;
 		return !inColdStore(d);
 	});
 	const thermometers = air.filter((d) => THERMOMETERS.has(kindOf(d)));

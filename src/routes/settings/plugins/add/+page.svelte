@@ -19,6 +19,8 @@
 		compareVersions,
 		named,
 		needsCore,
+		nameOf,
+		packageOf,
 		sizeOf,
 		versionOf,
 		type PluginRecord,
@@ -45,6 +47,7 @@
 		publisherConflict,
 		publisherOf,
 		type PublisherConflict,
+		type Copy,
 		type Placement,
 		type Runtime
 	} from '#lib/pluginAdmin.js';
@@ -142,6 +145,12 @@
 		return n.state === 'here' ? null : kindName(n.kind);
 	};
 	const installed = $derived(chosen ? have.find((p) => p.plugin_id === chosen.id) : undefined);
+	// Copies of a package (core 0.3.2), unless it runs once (the Assistant).
+	const canCopy = $derived(!!chosen && !chosen.single_instance && core.since('0.3.2'));
+	// Other copies of it (a second Z-Wave network), each a plugin of its own.
+	const copies = $derived(
+		chosen ? have.filter((p) => p.plugin_id !== chosen.id && packageOf(p) === chosen.id) : []
+	);
 	const pick = (id: string) =>
 		void goto(`?id=${encodeURIComponent(id)}`, { replace: wide.current });
 
@@ -217,19 +226,30 @@
 	// Refused as from another publisher than the one installed: said in full,
 	// with replacing it as a separate, confirmed step.
 	let refused = $state<PublisherConflict | null>(null);
+	const canAddAnother = $derived(canCopy && !!installed && !choices.length && !refused);
 	$effect(() => {
 		void chosen;
 		void version;
 		refused = null;
 	});
-	async function go(replacePublisher = false) {
+	// Which copy the last attempt was for, so choosing a runtime after it
+	// finishes that attempt rather than starting another.
+	let asCopy: Copy | undefined;
+	/**
+	 * Install it: over the one there (named, so a package from another
+	 * publisher is refused rather than added beside it), or, with
+	 * `{ newInstance: true }`, as another copy.
+	 */
+	async function go(replacePublisher = false, copy?: Copy) {
 		if (!chosen) return;
+		copy ??= choices.length ? asCopy : installed ? { instance: installed.plugin_id } : undefined;
+		asCopy = copy;
 		busy = true;
 		placed = null;
 		refused = null;
 		stopWatching();
 		note = `Downloading ${chosen.name} and checking its signature…`;
-		const r = await install(chosen.id, version, runOn || undefined, replacePublisher);
+		const r = await install(chosen.id, version, runOn || undefined, replacePublisher, copy);
 		busy = false;
 		const conflict = publisherConflict(r, chosen.id);
 		if (conflict) {
@@ -261,7 +281,8 @@
 			};
 			choices = [];
 			note = null;
-			watchFor(chosen.id);
+			// A copy runs under its own id (`plugin.zwave-2`).
+			watchFor(r.data.plugin_id || chosen.id);
 			return;
 		}
 		// Its own page, if it has one (a sign-in, say), else its settings: the page decides.
@@ -412,6 +433,15 @@
 							settings.{/if}
 					</p>
 				{/if}
+				{#if copies.length}
+					<p class="quiet">
+						Also installed:
+						{#each copies as c, i (c.plugin_id)}{#if i},
+							{/if}<a href={`/settings/plugins/${encodeURIComponent(c.plugin_id)}`}
+								>{nameOf(c, chosen)}</a
+							>{/each}.
+					</p>
+				{/if}
 				{#if choices.length}
 					<fieldset class="choose">
 						<legend>More than one runtime can run it. Which one?</legend>
@@ -452,12 +482,24 @@
 									)}`
 								: installLabel(chosen.name, version, installed)}
 				</button>
+				{#if canAddAnother}
+					<p class="another">
+						<button
+							type="button"
+							class="link"
+							disabled={busy || waiting || !version || !!tooNew || blocked}
+							onclick={() => go(false, { newInstance: true })}>Add another {chosen.name}</button
+						>
+						For a second hub or network: a plugin of its own, with its own settings, devices and name.
+					</p>
+				{/if}
 				{#if refused}
 					<PublisherRefused
 						conflict={refused}
 						name={chosen.name}
 						{busy}
 						onreplace={() => go(true)}
+						onbeside={canCopy ? () => go(false, { newInstance: true }) : undefined}
 						ondismiss={() => (refused = null)}
 					/>
 				{/if}
@@ -702,5 +744,28 @@
 		margin: 0;
 		color: var(--ink-muted);
 		font-size: 13px;
+	}
+	.quiet a {
+		color: var(--accent);
+	}
+	.another {
+		margin: 0;
+		color: var(--ink-muted);
+		font-size: 13px;
+		line-height: 1.45;
+	}
+	.link {
+		display: inline;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--accent);
+		font: inherit;
+		font-weight: 600;
+		cursor: pointer;
+	}
+	.link:disabled {
+		color: var(--ink-muted);
+		cursor: default;
 	}
 </style>

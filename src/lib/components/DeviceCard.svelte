@@ -10,7 +10,7 @@
 	import PluginSlot from '#lib/pluginUi/PluginSlot.svelte';
 	import { deviceView } from '#lib/pluginUi/host.svelte.js';
 	import type { CardElementClass } from '#lib/pluginUi/types.js';
-	import { loadModule, pluginUis } from '#lib/pluginUi/uis.svelte.js';
+	import { definedFor, elementFor, loadModule, pluginUis } from '#lib/pluginUi/uis.svelte.js';
 	import GenericDeviceCard from './GenericDeviceCard.svelte';
 
 	let {
@@ -45,7 +45,7 @@
 	let loaded = $state(0);
 	const tag = $derived(custom?.slot.element);
 	$effect(() => {
-		if (!custom || !device.plugin_id || !tag || customElements.get(tag)) return;
+		if (!custom || !device.plugin_id || !tag || definedFor(device.plugin_id, tag)) return;
 		let gone = false;
 		loadModule(device.plugin_id, custom.ui, tag)
 			.then(() => !gone && loaded++)
@@ -55,7 +55,8 @@
 	const declined = $derived.by(() => {
 		void loaded;
 		const cls = tag
-			? (customElements.get(tag) as unknown as CardElementClass | undefined)
+			? (customElements.get(elementFor(device.plugin_id ?? '', tag)) as unknown as
+					CardElementClass | undefined)
 			: undefined;
 		if (typeof cls?.accepts !== 'function') return false;
 		try {

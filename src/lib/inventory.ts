@@ -54,6 +54,22 @@ const PLUGIN_NAMES: Record<string, string> = {
 export const knownPluginName = (id: string): string | undefined =>
 	PLUGIN_NAMES[id.split('.').pop() ?? id];
 
+/** A copy of a plugin, as core names one: `plugin.zwave-2` → [`zwave`, `2`]. */
+export function copyOf(id: string): [string, string] | undefined {
+	const m = /^(.+)-(\d+)$/.exec(id.split('.').pop() ?? id);
+	return m ? [m[1]!, m[2]!] : undefined;
+}
+
+/**
+ * Which plugin it is, a copy or not: `plugin.lutron-2` → `lutron`. For what
+ * the app knows about a plugin (its scenes, floor heat), which every copy has.
+ */
+export function pluginKind(id: string): string {
+	const bare = id.split('.').pop() ?? id;
+	const copy = copyOf(bare);
+	return copy && PLUGIN_NAMES[copy[0]] ? copy[0] : bare;
+}
+
 /** "plugin.zwave" → "Z-Wave"; homeCore's own (core.*) → "homeCore". */
 export function pluginLabel(id: string | undefined): string {
 	if (!id) return 'Unknown';
@@ -61,7 +77,11 @@ export function pluginLabel(id: string | undefined): string {
 	if (id.startsWith('core.')) return 'homeCore helpers';
 	// The last part names it: "sbx.standin" is the stand-in plugin.
 	const bare = id.split('.').pop() ?? id;
-	return PLUGIN_NAMES[bare] ?? bare.replace(/[_-]/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
+	if (PLUGIN_NAMES[bare]) return PLUGIN_NAMES[bare];
+	// A second copy: "Z-Wave 2".
+	const copy = copyOf(bare);
+	if (copy && PLUGIN_NAMES[copy[0]]) return `${PLUGIN_NAMES[copy[0]]} ${copy[1]}`;
+	return bare.replace(/[_-]/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
 }
 
 /** "temperature_sensor" → "Temperature sensor". */

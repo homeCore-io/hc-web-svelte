@@ -96,7 +96,8 @@ class PluginUis {
 				if (slot)
 					void loadModule(id, ui, slot.element)
 						.then(() => {
-							const cls = customElements.get(slot.element) as unknown as StepClass | undefined;
+							const cls = customElements.get(elementFor(id, slot.element)) as unknown as
+								StepClass | undefined;
 							if (cls) this.steps = { ...this.steps, [id]: cls };
 						})
 						.catch(() => {});
@@ -193,21 +194,80 @@ export const isStale = (element: string, ui: PluginUi): boolean => {
 	return was !== undefined && was !== ui.build;
 };
 
+/**
+ * Elements a second copy of a plugin defined under another name. Two copies
+ * (`plugin.zwave`, `plugin.zwave-2`) bring the same screens, each its own
+ * module, and a page can define a name only once: the copy that loads second
+ * defines its elements as `<name>--<its id>`. Plugin id → name → defined as.
+ */
+const renamed = new Map<string, Map<string, string>>();
+/** The plugin that defined each element name first. */
+const ownerOf = new Map<string, string>();
+
+/** The name `pluginId`'s `element` is defined under on this page. */
+export const elementFor = (pluginId: string, element: string): string =>
+	renamed.get(pluginId)?.get(element) ?? element;
+
+/** Whether `pluginId`'s own `element` is defined (not another copy's). */
+export const definedFor = (pluginId: string, element: string): boolean =>
+	renamed.get(pluginId)?.has(element) || (ownerOf.get(element) ?? pluginId) === pluginId
+		? !!customElements.get(elementFor(pluginId, element))
+		: false;
+
+/** A valid custom element name for a copy's element. */
+const copyName = (element: string, pluginId: string) =>
+	`${element}--${pluginId.toLowerCase().replace(/[^a-z0-9-]/g, '-')}`;
+
+// One import at a time: `customElements.define` is redirected while one runs.
+let importing: Promise<unknown> = Promise.resolve();
+
+/** Import a plugin's module, defining any name already taken under a copy's name. */
+function importFor(pluginId: string, url: string): Promise<void> {
+	const run = async () => {
+		const registry = window.customElements;
+		const define = registry.define.bind(registry);
+		registry.define = (name, ctor, options) => {
+			const owner = ownerOf.get(name);
+			if (registry.get(name) && owner !== undefined && owner !== pluginId) {
+				const alt = copyName(name, pluginId);
+				const mine = renamed.get(pluginId) ?? new Map<string, string>();
+				mine.set(name, alt);
+				renamed.set(pluginId, mine);
+				if (!registry.get(alt)) define(alt, ctor, options);
+				return;
+			}
+			ownerOf.set(name, pluginId);
+			define(name, ctor, options);
+		};
+		try {
+			await import(/* @vite-ignore */ url);
+		} finally {
+			registry.define = define;
+		}
+	};
+	const p = importing.then(run, run);
+	importing = p.catch(() => {});
+	return p;
+}
+
 /** Import a plugin's module once; resolved when its element is defined. */
 export function loadModule(pluginId: string, ui: PluginUi, element: string): Promise<void> {
 	// Updated while open: keep the element the old build defined (importing the
 	// new one would throw, and the screen would fall back to the generic page).
-	if (isStale(element, ui) && customElements.get(element)) return Promise.resolve();
+	if (isStale(element, ui) && customElements.get(elementFor(pluginId, element)))
+		return Promise.resolve();
 	const url = moduleUrl(pluginId, ui);
 	let p = loading.get(url);
 	if (!p) {
-		p = import(/* @vite-ignore */ url).then(() => {
+		p = importFor(pluginId, url).then(() => {
 			for (const s of ui.slots) if (!definedBy.has(s.element)) definedBy.set(s.element, ui.build);
 		});
 		p.catch(() => loading.delete(url));
 		loading.set(url, p);
 	}
-	return p.then(() => customElements.whenDefined(element)).then(() => undefined);
+	return p
+		.then(() => customElements.whenDefined(elementFor(pluginId, element)))
+		.then(() => undefined);
 }
 
 /** Every device a step sets — a SetDeviceState, or a Parallel of them — or null. */

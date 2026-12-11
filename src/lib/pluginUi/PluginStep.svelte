@@ -11,6 +11,7 @@
 	import { devices } from '#lib/devices.svelte.js';
 	import { createHost } from './host.svelte.js';
 	import {
+		elementFor,
 		loadModule,
 		stepTargets as targets,
 		type PluginUi,
@@ -68,9 +69,10 @@
 		loadModule(pluginId, ui, slot.element)
 			.then(() => {
 				if (gone || !box) return;
-				const cls = customElements.get(slot.element) as unknown as StepClass | undefined;
+				const cls = customElements.get(elementFor(pluginId, slot.element)) as unknown as
+					StepClass | undefined;
 				if (cls?.accepts && !cls.accepts(value)) return onreject('It doesn’t say this step.');
-				const made = document.createElement(slot.element) as PluginElement;
+				const made = document.createElement(elementFor(pluginId, slot.element)) as PluginElement;
 				made.host = createHost(pluginId);
 				made.deviceIds = deviceIds;
 				made.value = value;

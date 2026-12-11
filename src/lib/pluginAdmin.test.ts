@@ -16,7 +16,7 @@ import {
 describe('updateAll', () => {
 	afterEach(() => vi.unstubAllGlobals());
 	test('one at a time, keeping a runtime, going on past a failure', async () => {
-		const sent: { id: string; version?: string; runtime_id?: string }[] = [];
+		const sent: { id: string; version?: string; runtime_id?: string; instance?: string }[] = [];
 		let busy = false;
 		vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
 			if (url.includes('/placements'))
@@ -43,20 +43,26 @@ describe('updateAll', () => {
 			[
 				{ id: 'plugin.a', name: 'A', version: '2' },
 				{ id: 'plugin.b', name: 'B', version: '3' },
-				{ id: 'plugin.c', name: 'C', version: '4' }
+				{ id: 'plugin.c', name: 'C', version: '4' },
+				// A copy: the package, and which copy it is.
+				{ id: 'plugin.c-2', package: 'plugin.c', name: 'C 2', version: '4' }
 			],
 			(i, p) => steps.push(`${i}:${p.name}`)
 		);
-		expect(steps).toEqual(['0:A', '1:B', '2:C']);
+		expect(steps).toEqual(['0:A', '1:B', '2:C', '3:C 2']);
+		// Each names the plugin it updates, so another publisher's package is
+		// refused rather than added beside it.
 		expect(sent).toEqual([
-			{ id: 'plugin.a', version: '2' },
-			{ id: 'plugin.b', version: '3', runtime_id: 'pi' },
-			{ id: 'plugin.c', version: '4' }
+			{ id: 'plugin.a', version: '2', instance: 'plugin.a' },
+			{ id: 'plugin.b', version: '3', runtime_id: 'pi', instance: 'plugin.b' },
+			{ id: 'plugin.c', version: '4', instance: 'plugin.c' },
+			{ id: 'plugin.c', version: '4', instance: 'plugin.c-2' }
 		]);
 		expect(done.map((d) => [d.plugin.id, !!d.error])).toEqual([
 			['plugin.a', false],
 			['plugin.b', true],
-			['plugin.c', false]
+			['plugin.c', false],
+			['plugin.c-2', false]
 		]);
 	});
 });

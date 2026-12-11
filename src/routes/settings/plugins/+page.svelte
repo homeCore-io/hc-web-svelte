@@ -15,6 +15,7 @@
 	import {
 		heldBy,
 		incomingVersion,
+		packageOf,
 		rowsOf,
 		withHeld,
 		type PluginRecord,
@@ -124,7 +125,12 @@
 	let updating = $state(false);
 	let said = $state<{ ok: boolean; text: string } | null>(null);
 	async function updateEvery() {
-		const list = updatable.map((r) => ({ id: r.id, name: r.name, version: r.update! }));
+		const list = updatable.map((r) => ({
+			id: r.id,
+			package: packageOf(r.record),
+			name: r.name,
+			version: r.update!
+		}));
 		const yes = await ask({
 			title: `Update ${list.length} plugins?`,
 			body: 'Each is downloaded from the registry, its signature checked, and restarted, one at a time. Their settings stay.',

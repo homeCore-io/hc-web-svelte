@@ -12,7 +12,7 @@ const WARNING_MS = 10_000;
 
 class Commands {
 	pending = $state<Record<string, Pending>>({});
-	/** A short message on a card: "Didn't respond", "Couldn't send". */
+	/** A short message on a card: "Didn't respond", "Couldn't send", "Not sent, try again". */
 	notes = $state<Record<string, string>>({});
 	/** homeCore's warning on a command it sent anyway: its plugin isn't well. */
 	warnings = $state<Record<string, string>>({});
@@ -113,7 +113,16 @@ class Commands {
 				else this.#clearWarning(id);
 				return true;
 			}
-			this.#note(id, res.status === 403 ? 'Not allowed' : "Couldn't send");
+			// 503: homeCore has lost its broker for the moment (core 0.3.3); the
+			// command was dropped, not queued, so trying again is safe.
+			this.#note(
+				id,
+				res.status === 403
+					? 'Not allowed'
+					: res.status === 503
+						? 'Not sent, try again'
+						: "Couldn't send"
+			);
 		} catch {
 			this.#note(id, "Couldn't reach homeCore");
 		}

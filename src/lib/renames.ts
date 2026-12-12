@@ -56,6 +56,53 @@ export function renameMap(list: readonly Renamed[]): RenameMap {
 export const readsRenamesAgain = (frame: { type: string }) =>
 	frame.type === 'snapshot' || frame.type === 'device_renamed';
 
+/**
+ * How long after each failed read of the list to read it again, while the
+ * event stream stays up (no reconnect to ask again): a few tries, further
+ * apart each time, then none until the next rename or reconnect.
+ */
+export const RENAMES_RETRY_MS = [5_000, 15_000, 60_000, 300_000] as const;
+
+/**
+ * Reads the list again after a failure, at most `delays.length` times in a
+ * row. `failed()` schedules the next try (and says whether there is one);
+ * `reset()` — a read that worked, or one asked for afresh — cancels any
+ * pending try and starts the count again.
+ */
+export class RenamesRetry {
+	#tries = 0;
+	#timer: ReturnType<typeof setTimeout> | null = null;
+	readonly #run: () => void;
+	readonly #delays: readonly number[];
+
+	constructor(run: () => void, delays: readonly number[] = RENAMES_RETRY_MS) {
+		this.#run = run;
+		this.#delays = delays;
+	}
+
+	failed(): boolean {
+		this.#cancel();
+		const wait = this.#delays[this.#tries];
+		if (wait === undefined) return false;
+		this.#tries += 1;
+		this.#timer = setTimeout(() => {
+			this.#timer = null;
+			this.#run();
+		}, wait);
+		return true;
+	}
+
+	reset(): void {
+		this.#cancel();
+		this.#tries = 0;
+	}
+
+	#cancel(): void {
+		if (this.#timer !== null) clearTimeout(this.#timer);
+		this.#timer = null;
+	}
+}
+
 /** The map with one more rename, as `device_renamed` tells it. */
 export function withRename(map: RenameMap, from: string, to: string): RenameMap {
 	return renameMap([

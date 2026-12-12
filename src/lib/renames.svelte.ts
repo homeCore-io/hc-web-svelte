@@ -4,7 +4,8 @@
  *
  * homeCore's list of renames (`GET /devices/renamed`) is read once signed
  * in, again whenever `device_renamed` arrives on the event stream, and on
- * every reconnect (homeCore moves its own devices as it starts). Each
+ * every reconnect (homeCore moves its own devices as it starts); a read
+ * that fails is tried again a few times meanwhile. Each
  * time, the person's own document and the household's are read through it
  * (`Synced.lens`): every old device id in them becomes the latest. The
  * person's is saved back when that changed anything; the household's only
@@ -22,6 +23,7 @@ import { household } from './household.svelte.js';
 import { session } from './me.svelte.js';
 import {
 	readsRenamesAgain,
+	RenamesRetry,
 	renameIds,
 	renameMap,
 	renamedHref,
@@ -35,25 +37,42 @@ class Renames {
 	map = $state.raw<RenameMap>(new Map());
 	#unfollow: (() => void) | null = null;
 
+	#retry = new RenamesRetry(() => void this.#read());
+
+	/** Read homeCore's list afresh: signed in, a rename, a reconnect. */
 	async load(): Promise<void> {
 		this.#follow();
+		this.#retry.reset();
+		await this.#read();
+	}
+
+	/**
+	 * One read of the list. A failed one is tried again a few times while
+	 * the event stream stays up (`RenamesRetry`), then on the next rename
+	 * or reconnect.
+	 */
+	async #read(): Promise<void> {
+		let why: string;
 		try {
 			const res = await fetch('/api/v1/devices/renamed');
-			if (!res.ok) {
-				console.warn(
-					`renamed devices: homeCore answered ${res.status}; asked again on the next rename or reconnect`
-				);
-				return;
+			if (res.ok) {
+				const list = (await res.json()) as Renamed[];
+				if (Array.isArray(list)) {
+					this.#retry.reset();
+					this.#use(renameMap(list));
+					return;
+				}
+				why = 'homeCore sent something other than a list';
+			} else {
+				why = `homeCore answered ${res.status}`;
 			}
-			const list = (await res.json()) as Renamed[];
-			if (Array.isArray(list)) this.#use(renameMap(list));
-			else console.warn('renamed devices: homeCore sent something other than a list');
 		} catch (e) {
-			console.warn(
-				'renamed devices: could not be read; asked again on the next rename or reconnect',
-				e
-			);
+			why = `could not be read (${e instanceof Error ? e.message : String(e)})`;
 		}
+		const again = this.#retry.failed()
+			? 'tried again shortly'
+			: 'asked again on the next rename or reconnect';
+		console.warn(`renamed devices: ${why}; ${again}`);
 	}
 
 	/** Where an id is now: its latest id, or itself. */

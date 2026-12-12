@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { renameIds, renameMap, renamedHref, withRename } from './renames.js';
+import { readsRenamesAgain, renameIds, renameMap, renamedHref, withRename } from './renames.js';
 import type { HouseDoc, PersonDoc } from './layers.js';
 
 const OLD = 'hue_bridge1_light_abc';
@@ -24,6 +24,14 @@ describe('renameMap', () => {
 		const m = withRename(renameMap([{ from: 'a', to: 'b' }]), 'b', 'c');
 		expect(m.get('a')).toBe('c');
 		expect(m.get('b')).toBe('c');
+	});
+});
+
+describe('when the list is read again', () => {
+	it('on a rename, and on every connect: core moves its devices as it starts', () => {
+		expect(readsRenamesAgain({ type: 'device_renamed' })).toBe(true);
+		expect(readsRenamesAgain({ type: 'snapshot' })).toBe(true);
+		expect(readsRenamesAgain({ type: 'device_state_changed' })).toBe(false);
 	});
 });
 

@@ -46,6 +46,16 @@ export function renameMap(list: readonly Renamed[]): RenameMap {
 	return out;
 }
 
+/**
+ * Whether a frame from the event stream means homeCore's list of renames is
+ * read again: a rename, or a new connection (its `snapshot`). homeCore moves
+ * its own devices once, as it starts, with no one connected to hear it: a
+ * screen left open across that restart learns of the move only by asking
+ * when it reconnects, and one whose first read failed asks again then.
+ */
+export const readsRenamesAgain = (frame: { type: string }) =>
+	frame.type === 'snapshot' || frame.type === 'device_renamed';
+
 /** The map with one more rename, as `device_renamed` tells it. */
 export function withRename(map: RenameMap, from: string, to: string): RenameMap {
 	return renameMap([

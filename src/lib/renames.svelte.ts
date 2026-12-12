@@ -3,7 +3,8 @@
  * screen. It goes when renames stop.
  *
  * homeCore's list of renames (`GET /devices/renamed`) is read once signed
- * in, and again whenever `device_renamed` arrives on the event stream. Each
+ * in, again whenever `device_renamed` arrives on the event stream, and on
+ * every reconnect (homeCore moves its own devices as it starts). Each
  * time, the person's own document and the household's are read through it
  * (`Synced.lens`): every old device id in them becomes the latest. The
  * person's is saved back when that changed anything; the household's only
@@ -20,6 +21,7 @@ import { personal } from './personal.svelte.js';
 import { household } from './household.svelte.js';
 import { session } from './me.svelte.js';
 import {
+	readsRenamesAgain,
 	renameIds,
 	renameMap,
 	renamedHref,
@@ -39,7 +41,7 @@ class Renames {
 			const res = await fetch('/api/v1/devices/renamed');
 			if (!res.ok) {
 				console.warn(
-					`renamed devices: homeCore answered ${res.status}; asked again with the next rename`
+					`renamed devices: homeCore answered ${res.status}; asked again on the next rename or reconnect`
 				);
 				return;
 			}
@@ -47,7 +49,10 @@ class Renames {
 			if (Array.isArray(list)) this.#use(renameMap(list));
 			else console.warn('renamed devices: homeCore sent something other than a list');
 		} catch (e) {
-			console.warn('renamed devices: could not be read; asked again with the next rename', e);
+			console.warn(
+				'renamed devices: could not be read; asked again on the next rename or reconnect',
+				e
+			);
 		}
 	}
 
@@ -58,11 +63,13 @@ class Renames {
 
 	#follow(): void {
 		this.#unfollow ??= live.listen((frame) => {
-			if (frame.type !== 'device_renamed') return;
-			const { from, to } = frame as unknown as { from?: unknown; to?: unknown };
-			if (typeof from !== 'string' || typeof to !== 'string') return;
-			// Followed at once; homeCore's list, with any renames this missed, behind it.
-			this.#use(withRename(this.map, from, to));
+			if (!readsRenamesAgain(frame)) return;
+			if (frame.type === 'device_renamed') {
+				const { from, to } = frame as unknown as { from?: unknown; to?: unknown };
+				if (typeof from !== 'string' || typeof to !== 'string') return;
+				// Followed at once; homeCore's list, with any renames this missed, behind it.
+				this.#use(withRename(this.map, from, to));
+			}
 			void this.load();
 		});
 	}

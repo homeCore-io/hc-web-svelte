@@ -59,10 +59,12 @@ describe('alerts from the event stream (H4)', () => {
 			alerts: [
 				a('old', 'warning', '2026-10-16T09:00:00Z'),
 				a('new', 'warning', '2026-10-16T11:00:00Z'),
-				a('bad', 'critical', '2026-10-16T08:00:00Z')
+				a('bad', 'critical', '2026-10-16T08:00:00Z'),
+				a('err', 'error', '2026-10-16T07:00:00Z')
 			]
 		} as never)!;
-		expect(list.map((x) => x.id)).toEqual(['bad', 'new', 'old']);
+		// An error (a heater that won't turn off) sits above the warnings.
+		expect(list.map((x) => x.id)).toEqual(['bad', 'err', 'new', 'old']);
 	});
 
 	it('a card shows its device’s most serious alert', () => {

@@ -14,6 +14,8 @@ export interface AlertKindSetting {
 	default_on: boolean;
 	enabled: boolean;
 	notify?: string | null;
+	/** Sent to the house's alert channel unless someone chose otherwise. */
+	notify_by_default?: boolean;
 }
 
 /** homeCore's own kinds, for a filter that names one. */

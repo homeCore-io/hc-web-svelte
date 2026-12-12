@@ -230,7 +230,7 @@ export function alertsAfter(list: Alert[], frame: Frame): Alert[] | undefined {
 
 /** Most serious first, then newest. */
 export function sortAlerts(list: Alert[]): Alert[] {
-	const rank = (a: Alert) => (a.severity === 'critical' ? 0 : 1);
+	const rank = (a: Alert) => (a.severity === 'critical' ? 0 : a.severity === 'error' ? 1 : 2);
 	return [...list].sort(
 		(a, b) => rank(a) - rank(b) || Date.parse(b.raised_at) - Date.parse(a.raised_at)
 	);

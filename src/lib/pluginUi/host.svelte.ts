@@ -191,7 +191,8 @@ export function createHost(pluginId: string): Host {
 					body: JSON.stringify({ action: id, ...params })
 				});
 				const body = (await r.json().catch(() => ({}))) as Record<string, unknown>;
-				return r.ok
+				// A refusal comes back as `status: "error"`, as with actions.
+				return r.ok && body.status !== 'error'
 					? { ok: true, data: body }
 					: fail(String(body.error ?? `homeCore said ${r.status}.`));
 			} catch {

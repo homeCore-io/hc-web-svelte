@@ -705,7 +705,9 @@
 												(trouble =
 													(await alertKinds.put(k.plugin_id, k.topic, {
 														enabled: k.enabled,
-														notify: e.currentTarget.value || null
+														// For a kind sent by default, "No channel" has
+														// to be said; null would mean the default again.
+														notify: e.currentTarget.value || (k.notify_by_default ? 'none' : null)
 													})) ?? '')}
 										>
 											<option value="">No channel</option>

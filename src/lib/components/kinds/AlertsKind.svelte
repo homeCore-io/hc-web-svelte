@@ -31,7 +31,8 @@
 		rule: 'alert',
 		plugin: 'alert',
 		automation: 'alert',
-		refused: 'alert'
+		refused: 'alert',
+		config: 'alert'
 	} as const;
 	// Counted as the big numbers' Open is.
 	const openCards = $derived(

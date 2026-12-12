@@ -36,7 +36,13 @@ export type AlertKind =
 	 * plugin's device, a topic its login may not use): `plugin_id` and
 	 * `device_id` are that plugin.
 	 */
-	| 'refused';
+	| 'refused'
+	/**
+	 * Something in a config file homeCore had to leave out (core 0.3.5): a mode
+	 * in modes.toml or a helper in glue.toml with an id it can't use. Its id is
+	 * `config:<file>:<entry>`; it clears when the file is fixed.
+	 */
+	| 'config';
 
 /** A plugin alert's button (homeCore 0.1.85): one of the device's actions, or the plugin's. */
 export interface AlertAction {
@@ -99,7 +105,8 @@ export const KIND_WORDS: Record<AlertKind, string> = {
 	rule: 'a rule’s alert',
 	plugin: 'a plugin’s alert',
 	automation: 'automation turned off',
-	refused: 'plugin refused'
+	refused: 'plugin refused',
+	config: 'a config file problem'
 };
 
 /**
@@ -108,12 +115,18 @@ export const KIND_WORDS: Record<AlertKind, string> = {
  * which open their device.
  */
 export function alertPlace(
-	a: Pick<Alert, 'kind' | 'key' | 'plugin_id' | 'device_id'>
+	a: Pick<Alert, 'id' | 'kind' | 'key' | 'plugin_id' | 'device_id'>
 ): string | undefined {
 	if (a.kind === 'automation' && a.key) return `/settings/automations/${encodeURIComponent(a.key)}`;
 	if (a.kind === 'refused') {
 		const p = a.plugin_id || a.device_id;
 		return p ? `/settings/plugins/${encodeURIComponent(p)}` : undefined;
+	}
+	if (a.kind === 'config') {
+		// `config:<file>:<entry>`: modes.toml on the Modes page, glue.toml on Helpers.
+		const file = a.id.split(':')[1];
+		if (file === 'modes.toml') return '/settings/modes';
+		if (file === 'glue.toml') return '/settings/helpers';
 	}
 	return undefined;
 }

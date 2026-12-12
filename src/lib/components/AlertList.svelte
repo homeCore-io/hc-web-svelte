@@ -204,7 +204,8 @@
 		rule: 'alert',
 		plugin: 'alert',
 		automation: 'alert',
-		refused: 'alert'
+		refused: 'alert',
+		config: 'alert'
 	} as const;
 
 	// ---- a plugin's alerts (homeCore 0.1.85): its button, skipping this one ----

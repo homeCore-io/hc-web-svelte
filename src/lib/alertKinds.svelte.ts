@@ -28,7 +28,8 @@ export const BUILT_IN_KINDS: { value: string; label: string }[] = [
 	{ value: 'low_battery', label: 'Low battery' },
 	{ value: 'rule', label: 'A time rule' },
 	{ value: 'automation', label: 'An automation turned off' },
-	{ value: 'refused', label: 'A plugin refused' }
+	{ value: 'refused', label: 'A plugin refused' },
+	{ value: 'config', label: 'A config file problem' }
 ];
 
 /** A plugin's name for a person, from its id. */

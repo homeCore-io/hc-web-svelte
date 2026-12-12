@@ -69,7 +69,6 @@
 	import ActionRun from '#lib/components/plugins/ActionRun.svelte';
 	import PluginSettings from '#lib/components/plugins/PluginSettings.svelte';
 	import PublisherRefused from '#lib/components/plugins/PublisherRefused.svelte';
-	import MatterPanel from '#lib/components/plugins/MatterPanel.svelte';
 	import PluginSlot from '#lib/pluginUi/PluginSlot.svelte';
 	import { pluginUis } from '#lib/pluginUi/uis.svelte.js';
 	import { loadBrokerConnections } from '#lib/systemAdmin.js';
@@ -717,8 +716,6 @@
 					{/each}
 				</section>
 			{/if}
-
-			{#if mine.some((d) => d.device_id === 'matter_controller')}<MatterPanel />{/if}
 
 			<section class="card facts">
 				<dl>

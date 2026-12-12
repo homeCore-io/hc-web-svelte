@@ -58,7 +58,7 @@ moves.
 | Plugin runtimes: approve, deny, join token | ✓ Settings → Plugins → Runtimes (A4) |
 | Install "where should it run?" on a remote runtime | ✓ Asked only when homeCore says more than one runtime fits; updates stay on the runtime it's on (coverage pass) |
 | What each runtime runs; where a plugin runs | ✓ Runtimes page and the plugin's Runs on (coverage pass) |
-| Matter: commission, re-interview, remove | ✓ Matter panel (A4) |
+| Matter: commission, re-interview, remove | The Matter plugin's own page (the A4 Matter panel was removed with core's Matter endpoints) |
 | `/dev/config` Sonos preview | — A developer page |
 
 ### Running the system

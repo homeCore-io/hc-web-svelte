@@ -126,7 +126,7 @@ describe('cards for the kinds in this house (03 §3)', () => {
 	});
 
 	it('a timer counts down, and homeCore timers can be started and cancelled', () => {
-		const c = card('timer_laundry');
+		const c = card('core.timer_laundry');
 		expect(c.stateLine).toBe('Running · 4:32 left');
 		expect(c.control).toEqual({ kind: 'timer', running: true, durationSecs: 3600 });
 	});

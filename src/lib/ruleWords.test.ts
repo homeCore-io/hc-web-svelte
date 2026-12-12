@@ -89,7 +89,7 @@ describe('what a rule names', () => {
 	});
 
 	test('scripts name devices too', () => {
-		expect(refsOf(h, rule('r-night')).map((r) => r.id)).toContain('mode_night');
+		expect(refsOf(h, rule('r-night')).map((r) => r.id)).toContain('core.mode_night');
 	});
 
 	test('an id the house lacks is marked', () => {
@@ -129,9 +129,11 @@ describe('every kind homeCore has reads as words', () => {
 			'Pantry Door goes offline for 10 min'
 		],
 		[{ DeviceBatteryLow: {} }, 'any device’s battery runs low'],
-		[{ ModeChanged: { mode_id: 'mode_night', to: true } }, 'Night turns on'],
+		[{ ModeChanged: { mode_id: 'core.mode_night', to: true } }, 'Night turns on'],
 		[
-			{ DeviceStateChanged: { device_id: 'timer_den_fan', attribute: 'state', to: 'finished' } },
+			{
+				DeviceStateChanged: { device_id: 'core.timer_den_fan', attribute: 'state', to: 'finished' }
+			},
 			'Den Fan Timer finishes'
 		],
 		[
@@ -159,7 +161,10 @@ describe('every kind homeCore has reads as words', () => {
 			{ TimeElapsed: { device_id: 'zz_door_1', attribute: 'open', duration_secs: 3600 } },
 			'Pantry Door hasn’t changed for 1 h'
 		],
-		[{ Not: { condition: { ModeIs: { mode_id: 'mode_night', on: true } } } }, 'not (Night is on)'],
+		[
+			{ Not: { condition: { ModeIs: { mode_id: 'core.mode_night', on: true } } } },
+			'not (Night is on)'
+		],
 		[{ ScriptExpression: { script: 'hour() > 7' } }, 'hour() > 7'],
 		[{ PrivateBooleanIs: { name: 'armed', value: true } }, 'its flag armed is set']
 	])('%j', (condition, words) => {
@@ -175,7 +180,7 @@ describe('every kind homeCore has reads as words', () => {
 			{ Notify: { channel: 'telegram', message: 'Hi', title: null, picture_from: 'zz_lamp_1' } },
 			'send “Hi” to telegram, with a picture from Reading Lamp'
 		],
-		[{ SetMode: { mode_id: 'mode_night', command: 'Off' } }, 'turn Night off'],
+		[{ SetMode: { mode_id: 'core.mode_night', command: 'Off' } }, 'turn Night off'],
 		[{ RunRuleActions: { rule_id: 'r-door' } }, 'do the steps of “Pantry Door - Opened”'],
 		[{ PauseRule: { rule_id: 'gone' } }, 'pause a rule that no longer exists'],
 		[
@@ -270,7 +275,7 @@ describe('several moments and checked ifs (E2, E3)', () => {
 						condition: {
 							Or: {
 								conditions: [
-									{ ModeIs: { mode_id: 'mode_night', on: true } },
+									{ ModeIs: { mode_id: 'core.mode_night', on: true } },
 									{ TimeWindow: { start: '22:00:00', end: '06:00:00' } }
 								]
 							}
@@ -321,9 +326,9 @@ describe('helpers told what to do', () => {
 });
 
 test('a timer is given more time', () => {
-	expect(plain(setPhrase(h, ['timer_den_fan'], { command: 'extend', duration_secs: 600 }))).toBe(
-		'add 10 min to Den Fan Timer'
-	);
+	expect(
+		plain(setPhrase(h, ['core.timer_den_fan'], { command: 'extend', duration_secs: 600 }))
+	).toBe('add 10 min to Den Fan Timer');
 });
 
 describe('alert triggers', () => {

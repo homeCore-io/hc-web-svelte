@@ -124,7 +124,7 @@ export const DEVICES: CoreDevice[] = [
 		}
 	}),
 	dev({
-		device_id: 'timer_den_fan',
+		device_id: 'core.timer_den_fan',
 		name: 'Den Fan Timer',
 		plugin_id: 'core.glue',
 		device_type: 'timer',
@@ -135,7 +135,7 @@ export const DEVICES: CoreDevice[] = [
 		}
 	}),
 	dev({
-		device_id: 'mode_night',
+		device_id: 'core.mode_night',
 		name: 'Night',
 		plugin_id: 'core.mode',
 		device_type: 'mode',
@@ -206,7 +206,7 @@ export const RULES: Rule[] = [
 		trigger: { DeviceStateChanged: { device_id: 'zz_door_1', attribute: 'open', to: true } },
 		actions: [
 			set('zz_lamp_1', { on: true }),
-			set('timer_den_fan', { command: 'start', duration_secs: 300 })
+			set('core.timer_den_fan', { command: 'start', duration_secs: 300 })
 		]
 	}),
 	rule({
@@ -272,7 +272,7 @@ export const RULES: Rule[] = [
 		enabled: false,
 		trigger: 'SystemStarted',
 		conditions: [is('zz_door_2', 'open', 'Eq', true)],
-		actions: [set('timer_den_fan', { command: 'start' })]
+		actions: [set('core.timer_den_fan', { command: 'start' })]
 	}),
 	rule({
 		id: 'r-night',
@@ -289,7 +289,7 @@ export const RULES: Rule[] = [
 			{
 				action: {
 					Conditional: {
-						condition: 'device_state("mode_night")["on"] == true',
+						condition: 'device_state("core.mode_night")["on"] == true',
 						then_actions: [
 							{
 								SetDeviceState: {
@@ -322,7 +322,7 @@ export const RULES: Rule[] = [
 		trigger: { DeviceStateChanged: { device_id: 'zz_air', attribute: 'humidity_pct' } },
 		conditions: [
 			is('zz_air', 'humidity_pct', 'Lt', 35),
-			{ ModeIs: { mode_id: 'mode_night', on: false } }
+			{ ModeIs: { mode_id: 'core.mode_night', on: false } }
 		],
 		actions: [
 			{ action: { Delay: { duration_secs: 90, cancelable: false } }, enabled: true },

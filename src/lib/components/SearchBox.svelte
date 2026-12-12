@@ -44,7 +44,7 @@
 			pages,
 			rules,
 			settings: SETTINGS.filter((i) => mayOpen(i, (s) => session.can(s), session.isAdmin)),
-			// TRANSITION(plugin-identity): an old device id still finds its device.
+			// TRANSITION(core-ids): an old device id still finds its device.
 			renamed: renames.map
 		})
 	);

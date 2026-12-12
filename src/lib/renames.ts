@@ -1,7 +1,7 @@
 /**
- * TRANSITION(plugin-identity): device ids that homeCore renamed, followed.
- * Plugins are moving their devices to `<instance>.<local id>` (`hue.0017…`),
- * and homeCore keeps the old → latest map (`GET /devices/renamed`). What the
+ * TRANSITION(core-ids): device ids that homeCore renamed, followed.
+ * homeCore moved its own devices to `core.<local id>` (`mode_night` →
+ * `core.mode_night`) and keeps the old → latest map (`GET /devices/renamed`). What the
  * UI server keeps — a card's place and settings, favourites, the scenes row,
  * a room's layout — names devices by id, and homeCore can't reach it, so the
  * app rewrites it against that map when it reads it. All of this goes when

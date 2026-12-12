@@ -10,7 +10,7 @@ test('devices that offer what a field asks for', () => {
 	expect(all.filter((d) => offers(d, 'switch')).map((d) => d.device_id)).toEqual([
 		'zz_lamp_1',
 		'zz_lamp_2',
-		'mode_night'
+		'core.mode_night'
 	]);
 });
 

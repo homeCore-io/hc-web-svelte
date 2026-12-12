@@ -12,6 +12,7 @@
 	import Lock from '@lucide/svelte/icons/lock-keyhole';
 	import Bell from '@lucide/svelte/icons/bell';
 	import { allowedOn, nextTab, reloadDue, restOf, tabsFor, type DisplayDoc } from '#lib/display.js';
+	import { NIGHT_MODE } from '#lib/coreIds.js';
 	import DisplayRest from './DisplayRest.svelte';
 	import { rooms } from '#lib/rooms.svelte.js';
 	import { household } from '#lib/household.svelte.js';
@@ -99,7 +100,7 @@
 	// ---- dark while Night Mode is on ----
 	const night = $derived(
 		Object.values(devices.byId).find(
-			(d) => d.device_id === 'mode_night' || (d.device_type === 'mode' && /night/i.test(d.name))
+			(d) => d.device_id === NIGHT_MODE || (d.device_type === 'mode' && /night/i.test(d.name))
 		)?.attributes.on === true
 	);
 	$effect(() => {

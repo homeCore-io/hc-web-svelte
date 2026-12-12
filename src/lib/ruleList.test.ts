@@ -144,13 +144,13 @@ describe('names homeCore resolves', () => {
 	test('the device a missing one probably was', () => {
 		expect(likelyFor('den', byId)?.device_id).toBe('zz_speaker_den');
 		expect(likelyFor('DELETED:fan_timer', byId)).toBeUndefined();
-		expect(likelyFor('den_fan', byId)?.device_id).toBe('timer_den_fan');
+		expect(likelyFor('den_fan', byId)?.device_id).toBe('core.timer_den_fan');
 	});
 
 	test('repointing changes fields and scripts, nothing else', () => {
 		const r = RULES.find((x) => x.id === 'r-night')!;
-		const next = repoint(r, 'mode_night', 'mode_evening') as Rule;
-		expect(JSON.stringify(next)).toContain('device_state(\\"mode_evening\\")');
+		const next = repoint(r, 'core.mode_night', 'core.mode_evening') as Rule;
+		expect(JSON.stringify(next)).toContain('device_state(\\"core.mode_evening\\")');
 		expect(next.name).toBe(r.name);
 		const moved = repoint(
 			RULES.find((x) => x.id === 'r-btn-on')!,

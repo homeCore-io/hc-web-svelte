@@ -7,6 +7,7 @@
  * (`create_glue` vs `update_glue`'s whitelist); both are spelled out per kind.
  */
 import type { Descriptor, Field } from './descriptor.js';
+import { coreId } from './coreIds.js';
 
 export type HelperType =
 	| 'switch'
@@ -219,7 +220,7 @@ export function descriptorOf(fields: Field[], title = ''): Descriptor {
 	return { sections: [{ id: 'helper', title, fields }] };
 }
 
-/** "Deck Door Opens" → "deck_door_opens"; homeCore adds the kind's prefix. */
+/** "Deck Door Opens" → "deck_door_opens". */
 export function slugOf(name: string): string {
 	return name
 		.normalize('NFKD')
@@ -229,8 +230,8 @@ export function slugOf(name: string): string {
 		.replace(/^_+|_+$/g, '');
 }
 
-/** The device id homeCore will give it. */
-export const idFor = (type: string, name: string) => `${type}_${slugOf(name)}`;
+/** Its device id, which homeCore is asked for: `core.timer_deck_door_opens`. */
+export const idFor = (type: string, name: string) => coreId(`${type}_${slugOf(name)}`);
 
 /** Form values from a helper's attributes (its config lives there). */
 export function valuesFrom(type: string, attrs: Record<string, unknown>): Record<string, unknown> {
@@ -263,7 +264,7 @@ export function createBody(type: string, name: string, values: Record<string, un
 		config.members = config.member_ids;
 		delete config.member_ids;
 	}
-	return { type, id: slugOf(name), name: name.trim(), config };
+	return { type, id: idFor(type, name), name: name.trim(), config };
 }
 
 /** Whether a device is one of homeCore's helpers. */

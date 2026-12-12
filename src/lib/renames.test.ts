@@ -27,7 +27,7 @@ describe('renameMap', () => {
 	});
 });
 
-describe('renameIds (TRANSITION plugin-identity)', () => {
+describe('renameIds (TRANSITION core-ids)', () => {
 	it('rewrites device ids however deep: refs, raw ids, keys and card settings', () => {
 		const doc: PersonDoc & { console: unknown } = {
 			version: 7,

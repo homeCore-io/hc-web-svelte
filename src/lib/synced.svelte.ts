@@ -163,11 +163,11 @@ export class Synced<D extends { version: number }> {
 		return this.#lens ? this.#lens.edit(migrated) : migrated;
 	}
 
-	// TRANSITION(plugin-identity): device ids homeCore renamed (renames.ts).
+	// TRANSITION(core-ids): device ids homeCore renamed (renames.ts).
 	#lens: { edit: Edit<D>; save: () => boolean } | undefined;
 
 	/**
-	 * TRANSITION(plugin-identity): read the document through `edit` from now
+	 * TRANSITION(core-ids): read the document through `edit` from now
 	 * on — now, and each time it is loaded — to follow renamed device ids.
 	 * `edit` must hand back the very same document when it has nothing to
 	 * change. Where it changes something and `save()` says this screen may

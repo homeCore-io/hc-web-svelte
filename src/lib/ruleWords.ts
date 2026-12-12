@@ -16,6 +16,10 @@ import { cap, words } from './card.js';
 import { displayName, type AttributeSchema, type CoreDevice, type ParamSpec } from './devices.js';
 import { numberText, shown } from './units.js';
 import { removedId } from './removedDevices.js';
+import { coreId, isModeId } from './coreIds.js';
+
+/** A mode named by its id, or by the rest of it (`night`). */
+const modeIdOf = (mode: string) => (isModeId(mode) ? mode : coreId(`mode_${mode}`));
 
 /** One piece of a phrase: plain words, a device by name, or text as written. */
 export interface Bit {
@@ -804,8 +808,7 @@ export interface Step {
 	branches?: { label: string; steps: Step[] }[];
 }
 
-const modeName = (h: House, mode: string) =>
-	deviceBit(h, mode.startsWith('mode_') ? mode : `mode_${mode}`);
+const modeName = (h: House, mode: string) => deviceBit(h, modeIdOf(mode));
 
 /** One step in words, with what's inside it. */
 export function stepOf(h: House, a: Json): Step {
@@ -1243,7 +1246,7 @@ export function refsOf(h: House, r: Rule): Ref[] {
 	const walk = (v: Json, key = '') => {
 		if (typeof v === 'string') {
 			if (key === 'device_id' || key === 'mode_id' || key === 'device_ids') ids.add(v);
-			else if (key === 'mode' && v) ids.add(v.startsWith('mode_') ? v : `mode_${v}`);
+			else if (key === 'mode' && v) ids.add(modeIdOf(v));
 			for (const m of v.matchAll(/device_state\(\s*"([^"]+)"/g)) ids.add(m[1]!);
 			return;
 		}

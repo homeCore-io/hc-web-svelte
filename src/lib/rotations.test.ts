@@ -139,12 +139,12 @@ describe('rotations', () => {
 	});
 
 	it('says when a choice plays, and drops what limits nothing', () => {
-		const night = (id: string) => (id === 'mode_night' ? 'Night' : id);
+		const night = (id: string) => (id === 'core.mode_night' ? 'Night' : id);
 		expect(whenWords(undefined, night)).toBe('any time');
 		expect(
 			whenWords(
 				{
-					modes: ['mode_night'],
+					modes: ['core.mode_night'],
 					between: { start: '22:00:00', end: '06:00:00' },
 					days: ['Sat', 'Sun']
 				},

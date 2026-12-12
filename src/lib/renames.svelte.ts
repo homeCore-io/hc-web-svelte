@@ -1,5 +1,5 @@
 /**
- * TRANSITION(plugin-identity): following devices homeCore renamed, on this
+ * TRANSITION(core-ids): following devices homeCore renamed, on this
  * screen. It goes when renames stop.
  *
  * homeCore's list of renames (`GET /devices/renamed`) is read once signed
@@ -37,12 +37,17 @@ class Renames {
 		this.#follow();
 		try {
 			const res = await fetch('/api/v1/devices/renamed');
-			// A homeCore from before the move has no list: nothing was renamed.
-			if (!res.ok) return;
+			if (!res.ok) {
+				console.warn(
+					`renamed devices: homeCore answered ${res.status}; asked again with the next rename`
+				);
+				return;
+			}
 			const list = (await res.json()) as Renamed[];
 			if (Array.isArray(list)) this.#use(renameMap(list));
-		} catch {
-			// Asked again with the next rename.
+			else console.warn('renamed devices: homeCore sent something other than a list');
+		} catch (e) {
+			console.warn('renamed devices: could not be read; asked again with the next rename', e);
 		}
 	}
 

@@ -6,6 +6,7 @@
 <script lang="ts">
 	import type { FormState } from '#lib/form.svelte.js';
 	import { devices } from '#lib/devices.svelte.js';
+	import { DAY_MODE } from '#lib/coreIds.js';
 
 	let { form }: { form: FormState } = $props();
 
@@ -24,7 +25,7 @@
 		);
 	}
 	const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-	const sun = $derived(devices.byId['mode_day']?.attributes ?? {});
+	const sun = $derived(devices.byId[DAY_MODE]?.attributes ?? {});
 </script>
 
 <div class="help">

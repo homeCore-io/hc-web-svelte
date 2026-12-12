@@ -15,6 +15,7 @@ import { optionsFromList } from './details.js';
 import { displayName, type AttributeSchema, type CoreDevice, type ParamSpec } from './devices.js';
 import { tagOf, type Rule } from './ruleWords.js';
 import { removedId } from './removedDevices.js';
+import { NIGHT_MODE, isModeId } from './coreIds.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Json = any;
@@ -415,7 +416,7 @@ const OPS: [string, string][] = [
 /** What can be checked about a device, in its own words. */
 export function statesOf(d: CoreDevice): State[] {
 	const out: State[] = [];
-	const mode = d.plugin_id === 'core.mode' || d.device_id.startsWith('mode_');
+	const mode = d.plugin_id === 'core.mode' || isModeId(d.device_id);
 	for (const a of attrsOf(d)) {
 		const s = a.spec;
 		if (s.kind === 'bool') {
@@ -1024,7 +1025,7 @@ export function newWhen(kind: WhenKind): Json {
 		case 'sun':
 			return { SunEvent: { event: 'Sunset', offset_minutes: 0 } };
 		case 'mode':
-			return { ModeChanged: { mode_id: 'mode_night', to: true } };
+			return { ModeChanged: { mode_id: NIGHT_MODE, to: true } };
 		case 'start':
 			return 'SystemStarted';
 		case 'every':
@@ -1043,7 +1044,7 @@ export function newCheck(kind: CheckKind): Json {
 		case 'device':
 			return { DeviceState: { device_id: '', attribute: 'on', op: 'Eq', value: true } };
 		case 'mode':
-			return { ModeIs: { mode_id: 'mode_night', on: true } };
+			return { ModeIs: { mode_id: NIGHT_MODE, on: true } };
 		case 'time':
 			return { TimeWindow: { start: '22:00:00', end: '06:00:00' } };
 		case 'any':
@@ -1070,7 +1071,7 @@ export function newStep(kind: StepKind, firstScene = ''): Json {
 		case 'together':
 			return { Parallel: { actions: [] } };
 		case 'mode':
-			return { SetMode: { mode_id: 'mode_night', command: 'On' } };
+			return { SetMode: { mode_id: NIGHT_MODE, command: 'On' } };
 		case 'room':
 			return { RoomOff: { room: '' } };
 		case 'rotation':
@@ -1227,7 +1228,7 @@ function fromRhai(s: string): Json | undefined {
 					? JSON.parse(lit!)
 					: Number(lit);
 	const name = Object.entries(RHAI_OP).find(([, sym]) => sym === op)![0];
-	if (attribute === 'on' && id!.startsWith('mode_') && name === 'Eq' && typeof value === 'boolean')
+	if (attribute === 'on' && isModeId(id!) && name === 'Eq' && typeof value === 'boolean')
 		return { ModeIs: { mode_id: id, on: value } };
 	return { DeviceState: { device_id: id, attribute, op: name, value } };
 }

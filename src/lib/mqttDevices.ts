@@ -9,7 +9,8 @@ export interface ProfileStatus {
 	file: string;
 	name: string | null;
 	description: string | null;
-	prefix: string | null;
+	/** The profile's instance: its devices are `<instance>.<device>`. */
+	instance: string | null;
 	/** homeCore ships a profile of this name (this is a copy of it). */
 	shipped: boolean;
 	/** A copy that differs from the one this homeCore ships, devices aside. */
@@ -330,13 +331,19 @@ export function deviceOf(pattern: string, topic: string): string | null {
 
 const tomlString = (s: string) => JSON.stringify(s);
 
+/**
+ * Why `name` can't be a profile's instance (homeCore's rule: `a-z 0-9 -`,
+ * starting with a letter, at most 32, and not `core`), or null when it can.
+ */
+export function instanceProblem(name: string): string | null {
+	if (!/^[a-z][a-z0-9-]{0,31}$/.test(name))
+		return 'The name must start with a letter and use only a–z, 0–9 and -, at most 32.';
+	if (name === 'core') return '“core” is homeCore’s own; choose another name.';
+	return null;
+}
+
 /** A new profile's text: commented, ready to edit and save. */
-export function draftProfile(d: {
-	name: string;
-	prefix: string;
-	pattern: string;
-	payload?: string;
-}): string {
+export function draftProfile(d: { name: string; pattern: string; payload?: string }): string {
 	const json = (() => {
 		try {
 			const v = JSON.parse(d.payload ?? '');
@@ -350,8 +357,8 @@ export function draftProfile(d: {
 		'# Settings › Devices over MQTT edits this file; so can you.',
 		'',
 		'[ecosystem]',
+		`# Its devices are ${d.name}.<device>; set instance = "…" for another name.`,
 		`name   = ${tomlString(d.name)}`,
-		`prefix = ${tomlString(d.prefix)}`,
 		'',
 		'[[ecosystem.state_topics]]',
 		`pattern = ${tomlString(d.pattern)}`
@@ -369,7 +376,7 @@ export function draftProfile(d: {
 		'',
 		'# Commands back to the device, when it takes them:',
 		'# [[ecosystem.cmd_topics]]',
-		`# source    = "homecore/devices/${d.prefix}{device}/cmd"`,
+		`# source    = "homecore/devices/${d.name}/{device}/cmd"`,
 		`# target    = ${tomlString(d.pattern.replace(/[^/]+$/, 'set'))}`,
 		'# attribute = "on"',
 		''

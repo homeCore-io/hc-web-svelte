@@ -16,10 +16,6 @@ import { cap, words } from './card.js';
 import { displayName, type AttributeSchema, type CoreDevice, type ParamSpec } from './devices.js';
 import { numberText, shown } from './units.js';
 import { removedId } from './removedDevices.js';
-import { coreId, isModeId } from './coreIds.js';
-
-/** A mode named by its id, or by the rest of it (`night`). */
-const modeIdOf = (mode: string) => (isModeId(mode) ? mode : coreId(`mode_${mode}`));
 
 /** One piece of a phrase: plain words, a device by name, or text as written. */
 export interface Bit {
@@ -808,7 +804,8 @@ export interface Step {
 	branches?: { label: string; steps: Step[] }[];
 }
 
-const modeName = (h: House, mode: string) => deviceBit(h, modeIdOf(mode));
+/** A per-mode entry's mode is its device id in full (`core.mode_night`), as homeCore reads it. */
+const modeName = (h: House, mode: string) => deviceBit(h, mode);
 
 /** One step in words, with what's inside it. */
 export function stepOf(h: House, a: Json): Step {
@@ -1243,20 +1240,30 @@ export interface Ref {
  */
 export function refsOf(h: House, r: Rule): Ref[] {
 	const ids = new Set<string>();
-	const walk = (v: Json, key = '') => {
+	// homeCore resolves a device's name in `device_id` and the like, but takes a
+	// mode (`mode_id`, a per-mode `mode`) only by its id: a name there never matches.
+	const byIdOnly = new Set<string>();
+	// `within`: the key the enclosing object sits under. A `mode` names a mode
+	// only in a per-mode step's `modes` list; elsewhere (a state to set) it is a value.
+	const walk = (v: Json, key = '', within = '') => {
 		if (typeof v === 'string') {
-			if (key === 'device_id' || key === 'mode_id' || key === 'device_ids') ids.add(v);
-			else if (key === 'mode' && v) ids.add(modeIdOf(v));
+			if (key === 'device_id' || key === 'device_ids') ids.add(v);
+			else if (key === 'mode_id' || (key === 'mode' && within === 'modes' && v)) {
+				ids.add(v);
+				byIdOnly.add(v);
+			}
 			for (const m of v.matchAll(/device_state\(\s*"([^"]+)"/g)) ids.add(m[1]!);
 			return;
 		}
-		if (Array.isArray(v)) v.forEach((x) => walk(x, key));
+		if (Array.isArray(v)) v.forEach((x) => walk(x, key, within));
 		else if (v !== null && typeof v === 'object')
-			for (const [k, x] of Object.entries(v)) walk(x, k);
+			for (const [k, x] of Object.entries(v)) walk(x, k, key);
 	};
 	walk({ trigger: r.trigger, triggers: r.triggers, conditions: r.conditions, actions: r.actions });
 	return [...ids].map((id) => ({
 		id,
-		missing: id.startsWith('DELETED:') || h.device(id) === undefined
+		missing:
+			id.startsWith('DELETED:') ||
+			(byIdOnly.has(id) ? h.device(id)?.device_id !== id : h.device(id) === undefined)
 	}));
 }

@@ -92,6 +92,38 @@ describe('what a rule names', () => {
 		expect(refsOf(h, rule('r-night')).map((r) => r.id)).toContain('core.mode_night');
 	});
 
+	test('a per-mode entry names the mode by its full id, as homeCore reads it', () => {
+		const perMode = (mode: string) => ({
+			...rule('r-door'),
+			actions: [
+				{ enabled: true, action: { DelayPerMode: { modes: [{ mode, duration_secs: 5 }] } } }
+			]
+		});
+		expect(refsOf(h, perMode('core.mode_night'))).toContainEqual({
+			id: 'core.mode_night',
+			missing: false
+		});
+		// homeCore looks `night` up as a device and finds none: the rule never matches it.
+		expect(refsOf(h, perMode('night'))).toContainEqual({ id: 'night', missing: true });
+		// Nor does it read a mode's name in `mode_id`.
+		const byName = { ...rule('r-door'), conditions: [{ ModeIs: { mode_id: 'Night', on: true } }] };
+		expect(refsOf(h, byName)).toContainEqual({ id: 'Night', missing: true });
+	});
+
+	test('a `mode` a step sets on a device is a value, not a device', () => {
+		const ids = refsOf(h, {
+			...rule('r-door'),
+			actions: [
+				{
+					enabled: true,
+					action: { SetDeviceState: { device_id: 'reading_lamp', state: { mode: 'heat' } } }
+				}
+			]
+		}).map((r) => r.id);
+		expect(ids).not.toContain('heat');
+		expect(ids).not.toContain('core.mode_heat');
+	});
+
 	test('an id the house lacks is marked', () => {
 		const p = setPhrase(h, ['no_such'], { on: true });
 		expect(p.find((b) => b.device)).toEqual({ t: 'no_such', device: 'no_such', missing: true });

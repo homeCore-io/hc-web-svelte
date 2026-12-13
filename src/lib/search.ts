@@ -9,7 +9,7 @@
  *
  * A device's id finds it too, for troubleshooting: typed or pasted whole,
  * or its start once it has a dot or an underscore in it, so a name never
- * matches ids by chance. An id homeCore renamed finds the device it is now.
+ * matches ids by chance.
  */
 import { kindOf } from './card.js';
 import { displayName, type CoreDevice } from './devices.js';
@@ -31,11 +31,6 @@ export interface Corpus {
 	rules?: { id: string; name: string }[];
 	/** Settings pages — for admins. */
 	settings?: { slug: string; label: string; words: string }[];
-	/**
-	 * TRANSITION(core-ids): old device id → latest, so a pasted old id
-	 * still finds its device (`renames.ts`).
-	 */
-	renamed?: ReadonlyMap<string, string>;
 }
 
 interface Entry {
@@ -137,7 +132,7 @@ const TYPE_RANK: Record<Hit['type'], number> = { room: 3, device: 2, scene: 1, p
 export function search(query: string, corpus: Corpus, limit = 20): Hit[] {
 	const words = query.toLowerCase().split(/\s+/).filter(Boolean);
 	if (words.length === 0) return [];
-	const id = idQuery(query, corpus.renamed);
+	const id = idQuery(query);
 	return (
 		entries(corpus)
 			.map((e) => {
@@ -166,18 +161,14 @@ export function search(query: string, corpus: Corpus, limit = 20): Hit[] {
 }
 
 /**
- * The query read as a device id: one word, an old id taken to the latest.
- * `start` when it looks like an id (a dot or an underscore), so its start
- * finds the devices whose ids begin with it.
+ * The query read as a device id: one word. `start` when it looks like an
+ * id (a dot or an underscore), so its start finds the devices whose ids
+ * begin with it.
  */
-function idQuery(
-	query: string,
-	renamed: ReadonlyMap<string, string> | undefined
-): { whole: string; start: boolean } | undefined {
+function idQuery(query: string): { whole: string; start: boolean } | undefined {
 	const q = query.trim();
 	if (q === '' || /\s/.test(q)) return undefined;
-	const latest = renamed?.get(q) ?? renamed?.get(q.toLowerCase()) ?? q;
-	return { whole: latest.toLowerCase(), start: /[._]/.test(q) };
+	return { whole: q.toLowerCase(), start: /[._]/.test(q) };
 }
 
 function cap(s: string): string {

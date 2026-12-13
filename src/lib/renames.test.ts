@@ -1,5 +1,13 @@
-import { describe, expect, it } from 'vitest';
-import { renameIds, renameMap, renamedHref, withRename } from './renames.js';
+import { describe, expect, it, vi } from 'vitest';
+import {
+	RENAMES_RETRY_MS,
+	RenamesRetry,
+	readsRenamesAgain,
+	renameIds,
+	renameMap,
+	renamedHref,
+	withRename
+} from './renames.js';
 import type { HouseDoc, PersonDoc } from './layers.js';
 
 const OLD = 'hue_bridge1_light_abc';
@@ -27,7 +35,15 @@ describe('renameMap', () => {
 	});
 });
 
-describe('renameIds (TRANSITION plugin-identity)', () => {
+describe('when the list is read again', () => {
+	it('on a rename, and on every connect: core moves its devices as it starts', () => {
+		expect(readsRenamesAgain({ type: 'device_renamed' })).toBe(true);
+		expect(readsRenamesAgain({ type: 'snapshot' })).toBe(true);
+		expect(readsRenamesAgain({ type: 'device_state_changed' })).toBe(false);
+	});
+});
+
+describe('renameIds (TRANSITION core-ids)', () => {
 	it('rewrites device ids however deep: refs, raw ids, keys and card settings', () => {
 		const doc: PersonDoc & { console: unknown } = {
 			version: 7,
@@ -139,5 +155,51 @@ describe('renamedHref', () => {
 	it('says nothing for an address that names no renamed device', () => {
 		expect(renamedHref(`http://h/settings/devices/${NEW}`, map)).toBeUndefined();
 		expect(renamedHref('http://h/?device=other', map)).toBeUndefined();
+	});
+});
+
+describe('RenamesRetry (TRANSITION core-ids)', () => {
+	it('tries a failed read again a few times, further apart, then stops', () => {
+		vi.useFakeTimers();
+		try {
+			let runs = 0;
+			const r = new RenamesRetry(() => runs++, [10, 20]);
+			expect(r.failed()).toBe(true);
+			vi.advanceTimersByTime(9);
+			expect(runs).toBe(0);
+			vi.advanceTimersByTime(1);
+			expect(runs).toBe(1);
+			expect(r.failed()).toBe(true);
+			vi.advanceTimersByTime(20);
+			expect(runs).toBe(2);
+			// Out of tries: the next rename or reconnect asks again.
+			expect(r.failed()).toBe(false);
+			vi.advanceTimersByTime(1_000);
+			expect(runs).toBe(2);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('a read that worked, or one asked for afresh, cancels the pending try and starts over', () => {
+		vi.useFakeTimers();
+		try {
+			let runs = 0;
+			const r = new RenamesRetry(() => runs++, [10]);
+			expect(r.failed()).toBe(true);
+			r.reset();
+			vi.advanceTimersByTime(100);
+			expect(runs).toBe(0);
+			expect(r.failed()).toBe(true);
+			vi.advanceTimersByTime(10);
+			expect(runs).toBe(1);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('is bounded by default', () => {
+		expect(RENAMES_RETRY_MS.length).toBeGreaterThan(0);
+		expect(RENAMES_RETRY_MS.length).toBeLessThan(10);
 	});
 });

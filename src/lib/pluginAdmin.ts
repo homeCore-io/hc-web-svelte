@@ -491,26 +491,6 @@ export const updateInterpreter = (runtimeId: string, kind: string, series: strin
 		{ kind, series }
 	);
 
-// ---- Matter (the Matter plugin's controller) ----
-
-export interface MatterNode {
-	node_id: string;
-	name?: string;
-	vendor?: string;
-	product?: string;
-	[k: string]: unknown;
-}
-export const matterNodes = () => call<{ nodes: MatterNode[] }>('GET', '/plugins/matter/nodes');
-export const commission = (passcode: number, discriminator?: number) =>
-	call<unknown>('POST', '/plugins/matter/commission', {
-		passcode,
-		...(discriminator !== undefined ? { discriminator } : {})
-	});
-export const reinterview = (node_id: string) =>
-	call<unknown>('POST', '/plugins/matter/reinterview', { node_id });
-export const removeNode = (node_id: string) =>
-	call<unknown>('DELETE', `/plugins/matter/nodes/${encodeURIComponent(node_id)}`);
-
 /** One plugin to bring up to a newer version. */
 export interface Pending {
 	id: string;

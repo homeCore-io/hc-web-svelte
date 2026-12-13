@@ -1,7 +1,7 @@
 /**
- * TRANSITION(plugin-identity): device ids that homeCore renamed, followed.
- * Plugins are moving their devices to `<instance>.<local id>` (`hue.0017…`),
- * and homeCore keeps the old → latest map (`GET /devices/renamed`). What the
+ * TRANSITION(core-ids): device ids that homeCore renamed, followed.
+ * homeCore moved its own devices to `core.<local id>` (`mode_night` →
+ * `core.mode_night`) and keeps the old → latest map (`GET /devices/renamed`). What the
  * UI server keeps — a card's place and settings, favourites, the scenes row,
  * a room's layout — names devices by id, and homeCore can't reach it, so the
  * app rewrites it against that map when it reads it. All of this goes when
@@ -44,6 +44,63 @@ export function renameMap(list: readonly Renamed[]): RenameMap {
 		if (to !== from) out.set(from, to);
 	}
 	return out;
+}
+
+/**
+ * Whether a frame from the event stream means homeCore's list of renames is
+ * read again: a rename, or a new connection (its `snapshot`). homeCore moves
+ * its own devices once, as it starts, with no one connected to hear it: a
+ * screen left open across that restart learns of the move only by asking
+ * when it reconnects, and one whose first read failed asks again then.
+ */
+export const readsRenamesAgain = (frame: { type: string }) =>
+	frame.type === 'snapshot' || frame.type === 'device_renamed';
+
+/**
+ * How long after each failed read of the list to read it again, while the
+ * event stream stays up (no reconnect to ask again): a few tries, further
+ * apart each time, then none until the next rename or reconnect.
+ */
+export const RENAMES_RETRY_MS = [5_000, 15_000, 60_000, 300_000] as const;
+
+/**
+ * Reads the list again after a failure, at most `delays.length` times in a
+ * row. `failed()` schedules the next try (and says whether there is one);
+ * `reset()` — a read that worked, or one asked for afresh — cancels any
+ * pending try and starts the count again.
+ */
+export class RenamesRetry {
+	#tries = 0;
+	#timer: ReturnType<typeof setTimeout> | null = null;
+	readonly #run: () => void;
+	readonly #delays: readonly number[];
+
+	constructor(run: () => void, delays: readonly number[] = RENAMES_RETRY_MS) {
+		this.#run = run;
+		this.#delays = delays;
+	}
+
+	failed(): boolean {
+		this.#cancel();
+		const wait = this.#delays[this.#tries];
+		if (wait === undefined) return false;
+		this.#tries += 1;
+		this.#timer = setTimeout(() => {
+			this.#timer = null;
+			this.#run();
+		}, wait);
+		return true;
+	}
+
+	reset(): void {
+		this.#cancel();
+		this.#tries = 0;
+	}
+
+	#cancel(): void {
+		if (this.#timer !== null) clearTimeout(this.#timer);
+		this.#timer = null;
+	}
 }
 
 /** The map with one more rename, as `device_renamed` tells it. */

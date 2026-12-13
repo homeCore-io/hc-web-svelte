@@ -90,7 +90,7 @@
 		const unhear = personal.onLoad((doc) => theme.adopt(doc.theme));
 		void personal.load();
 		void household.load();
-		// TRANSITION(plugin-identity): device ids homeCore renamed, followed in both documents.
+		// TRANSITION(core-ids): device ids homeCore renamed, followed in both documents.
 		void renames.load();
 		void houseUnits.load();
 		clock.start();

@@ -159,9 +159,9 @@ describe('the household’s choice of tab', () => {
 	const glue = (id: string, type: string, name: string, attributes = {}) =>
 		dev(id, type, attributes, { name, plugin_id: 'core.glue' });
 	const room = [
-		glue('switch_auto_garage_door', 'switch', 'Auto Garage Door', { on: false }),
-		glue('timer_garage_close', 'timer', 'Garage Close', { state: 'idle' }),
-		glue('switch_porch_light', 'switch', 'Porch Light', { on: false }),
+		glue('core.switch_auto_garage_door', 'switch', 'Auto Garage Door', { on: false }),
+		glue('core.timer_garage_close', 'timer', 'Garage Close', { state: 'idle' }),
+		glue('core.switch_porch_light', 'switch', 'Porch Light', { on: false }),
 		dev('lock', 'lock', { locked: true }),
 		dev('lamp', 'light', { on: true, brightness_pct: 40 })
 	];
@@ -176,21 +176,25 @@ describe('the household’s choice of tab', () => {
 
 	it('puts a virtual switch and a timer on Doors, and nowhere else', () => {
 		const r = consoleRoom(room, undefined, {
-			switch_auto_garage_door: 'doors',
-			timer_garage_close: 'doors'
+			'core.switch_auto_garage_door': 'doors',
+			'core.timer_garage_close': 'doors'
 		});
-		expect(whereIs(r, 'switch_auto_garage_door')).toEqual(['doors']);
-		expect(whereIs(r, 'timer_garage_close')).toEqual(['doors']);
-		expect(ids(r.byTab.doors)).toEqual(['switch_auto_garage_door', 'timer_garage_close', 'lock']);
+		expect(whereIs(r, 'core.switch_auto_garage_door')).toEqual(['doors']);
+		expect(whereIs(r, 'core.timer_garage_close')).toEqual(['doors']);
+		expect(ids(r.byTab.doors)).toEqual([
+			'core.switch_auto_garage_door',
+			'core.timer_garage_close',
+			'lock'
+		]);
 		// The rest go where they go by themselves.
-		expect(whereIs(r, 'switch_porch_light')).toEqual(['lights', 'lights.switches']);
+		expect(whereIs(r, 'core.switch_porch_light')).toEqual(['lights', 'lights.switches']);
 		expect(r.tabs.find((t) => t.id === 'switches')).toBeUndefined();
 	});
 
 	it('without a choice, leaves the switch with the switches and puts the timer on Timers', () => {
 		const r = consoleRoom(room);
-		expect(whereIs(r, 'switch_auto_garage_door')).toEqual(['lights', 'lights.switches']);
-		expect(whereIs(r, 'timer_garage_close')).toEqual(['timers']);
+		expect(whereIs(r, 'core.switch_auto_garage_door')).toEqual(['lights', 'lights.switches']);
+		expect(whereIs(r, 'core.timer_garage_close')).toEqual(['timers']);
 	});
 
 	it('puts what dims on Lights as a light, and what doesn’t with its switches', () => {
@@ -221,13 +225,13 @@ describe('the household’s choice of tab', () => {
 
 	it('sets a device’s tab beside the household’s other console choices, and clears it', () => {
 		const was: ConsoleHouse = { switch: 'keypad', pills: { home: true } };
-		const set = withDeviceTab(was, 'timer_garage_close', 'doors');
+		const set = withDeviceTab(was, 'core.timer_garage_close', 'doors');
 		expect(set).toEqual({
 			switch: 'keypad',
 			pills: { home: true },
-			tabs: { timer_garage_close: 'doors' }
+			tabs: { 'core.timer_garage_close': 'doors' }
 		});
-		expect(withDeviceTab(set, 'timer_garage_close', undefined)).toEqual(was);
+		expect(withDeviceTab(set, 'core.timer_garage_close', undefined)).toEqual(was);
 		expect(withDeviceTab({ tabs: { a: 'doors' } }, 'a', undefined)).toBeUndefined();
 	});
 });

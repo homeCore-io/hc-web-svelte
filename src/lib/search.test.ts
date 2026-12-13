@@ -85,9 +85,9 @@ describe('a device by its id', () => {
 		expect(search('yolink_fr', ids)[0]).toMatchObject({ id: 'yolink_front_lock' });
 	});
 
-	it('finds the device an old id was renamed to (TRANSITION plugin-identity)', () => {
-		const renamed = new Map([['hue_lamp', 'hue.0017_lamp']]);
-		expect(search('hue_lamp', { ...ids, renamed })[0]).toMatchObject({ id: 'hue.0017_lamp' });
+	it('finds the device an old id was renamed to (TRANSITION core-ids)', () => {
+		const renamed = new Map([['mode_night', 'core.mode_night']]);
+		expect(search('mode_night', { ...ids, renamed })[0]).toMatchObject({ id: 'core.mode_night' });
 	});
 
 	it('a word in a name doesn’t match ids', () => {

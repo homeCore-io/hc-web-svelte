@@ -33,13 +33,13 @@ describe('helpers', () => {
 	it('names it as homeCore will', () => {
 		expect(slugOf('Deck Door Opens')).toBe('deck_door_opens');
 		expect(slugOf('  Café — Lights! ')).toBe('cafe_lights');
-		expect(idFor('counter', 'Deck Door Opens')).toBe('counter_deck_door_opens');
+		expect(idFor('counter', 'Deck Door Opens')).toBe('core.counter_deck_door_opens');
 	});
 
 	it('makes a group with `members`, and a timer’s minutes as seconds', () => {
 		expect(createBody('group', 'Deck doors', { member_ids: ['a', 'b'], mode: 'any' })).toEqual({
 			type: 'group',
-			id: 'deck_doors',
+			id: 'core.group_deck_doors',
 			name: 'Deck doors',
 			config: { members: ['a', 'b'], mode: 'any' }
 		});

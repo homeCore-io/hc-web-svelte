@@ -5,6 +5,8 @@
  *
  * Each answers null when done, or what went wrong, in words for a person.
  */
+import { DAY_MODE, NIGHT_MODE, isModeId } from './coreIds.js';
+
 async function call(method: string, path: string, body?: unknown): Promise<string | null> {
 	let res: Response;
 	try {
@@ -41,14 +43,14 @@ export interface Deleted {
 export async function deleteDevices(ids: string[]): Promise<Deleted> {
 	// A mode is homeCore config (modes.toml): deleting only its device would
 	// leave it to come back. Night and Day can't go at all.
-	const modes = ids.filter((id) => id.startsWith('mode_'));
-	if (modes.some((id) => id === 'mode_night' || id === 'mode_day'))
+	const modes = ids.filter(isModeId);
+	if (modes.includes(NIGHT_MODE) || modes.includes(DAY_MODE))
 		return { error: 'Night Mode and Day Mode are built in and can’t be deleted.', rules: [] };
 	for (const id of modes) {
 		const err = await call('DELETE', `/modes/${encodeURIComponent(id)}`);
 		if (err) return { error: err, rules: [] };
 	}
-	ids = ids.filter((id) => !id.startsWith('mode_'));
+	ids = ids.filter((id) => !isModeId(id));
 	if (ids.length === 0) return { error: null, rules: [] };
 	try {
 		const res = await fetch('/api/v1/devices', {

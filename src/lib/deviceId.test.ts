@@ -19,7 +19,7 @@ describe('splitDeviceId', () => {
 		});
 	});
 
-	it('a flat id, or one that breaks the rules, has no instance', () => {
+	it('an id that breaks the rules has no instance', () => {
 		expect(splitDeviceId('hue_bridge_light_1')).toBeUndefined();
 		expect(splitDeviceId('Hue.abc')).toBeUndefined();
 		expect(splitDeviceId('hue._abc')).toBeUndefined();
@@ -40,20 +40,20 @@ describe('aboutDevice', () => {
 		});
 	});
 
-	it('a flat id takes its instance from its plugin; an unknown hub shows its id', () => {
-		const d = device('lutron_12', { plugin_id: 'plugin.lutron', parent_device_id: 'gone' });
+	it('an unknown hub shows its id', () => {
+		const d = device('lutron.12', { plugin_id: 'plugin.lutron', parent_device_id: 'gone' });
 		expect(aboutDevice(d, {})).toEqual({
-			id: 'lutron_12',
+			id: 'lutron.12',
 			instance: 'lutron',
 			pluginId: 'plugin.lutron',
 			hub: { id: 'gone', name: undefined }
 		});
 	});
 
-	it('homeCore’s own devices have no plugin to link to', () => {
-		expect(aboutDevice(device('mode_night', { plugin_id: 'core.mode' }), {})).toEqual({
-			id: 'mode_night',
-			instance: undefined,
+	it('homeCore’s own devices are in core, with no plugin to link to', () => {
+		expect(aboutDevice(device('core.mode_night', { plugin_id: 'core.mode' }), {})).toEqual({
+			id: 'core.mode_night',
+			instance: 'core',
 			pluginId: undefined,
 			hub: undefined
 		});

@@ -113,7 +113,7 @@ describe('loading the document', () => {
 	});
 });
 
-// TRANSITION(plugin-identity): renamed device ids, read through a lens.
+// TRANSITION(core-ids): renamed device ids, read through a lens.
 describe('following renamed device ids', () => {
 	const map = renameMap([{ from: 'lutron_12', to: 'lutron.12' }]);
 	const lens = (d: Doc) => renameIds(d, map);

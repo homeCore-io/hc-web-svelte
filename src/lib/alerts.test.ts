@@ -297,6 +297,14 @@ describe('alerts that aren’t about a device’s state', () => {
 		);
 	});
 
+	it('open the config file’s page for a config problem', () => {
+		const c = { ...broken, kind: 'config' as const, key: undefined };
+		expect(KIND_WORDS.config).toBe('a config file problem');
+		expect(alertPlace({ ...c, id: 'config:modes.toml:mode_away' })).toBe('/settings/modes');
+		expect(alertPlace({ ...c, id: 'config:glue.toml:timer_x' })).toBe('/settings/helpers');
+		expect(alertPlace({ ...c, id: 'config:other.toml:x' })).toBeUndefined();
+	});
+
 	it('open the automation, or the plugin, not a device', () => {
 		expect(alertPlace(broken)).toBe('/settings/automations/r-porch');
 		expect(alertPlace(refused)).toBe('/settings/plugins/plugin.rogue');

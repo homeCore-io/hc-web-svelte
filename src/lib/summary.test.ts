@@ -68,7 +68,7 @@ describe('rooms', () => {
 				.get('')
 				?.map((d) => d.device_id)
 				.sort()
-		).toEqual(['caseta_scene_goodnight', 'mode_night']);
+		).toEqual(['caseta_scene_goodnight', 'core.mode_night']);
 	});
 
 	it('a room’s summary: lights, temperature, anything playing', () => {

@@ -7,7 +7,14 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { draft } from '#lib/mqttDraft.svelte.js';
-	import { deviceOf, draftProfile, guessPattern, slug, type HeardTopic } from '#lib/mqttDevices.js';
+	import {
+		deviceOf,
+		draftProfile,
+		guessPattern,
+		instanceProblem,
+		slug,
+		type HeardTopic
+	} from '#lib/mqttDevices.js';
 
 	let {
 		heard,
@@ -29,7 +36,6 @@
 	let from = $state<'topic' | 'blank' | 'file'>((() => (first ? 'topic' : 'blank'))());
 	let topic = $state(first ?? '');
 	let name = $state(first ? slug(first.split('/')[0] ?? '') : '');
-	let prefix = $state(first ? `${slug(first.split('/')[0] ?? '').replace(/-/g, '_')}_` : '');
 	let pattern = $state(first ? guessPattern(first) : '');
 	let shared = $state<{ file: string; text: string } | null>(null);
 	let error = $state<string | null>(null);
@@ -45,7 +51,6 @@
 		topic = t;
 		const root = slug(t.split('/')[0] ?? '');
 		name = root;
-		prefix = `${root.replace(/-/g, '_')}_`;
 		pattern = guessPattern(t);
 	}
 
@@ -64,13 +69,13 @@
 		} else {
 			const n = slug(name);
 			if (!n) return void (error = 'Give it a name.');
-			if (!prefix.trim()) return void (error = 'Say what its devices’ IDs start with.');
+			const bad = instanceProblem(n);
+			if (bad) return void (error = bad);
 			if (!pattern.includes('{'))
 				return void (error = 'Put {device} where the topic names the device.');
 			draft.file = `${n}.toml`;
 			draft.text = draftProfile({
 				name: n,
-				prefix: prefix.trim(),
 				pattern: from === 'topic' ? pattern.trim() : pattern.trim() || `${n}/{device}/state`,
 				payload: from === 'topic' ? heardOne?.last_payload : undefined
 			});
@@ -138,12 +143,10 @@
 			<div class="grid">
 				<label class="field"
 					>Name<input type="text" bind:value={name} /><span class="hint"
-						>One word; also the file’s name</span
-					></label
-				>
-				<label class="field"
-					>Device IDs start with<input type="text" bind:value={prefix} /><span class="hint mono"
-						>{prefix}{matches[0] ?? 'kitchen'}</span
+						>One word; also the file’s name. Its devices:
+						<span class="mono"
+							>{slug(name) || 'name'}.{(matches[0] ?? 'kitchen').toLowerCase()}</span
+						></span
 					></label
 				>
 				<label class="field wide"

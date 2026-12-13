@@ -5,6 +5,7 @@
  * mode with a definition).
  */
 import { slugOf } from './helpers.js';
+import { DAY_MODE, MODE_PREFIX, NIGHT_MODE } from './coreIds.js';
 import { tagOf } from './ruleWords.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -91,11 +92,11 @@ export function spans(onAt: number, offAt: number): { from: number; to: number }
 			];
 }
 
-/** The id homeCore needs for a new mode: `mode_` and the name. */
-export const modeIdFor = (name: string) => `mode_${slugOf(name)}`;
+/** The id homeCore needs for a new mode: `core.mode_` and the name. */
+export const modeIdFor = (name: string) => `${MODE_PREFIX}${slugOf(name)}`;
 
 /** The built-in pair can't be deleted. */
-export const builtIn = (id: string) => id === 'mode_night' || id === 'mode_day';
+export const builtIn = (id: string) => id === NIGHT_MODE || id === DAY_MODE;
 
 // ---- a definition, as the page edits it ----
 

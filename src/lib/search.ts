@@ -32,7 +32,7 @@ export interface Corpus {
 	/** Settings pages — for admins. */
 	settings?: { slug: string; label: string; words: string }[];
 	/**
-	 * TRANSITION(plugin-identity): old device id → latest, so a pasted old id
+	 * TRANSITION(core-ids): old device id → latest, so a pasted old id
 	 * still finds its device (`renames.ts`).
 	 */
 	renamed?: ReadonlyMap<string, string>;

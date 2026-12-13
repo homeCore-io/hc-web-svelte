@@ -188,7 +188,7 @@ export function placeOf(d: CoreDevice): Place {
 
 /**
  * The tab the household chose for a device, by device id, in its room
- * (`HouseDoc.console.tabs`): `{ "switch_auto_garage_door": "doors" }`.
+ * (`HouseDoc.console.tabs`): `{ "core.switch_auto_garage_door": "doors" }`.
  */
 export type TabChoices = Record<string, TabId>;
 

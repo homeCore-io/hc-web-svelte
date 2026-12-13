@@ -143,7 +143,7 @@ export type DeviceFrame =
 	| { type: 'device_added' | 'device_metadata_changed'; device: CoreDevice }
 	| { type: 'device_removed'; device_id: string }
 	| { type: 'device_name_changed'; device_id: string; current_name: string }
-	// TRANSITION(plugin-identity): a device moved to a new id.
+	// TRANSITION(core-ids): a device moved to a new id.
 	| { type: 'device_renamed'; from: string; to: string }
 	| { type: string };
 
@@ -251,7 +251,7 @@ export function devicesAfter(devices: Devices, frame: DeviceFrame): DevicesUpdat
 			return { devices: rest, fetchSchema: [] };
 		}
 		case 'device_renamed': {
-			// TRANSITION(plugin-identity): the old id goes; `device_added` brings the new one.
+			// TRANSITION(core-ids): the old id goes; `device_added` brings the new one.
 			const id = (frame as { from?: unknown }).from;
 			if (typeof id !== 'string' || !(id in devices)) return undefined;
 			const rest = { ...devices };

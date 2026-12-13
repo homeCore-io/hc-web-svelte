@@ -258,7 +258,7 @@ export const HOUSE: CoreDevice[] = [
 		}
 	),
 	device(
-		'mode_night',
+		'core.mode_night',
 		'Night',
 		'mode',
 		'core.mode',
@@ -270,7 +270,7 @@ export const HOUSE: CoreDevice[] = [
 		}
 	),
 	device(
-		'timer_laundry',
+		'core.timer_laundry',
 		'Laundry',
 		'timer',
 		'core.glue',

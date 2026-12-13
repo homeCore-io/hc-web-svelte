@@ -36,6 +36,7 @@
 	} from '#lib/modes.js';
 	import { rulesNaming, type RuleRef } from '#lib/uses.js';
 	import { deviceCall } from '#lib/deviceAdmin.js';
+	import { MODE_PREFIX, isModeId } from '#lib/coreIds.js';
 	import ListDetail from '#lib/components/admin/ListDetail.svelte';
 	import Toggle from '#lib/components/Toggle.svelte';
 	import ModeCriteria from '#lib/components/rules/ModeCriteria.svelte';
@@ -58,7 +59,7 @@
 			if (
 				((f.type === 'device_added' || f.type === 'device_metadata_changed') &&
 					f.device?.device_type === 'mode') ||
-				(f.type === 'device_removed' && f.device_id?.startsWith('mode_'))
+				(f.type === 'device_removed' && isModeId(f.device_id ?? ''))
 			)
 				void load();
 		});
@@ -267,7 +268,7 @@
 								<input bind:value={name} placeholder="Guests" />
 							</label>
 							<span class="sub"
-								>Rules will call it <code>{name.trim() ? newId : 'mode_…'}</code></span
+								>Rules will call it <code>{name.trim() ? newId : `${MODE_PREFIX}…`}</code></span
 							>
 							<button
 								type="button"

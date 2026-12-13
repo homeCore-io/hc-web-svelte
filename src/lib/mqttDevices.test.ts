@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	deviceOf,
 	draftProfile,
+	instanceProblem,
 	ecosystemName,
 	givesOf,
 	guessPattern,
@@ -128,19 +129,28 @@ describe('drafting a profile from a heard topic', () => {
 	it('drafts a profile, wrapping a plain message under a reading', () => {
 		const plain = draftProfile({
 			name: 'esphome',
-			prefix: 'esphome_',
 			pattern: 'esphome/{device}/sensor/state',
 			payload: 'closed'
 		});
 		expect(plain).toContain('name   = "esphome"');
 		expect(plain).toContain('pattern = "esphome/{device}/sensor/state"');
 		expect(plain).toContain('attribute     = "state"');
+		expect(plain).not.toContain('prefix');
+		expect(plain).toContain('# source    = "homecore/devices/esphome/{device}/cmd"');
 		const json = draftProfile({
 			name: 'esphome',
-			prefix: 'esphome_',
 			pattern: 'esphome/{device}/state',
 			payload: '{"state":"closed"}'
 		});
 		expect(json).not.toContain('attribute     =');
+	});
+
+	it('says when a name cannot be an instance', () => {
+		expect(instanceProblem('esphome')).toBeNull();
+		expect(instanceProblem('shelly-gen2')).toBeNull();
+		expect(instanceProblem('core')).not.toBeNull();
+		expect(instanceProblem('2go')).not.toBeNull();
+		expect(instanceProblem('')).not.toBeNull();
+		expect(instanceProblem('a'.repeat(33))).not.toBeNull();
 	});
 });

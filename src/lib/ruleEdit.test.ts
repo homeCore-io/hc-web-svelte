@@ -56,7 +56,7 @@ describe('a device’s moments, in its own words', () => {
 	test('a door opens and closes; a keypad button is pressed; a sensor rises above', () => {
 		expect(labels(momentsOf(d('zz_door_1'))).slice(0, 2)).toEqual(['opens', 'closes']);
 		expect(labels(momentsOf(d('zz_keypad')))).toContain('button 1 is pressed');
-		expect(labels(momentsOf(d('timer_den_fan')))).toContain('finishes');
+		expect(labels(momentsOf(d('core.timer_den_fan')))).toContain('finishes');
 		expect(labels(momentsOf(d('zz_air')))).toContain('humidity rises above…');
 	});
 
@@ -104,9 +104,11 @@ describe('checks about a device', () => {
 	});
 
 	test('a mode is checked as a mode', () => {
-		const on = statesOf(d('mode_night'))[0]!;
-		expect(on.build('mode_night', {})).toEqual({ ModeIs: { mode_id: 'mode_night', on: true } });
-		expect(stateOf({ ModeIs: { mode_id: 'mode_night', on: false } })?.key).toBe('is:on:false');
+		const on = statesOf(d('core.mode_night'))[0]!;
+		expect(on.build('core.mode_night', {})).toEqual({
+			ModeIs: { mode_id: 'core.mode_night', on: true }
+		});
+		expect(stateOf({ ModeIs: { mode_id: 'core.mode_night', on: false } })?.key).toBe('is:on:false');
 	});
 });
 
@@ -118,7 +120,7 @@ describe('what a device can be told', () => {
 			'set volume',
 			'play a favourite'
 		]);
-		expect(labels(commandsOf({ ...d('timer_den_fan'), plugin_id: 'core.glue' }))).toEqual([
+		expect(labels(commandsOf({ ...d('core.timer_den_fan'), plugin_id: 'core.glue' }))).toEqual([
 			'start',
 			'cancel',
 			'pause',
@@ -207,7 +209,7 @@ test('a list of plain names is a choice: a speaker’s favorites', () => {
 describe('if/otherwise asks', () => {
 	const checks = [
 		{ DeviceState: { device_id: 'zz_door_1', attribute: 'open', op: 'Eq', value: true } },
-		{ ModeIs: { mode_id: 'mode_night', on: true } }
+		{ ModeIs: { mode_id: 'core.mode_night', on: true } }
 	];
 
 	test('checks, on a homeCore that takes them', () => {
@@ -219,7 +221,7 @@ describe('if/otherwise asks', () => {
 	test('a script before that, read back as the same checks', () => {
 		const script = ifCondition(checks, before);
 		expect(script).toBe(
-			'device_state("zz_door_1")["open"] == true && device_state("mode_night")["on"] == true'
+			'device_state("zz_door_1")["open"] == true && device_state("core.mode_night")["on"] == true'
 		);
 		expect(ifChecks(script)).toEqual(checks);
 		expect(
@@ -330,7 +332,7 @@ describe('pickers for what a field names', () => {
 			{ id: 'r1', name: 'Garage close' }
 		],
 		calendars: ['bins', 'holidays'],
-		modes: [{ id: 'mode_night', name: 'Night Mode' }],
+		modes: [{ id: 'core.mode_night', name: 'Night Mode' }],
 		variables: { hub: ['guests'], private: ['armed'], rule: ['count'] }
 	};
 	const text = (name: string) => ({ kind: 'text' as const, name, label: name });

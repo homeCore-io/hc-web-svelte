@@ -286,7 +286,11 @@
 		const v = String(d.attributes.firmware_latest ?? '');
 		if (
 			!(await ask({
-				title: `Install firmware ${v} on ${displayName(d)}? It goes dark for about a minute; a backup is taken first.`,
+				title: `Install firmware ${v} on ${displayName(d)}?`,
+				// What installing does is the plugin's to say (a WLED takes a
+				// backup first, an ESPHome board is rebuilt from its YAML):
+				// its install action's own confirm text.
+				body: d.schema?.actions?.find((x) => x.id === 'install_firmware')?.confirm,
 				go: 'Install'
 			}))
 		)

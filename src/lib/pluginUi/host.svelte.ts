@@ -263,6 +263,10 @@ export function createHost(pluginId: string): Host {
 				const r = await saveConfig(pluginId, { patch: { [section]: values } });
 				return r.ok ? { ok: true, data: undefined } : fail(r.error);
 			},
+			async replaceTables(section, items) {
+				const r = await saveConfig(pluginId, { array_of_tables: { section, items } });
+				return r.ok ? { ok: true, data: undefined } : fail(r.error);
+			},
 			async restartPlugin() {
 				const r = await lifecycle(pluginId, 'restart');
 				return r.ok ? { ok: true, data: undefined } : fail(r.error);

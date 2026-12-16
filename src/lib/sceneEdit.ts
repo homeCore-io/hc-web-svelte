@@ -4,7 +4,8 @@
  * device comes from its schema — the attributes it says are writable — so
  * any plugin's devices can be in one.
  */
-import { cap, words } from './card.js';
+import { cap, kindOf, words } from './card.js';
+import { swatchName } from './colours.js';
 import type { CoreDevice } from './devices.js';
 import { readingText } from './units.js';
 
@@ -14,7 +15,8 @@ export const FIRST = 3;
 export interface Setting {
 	attr: string;
 	label: string;
-	kind: 'bool' | 'range' | 'enum';
+	/** `colour`: CIE xy (`color_xy`); `rgb`: `color_rgb`, as the device reports it. */
+	kind: 'bool' | 'range' | 'enum' | 'colour' | 'rgb';
 	min?: number;
 	max?: number;
 	step?: number;
@@ -36,6 +38,10 @@ export function settingsOf(d: CoreDevice, max = FIRST): Setting[] {
 		if (!spec.writable || spec.category === 'config' || spec.category === 'diagnostic') continue;
 		const label = spec.display_name ?? cap(words(attr));
 		if (spec.kind === 'bool') out.push({ attr, label, kind: 'bool' });
+		else if (spec.kind === 'color_xy')
+			out.push({ attr, label: spec.display_name ?? 'Colour', kind: 'colour' });
+		else if (spec.kind === 'color_rgb')
+			out.push({ attr, label: spec.display_name ?? 'Colour', kind: 'rgb' });
 		else if (
 			(spec.kind === 'integer' || spec.kind === 'float' || spec.kind === 'color_temp') &&
 			spec.min !== undefined &&
@@ -65,8 +71,32 @@ export function settingsOf(d: CoreDevice, max = FIRST): Setting[] {
 	return out.sort((a, b) => rank(a.attr) - rank(b.attr)).slice(0, max);
 }
 
-/** Whether a device can be in a scene at all. */
-export const sceneable = (d: CoreDevice) => d.device_type !== 'scene' && settingsOf(d).length > 0;
+/**
+ * A scene a plugin brings (a Hue scene): one a homeCore scene can run, by
+ * its `activate` action.
+ */
+export const runsScene = (d: CoreDevice) =>
+	kindOf(d) === 'scene' && (d.schema?.actions?.some((a) => a.id === 'activate') ?? false);
+
+/** Its entry in a scene: run it. */
+export const RUN_SCENE = { actions: [{ action: 'activate' }] };
+
+/** Whether a device can be in a scene at all: a plugin's scene, or a device with settings. */
+export const sceneable = (d: CoreDevice) =>
+	runsScene(d) || (kindOf(d) !== 'scene' && settingsOf(d).length > 0);
+
+const isColour = (s: Setting) => s.kind === 'colour' || s.kind === 'rgb';
+
+/**
+ * Whether a light shows a colour now rather than a white: its `color_mode`
+ * says so (`xy`, `hs`, `rgb`). One that doesn't say, and has no colour
+ * temperature to be in instead, is a colour light.
+ */
+function inColour(d: CoreDevice): boolean {
+	const mode = d.attributes.color_mode;
+	if (typeof mode === 'string' && mode !== '') return !['ct', 'color_temp', 'white'].includes(mode);
+	return !d.schema?.attributes?.color_temp;
+}
 
 /** What the device is set to now, for the settings a scene can give it. */
 export function stateNow(d: CoreDevice, settings = settingsOf(d)): Record<string, unknown> {
@@ -74,6 +104,17 @@ export function stateNow(d: CoreDevice, settings = settingsOf(d)): Record<string
 	for (const s of settings) {
 		const v = d.attributes[s.attr];
 		if (v !== undefined && v !== null) out[s.attr] = v;
+	}
+	// A light's colour or its white, whichever it shows: both, and the bulb
+	// takes whichever comes last. The colour is taken even when it isn't
+	// among the first few settings, as it is what the light looks like.
+	const colour = settingsOf(d, Infinity).find(isColour);
+	if (colour) {
+		const v = d.attributes[colour.attr];
+		if (inColour(d) && v !== undefined && v !== null) {
+			out[colour.attr] = v;
+			delete out.color_temp;
+		} else delete out[colour.attr];
 	}
 	// Off is off: a dimmer's last brightness says nothing a scene should set.
 	if (out.on === false) for (const s of settings) if (s.attr !== 'on') delete out[s.attr];
@@ -92,14 +133,37 @@ export function describeState(state: Record<string, unknown>, settings: Setting[
 		.map((s) =>
 			s.kind === 'range'
 				? valueText(s, state[s.attr])
-				: s.kind === 'bool'
-					? // "not muted", not a bare "false".
-						state[s.attr]
-						? s.label.toLowerCase()
-						: `not ${s.label.toLowerCase()}`
-					: (s.options?.find((o) => o.value === state[s.attr])?.label ?? String(state[s.attr]))
+				: isColour(s)
+					? (swatchName(state[s.attr]) ?? 'a colour').toLowerCase()
+					: s.kind === 'bool'
+						? // "not muted", not a bare "false".
+							state[s.attr]
+							? s.label.toLowerCase()
+							: `not ${s.label.toLowerCase()}`
+						: (s.options?.find((o) => o.value === state[s.attr])?.label ?? String(state[s.attr]))
 		);
 	return [state.on === true ? 'on' : '', ...parts].filter(Boolean).join(' · ') || 'as set';
+}
+
+/**
+ * An entry with one more thing set. Setting anything but power turns it on;
+ * off drops the rest. A colour and a colour temperature replace each other:
+ * the bulb would take whichever came last.
+ */
+export function withSetting(
+	cur: Record<string, unknown>,
+	attr: string,
+	value: unknown,
+	settings: Setting[]
+): Record<string, unknown> {
+	const next = { ...cur, [attr]: value };
+	if (attr !== 'on' && 'on' in next) next.on = true;
+	if (attr === 'on' && value === false)
+		for (const k of Object.keys(next)) if (k !== 'on') delete next[k];
+	const colours = settings.filter(isColour).map((s) => s.attr);
+	if (colours.includes(attr)) delete next.color_temp;
+	if (attr === 'color_temp') for (const c of colours) delete next[c];
+	return next;
 }
 
 /** A range setting's value in the person's units: "21 °C" set, "69.8 °F" shown. */

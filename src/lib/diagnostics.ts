@@ -157,9 +157,17 @@ function agoText(iso: string, now: number): string {
 	return ms < 60_000 ? `${Math.max(0, Math.round(ms / 1000))} s ago` : `${ago(ms)} ago`;
 }
 
-/** The copies to list: only when there is more than one — that's the trouble. */
-export const extraCopies = (i: PluginInstance | undefined) =>
-	(i?.copies?.length ?? 0) > 1 ? i!.copies! : [];
+/**
+ * The copies to list: only those running at the same time, and only when
+ * there are two or more, which is the trouble. A restart's old copy is still
+ * among the copies heard lately, but never ran with the new one. A core
+ * before 0.3.11 doesn't say which ran together, so every copy counts there.
+ */
+export function extraCopies(i: PluginInstance | undefined) {
+	const copies = i?.copies ?? [];
+	const running = i?.together ? copies.filter((c) => i.together!.includes(c.instance_id)) : copies;
+	return running.length > 1 ? running : [];
+}
 
 /** What homeCore did by itself, in a sentence or two. */
 export function remediationText(r: Remediation, now = Date.now()): string {

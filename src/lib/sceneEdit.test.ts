@@ -8,7 +8,9 @@ import {
 	sceneable,
 	settingsOf,
 	shownSettings,
-	stateNow
+	stateNow,
+	runsScene,
+	withSetting
 } from './sceneEdit.js';
 import type { CoreDevice } from './devices.js';
 
@@ -159,4 +161,72 @@ it('an entry turns into steps and back', () => {
 		on: true,
 		brightness_pct: 75
 	});
+});
+
+const colourLight = (mode: string): CoreDevice => ({
+	device_id: 'hue.lamp',
+	name: 'Lamp',
+	available: true,
+	device_type: 'light',
+	attributes: {
+		on: true,
+		brightness_pct: 60,
+		color_temp: 2700,
+		color_xy: { x: 0.675, y: 0.322 },
+		color_mode: mode
+	},
+	schema: {
+		attributes: {
+			on: { kind: 'bool', writable: true },
+			brightness_pct: { kind: 'integer', writable: true, min: 0, max: 100, unit: '%' },
+			color_temp: { kind: 'color_temp', writable: true, min: 2000, max: 6500, unit: 'K' },
+			color_xy: { kind: 'color_xy', writable: true },
+			color_mode: { kind: 'string' }
+		},
+		primary: ['on', 'brightness_pct', 'color_temp']
+	}
+});
+
+it('offers a light its colour', () => {
+	const s = settingsOf(colourLight('xy'), Infinity).find((x) => x.attr === 'color_xy');
+	expect(s).toMatchObject({ kind: 'colour', label: 'Colour' });
+});
+
+it('takes a light’s colour, or its white, whichever it shows', () => {
+	expect(stateNow(colourLight('xy'))).toEqual({
+		on: true,
+		brightness_pct: 60,
+		color_xy: { x: 0.675, y: 0.322 }
+	});
+	expect(stateNow(colourLight('ct'))).toEqual({ on: true, brightness_pct: 60, color_temp: 2700 });
+});
+
+it('says a colour by its name', () => {
+	const d = colourLight('xy');
+	expect(describeState(stateNow(d), settingsOf(d, Infinity))).toBe('on · 60 % · red');
+	expect(describeState({ color_xy: { x: 0.1, y: 0.5 } }, settingsOf(d, Infinity))).toBe('a colour');
+});
+
+it('lets a colour and a colour temperature replace each other', () => {
+	const all = settingsOf(colourLight('xy'), Infinity);
+	const white = { on: true, color_temp: 2700 };
+	const red = withSetting(white, 'color_xy', { x: 0.675, y: 0.322 }, all);
+	expect(red).toEqual({ on: true, color_xy: { x: 0.675, y: 0.322 } });
+	expect(withSetting(red, 'color_temp', 3000, all)).toEqual({ on: true, color_temp: 3000 });
+	expect(withSetting(red, 'on', false, all)).toEqual({ on: false });
+});
+
+it('takes a plugin’s scene that can be run, and no other', () => {
+	const hueScene: CoreDevice = {
+		device_id: 'hue.scene_relax',
+		name: 'Relax',
+		available: true,
+		device_type: 'scene',
+		attributes: {},
+		schema: { attributes: {}, actions: [{ id: 'activate', label: 'Activate' }] }
+	};
+	const mute: CoreDevice = { ...hueScene, schema: { attributes: {} } };
+	expect(runsScene(hueScene)).toBe(true);
+	expect(sceneable(hueScene)).toBe(true);
+	expect(sceneable(mute)).toBe(false);
 });

@@ -34,6 +34,7 @@
 	import { clock } from '#lib/clock.svelte.js';
 	import type { CoreDevice } from '#lib/devices.js';
 	import { kindOf } from '#lib/card.js';
+	import { SWATCHES, near } from '#lib/colours.js';
 	import BigBar from './BigBar.svelte';
 	import Chart from './Chart.svelte';
 	import Icon, { drawn } from './Icon.svelte';
@@ -149,20 +150,6 @@
 		const today = new Date().toDateString() === d.toDateString();
 		return today ? timeOf(d) : momentOf(d);
 	};
-
-	// ---- colour ----
-	const SWATCHES: [string, string, { x: number; y: number }][] = [
-		['Warm white', '#ffd9a0', { x: 0.4596, y: 0.4105 }],
-		['Soft white', '#fff1de', { x: 0.4148, y: 0.3959 }],
-		['Daylight', '#e4eeff', { x: 0.3127, y: 0.329 }],
-		['Red', '#e5484d', { x: 0.675, y: 0.322 }],
-		['Orange', '#f5903d', { x: 0.5562, y: 0.4084 }],
-		['Green', '#3fae5a', { x: 0.2151, y: 0.7106 }],
-		['Blue', '#3e7bfa', { x: 0.167, y: 0.04 }],
-		['Purple', '#8e4ec6', { x: 0.2725, y: 0.1096 }]
-	];
-	const near = (a: { x: number; y: number } | null | undefined, b: { x: number; y: number }) =>
-		!!a && Math.abs(a.x - b.x) < 0.02 && Math.abs(a.y - b.y) < 0.02;
 </script>
 
 <header>

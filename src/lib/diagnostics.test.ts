@@ -114,6 +114,13 @@ describe('a plugin’s running copy', () => {
 		expect(extraCopies({ copies: [one, { ...one, instance_id: 'b' }] })).toHaveLength(2);
 	});
 
+	test('a restart is not two copies running', () => {
+		const one = { instance_id: 'a', first_seen: '', last_seen: '' };
+		const two = [one, { ...one, instance_id: 'b' }];
+		expect(extraCopies({ copies: two, together: [] })).toEqual([]);
+		expect(extraCopies({ copies: two, together: [one.instance_id, 'b'] })).toHaveLength(2);
+	});
+
 	test('its diagnostics as key and value', () => {
 		expect(diagnosticFacts(undefined)).toEqual([]);
 		expect(

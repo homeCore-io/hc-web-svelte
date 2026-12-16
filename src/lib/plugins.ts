@@ -61,6 +61,8 @@ export interface PluginInstance {
 	last_heartbeat_at?: string;
 	/** Every copy heard from lately: more than one is two processes under one id. */
 	copies?: { instance_id: string; pid?: number; first_seen: string; last_seen: string }[];
+	/** Core 0.3.11: the ids of the copies running at the same time (a restart's old copy never is). */
+	together?: string[];
 }
 
 /**

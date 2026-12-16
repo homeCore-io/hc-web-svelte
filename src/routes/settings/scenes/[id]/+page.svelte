@@ -26,14 +26,20 @@
 		differ,
 		isSteps,
 		othersIn,
+		RUN_SCENE,
+		runsScene,
 		sceneable,
 		settingsOf,
 		shownSettings,
 		stateNow,
 		stepsOf,
 		unfinished,
-		valueText
+		valueText,
+		withSetting
 	} from '#lib/sceneEdit.js';
+	import { SWATCHES, isXy, near, swatchName, xyCss } from '#lib/colours.js';
+	import { hexOf, rgbOf, rgbValue } from '#lib/details.js';
+	import { pluginLabel } from '#lib/inventory.js';
 	import { commandsOf } from '#lib/ruleEdit.js';
 	import { choiceSources } from '#lib/rotations.js';
 	import { fromShown, shownRange, toShown } from '#lib/units.js';
@@ -106,17 +112,18 @@
 	function startOf(d: CoreDevice): Record<string, unknown> {
 		// Only with something listed to choose: an empty favorites list made
 		// a step the scene couldn't be saved with.
+		// A plugin's scene joins to be run.
+		if (runsScene(d)) return structuredClone(RUN_SCENE);
 		const plays = choiceSources(d).find((s) => s.options.length);
 		const onOff = d.schema?.attributes?.on?.writable;
 		return plays && !onOff ? { actions: [{ action: plays.action.id }] } : stateNow(d);
 	}
 	const put = (did: string, attr: string, value: unknown) => {
-		const cur = { ...states[did], [attr]: value };
-		// Setting anything but power turns it on; off drops the rest.
-		if (attr !== 'on' && 'on' in cur) cur.on = true;
-		if (attr === 'on' && value === false)
-			for (const k of Object.keys(cur)) if (k !== 'on') delete cur[k];
-		states = { ...states, [did]: cur };
+		const d = devices.byId[did];
+		states = {
+			...states,
+			[did]: withSetting(states[did] ?? {}, attr, value, d ? settingsOf(d, Infinity) : [])
+		};
 	};
 	/** Leave a setting as the device has it: the scene stops setting it. */
 	function drop(did: string, attr: string) {
@@ -277,7 +284,10 @@
 					<div class="dhead">
 						<span class="dname">
 							<strong>{c.d ? displayName(c.d) : c.id}</strong>
-							{#if c.d}<span class="now">now {describeState(stateNow(c.d), all)}</span>{/if}
+							{#if c.d && runsScene(c.d)}<span class="now"
+									>a scene from {pluginLabel(c.d.plugin_id ?? '')}</span
+								>
+							{:else if c.d}<span class="now">now {describeState(stateNow(c.d), all)}</span>{/if}
 						</span>
 						<button
 							type="button"
@@ -286,7 +296,7 @@
 							onclick={() => c.d && toggle(c.d)}><X size={16} /></button
 						>
 					</div>
-					{#if c.d && commandsOf(c.d).length}
+					{#if c.d && !runsScene(c.d) && commandsOf(c.d).length}
 						<div
 							class="seg how"
 							role="radiogroup"
@@ -308,6 +318,8 @@
 					{/if}
 					{#if !c.d}
 						<p class="quiet">This device is gone from homeCore.</p>
+					{:else if runsScene(c.d)}
+						<p class="quiet">Runs this scene, as its plugin has it set.</p>
 					{:else if steps}
 						{@const list = stepsOf(st)}
 						<p class="quiet">
@@ -403,6 +415,75 @@
 											>{st.on === false || st[s.attr] === undefined
 												? '—'
 												: valueText(s, st[s.attr])}</span
+										>
+									</label>
+									{#if st[s.attr] !== undefined && st.on !== false}
+										<button
+											type="button"
+											class="link leave"
+											aria-label={`Leave ${s.label} as it is`}
+											onclick={() => drop(c.id, s.attr)}>Leave</button
+										>
+									{/if}
+								{:else if s.kind === 'colour'}
+									{@const v = st[s.attr]}
+									<div class="range colour">
+										<span>{s.label}</span>
+										<div class="swatches" role="group" aria-label={s.label}>
+											{#if isXy(v) && !swatchName(v)}
+												<button
+													type="button"
+													class="swatch"
+													style:background={xyCss(v)}
+													aria-label="As it was taken"
+													aria-pressed="true"
+													disabled={st.on === false}
+												></button>
+											{/if}
+											{#each SWATCHES as [label, css, xy] (label)}
+												<button
+													type="button"
+													class="swatch"
+													style:background={css}
+													aria-label={label}
+													aria-pressed={isXy(v) && near(v, xy)}
+													disabled={st.on === false}
+													onclick={() => put(c.id, s.attr, xy)}
+												></button>
+											{/each}
+										</div>
+										<span class="val"
+											>{st.on === false || v === undefined
+												? '—'
+												: (swatchName(v) ?? 'as taken')}</span
+										>
+									</div>
+									{#if v !== undefined && st.on !== false}
+										<button
+											type="button"
+											class="link leave"
+											aria-label={`Leave ${s.label} as it is`}
+											onclick={() => drop(c.id, s.attr)}>Leave</button
+										>
+									{/if}
+								{:else if s.kind === 'rgb'}
+									{@const v = st[s.attr] ?? c.d.attributes[s.attr]}
+									{@const rgb = rgbOf(v)}
+									<label class="range">
+										<span>{s.label}</span>
+										<input
+											type="color"
+											value={rgb ? hexOf(rgb) : '#ffffff'}
+											disabled={st.on === false}
+											onchange={(e) =>
+												put(
+													c.id,
+													s.attr,
+													rgbValue(e.currentTarget.value, Array.isArray(v) ? 'array' : 'object')
+												)}
+										/>
+										<span class="val"
+											>{st.on === false || st[s.attr] === undefined ? '—' : 'set'}</span
 										>
 									</label>
 									{#if st[s.attr] !== undefined && st.on !== false}
@@ -664,6 +745,36 @@
 	.range input {
 		flex: 1;
 		accent-color: var(--accent);
+	}
+	.range input[type='color'] {
+		flex: 0 0 48px;
+		height: 32px;
+		padding: 0;
+		border: 1px solid var(--line);
+		border-radius: 8px;
+		background: none;
+	}
+	.swatches {
+		flex: 1;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+	.swatch {
+		width: 28px;
+		height: 28px;
+		padding: 0;
+		border-radius: 50%;
+		border: 2px solid var(--line);
+		cursor: pointer;
+	}
+	.swatch[aria-pressed='true'] {
+		outline: 2px solid var(--ink);
+		outline-offset: 2px;
+	}
+	.swatch:disabled {
+		opacity: 0.4;
+		cursor: default;
 	}
 	.val {
 		min-width: 52px;

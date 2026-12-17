@@ -94,10 +94,18 @@ jobs:
             docker run --rm -e HC_PROXY_CHECK_ONLY=1 -e HC_UPSTREAM=127.0.0.1:9 \
               -e HC_PROXY_ROUTES=6443=127.0.0.1:9 -e HC_DOMAIN=home.example.com "$@" hc-proxy:test
           }
-          for p in cloudflare duckdns desec route53; do
-            check -e HC_TLS_MODE=dns -e HC_DNS_PROVIDER=$p -e HC_DNS_TOKEN=x
-          done
-          check -e HC_TLS_MODE=dns -e HC_DNS_PROVIDER=porkbun -e HC_DNS_TOKEN=x -e HC_DNS_SECRET=y
+          # Made-up tokens in each provider's format: some providers' modules
+          # check the format before Caddy starts (Cloudflare does).
+          t40=abcdefghijABCDEFGHIJ0123456789abcdefghij
+          check -e HC_TLS_MODE=dns -e HC_DNS_PROVIDER=cloudflare -e HC_DNS_TOKEN=$t40
+          check -e HC_TLS_MODE=dns -e HC_DNS_PROVIDER=duckdns -e HC_DNS_TOKEN=01234567-89ab-cdef-0123-456789abcdef
+          check -e HC_TLS_MODE=dns -e HC_DNS_PROVIDER=desec -e HC_DNS_TOKEN=$t40
+          check -e HC_TLS_MODE=dns -e HC_DNS_PROVIDER=route53
+          check -e HC_TLS_MODE=dns -e HC_DNS_PROVIDER=porkbun -e HC_DNS_TOKEN=pk1_$t40 -e HC_DNS_SECRET=sk1_$t40
+          # A malformed token is caught at start, with Caddy's reason.
+          if check -e HC_TLS_MODE=dns -e HC_DNS_PROVIDER=cloudflare -e HC_DNS_TOKEN=x; then
+            echo "::error::a malformed Cloudflare token was accepted"; exit 1
+          fi
           check -e HC_TLS_MODE=http
           # A bad setting stops it with a message.
           if check -e HC_TLS_MODE=dns -e HC_DNS_PROVIDER=nope -e HC_DNS_TOKEN=x; then

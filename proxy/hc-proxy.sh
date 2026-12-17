@@ -349,6 +349,8 @@ write_caddyfile() {
 			write_site "${r%%=*}" "${r#*=}" no
 		done
 	} >"$CADDYFILE.new"
+	# Caddy's own layout, so it doesn't warn that the file isn't formatted.
+	"$CADDY" fmt --overwrite "$CADDYFILE.new" 2>/dev/null || true
 	mv "$CADDYFILE.new" "$CADDYFILE"
 }
 
@@ -462,7 +464,7 @@ mkdir -p "$DATA" "$PUBLIC"
 [ "$MODE" = files ] || [ -s "$SELF/cert.pem" ] || die "there is no certificate to serve"
 write_caddyfile
 "$CADDY" validate --config "$CADDYFILE" --adapter caddyfile >/dev/null 2>"$DATA/validate.err" ||
-	die "Caddy refused the settings: $(grep -v '"level":"info"' "$DATA/validate.err" | tail -n 3)"
+	die "Caddy refused the settings: $(grep '"level":"error"' "$DATA/validate.err" | sed 's/.*"msg":"//; s/"[,}].*$//' | tail -n 1)"
 # For a check of the settings alone (the image's CI): stop before serving.
 [ -z "${HC_PROXY_CHECK_ONLY:-}" ] || {
 	log "the settings are good"

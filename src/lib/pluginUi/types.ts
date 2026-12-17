@@ -463,11 +463,7 @@ export interface Units {
 	toCore(value: number, unit: string | undefined): number;
 	/** Called now, and again whenever the person changes them; returns the way to stop. */
 	subscribe(
-		f: (units: {
-			temperature: 'F' | 'C';
-			measures: 'us' | 'metric';
-			clock?: '12h' | '24h';
-		}) => void
+		f: (units: { temperature: 'F' | 'C'; measures: 'us' | 'metric'; clock?: '12h' | '24h' }) => void
 	): () => void;
 }
 

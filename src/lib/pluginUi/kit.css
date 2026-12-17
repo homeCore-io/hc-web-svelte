@@ -20,6 +20,37 @@ textarea {
 button {
 	cursor: pointer;
 }
+/*
+	Fields and dropdowns look like the app's, where a screen hasn't styled
+	them itself (a screen's own classes win over these). The app's own time
+	and date pickers are <hc-time-input>, <hc-date-input> and
+	<hc-datetime-input>; see pickers.svelte.ts.
+*/
+select,
+input:not([type]),
+input[type='text'],
+input[type='number'],
+input[type='search'],
+input[type='password'],
+input[type='email'],
+input[type='url'],
+input[type='time'],
+input[type='date'],
+input[type='datetime-local'] {
+	min-height: 38px;
+	border-radius: 9px;
+	border: 1px solid var(--line);
+	background: var(--surface);
+	color: var(--ink);
+	padding: 0 10px;
+	color-scheme: inherit;
+}
+select:focus-visible,
+input:focus-visible {
+	outline: none;
+	border-color: var(--accent);
+	box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent);
+}
 input[type='range'] {
 	accent-color: var(--track-on, var(--accent));
 }

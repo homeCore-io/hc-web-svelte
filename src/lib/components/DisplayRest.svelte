@@ -5,6 +5,7 @@
 	everyone's pictures: a display sees no one's own.
 -->
 <script lang="ts">
+	import { hour12 } from '../units.js';
 	import { onMount } from 'svelte';
 	import type { Rest } from '#lib/display.js';
 	import { clock } from '#lib/clock.svelte.js';
@@ -33,7 +34,11 @@
 	});
 
 	const time = $derived(
-		new Date(clock.now).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+		new Date(clock.now).toLocaleTimeString(undefined, {
+			hour12: hour12(),
+			hour: 'numeric',
+			minute: '2-digit'
+		})
 	);
 	const day = $derived(
 		new Date(clock.now).toLocaleDateString(undefined, {

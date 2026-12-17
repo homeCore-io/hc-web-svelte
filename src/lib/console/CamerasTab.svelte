@@ -13,6 +13,7 @@
 	Sized to the window (`fit`), so it doesn't scroll.
 -->
 <script lang="ts">
+	import { hour12 } from '../units.js';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import type { CoreDevice } from '#lib/devices.js';
@@ -97,7 +98,7 @@
 	const pg = $derived(pageOf(events.length, fits, first));
 	const nameOf = (id: string) => shortName(cams.find((c) => c.id === id)?.name ?? id, room);
 	const at = (t: number) =>
-		new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+		new Date(t).toLocaleTimeString([], { hour12: hour12(), hour: 'numeric', minute: '2-digit' });
 	const badge = (id: string) => {
 		const e = latestOf(events, id, clock.now);
 		return e ? badgeOf(e, clock.now) : undefined;

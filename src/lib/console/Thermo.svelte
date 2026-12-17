@@ -9,6 +9,7 @@
 	on or off and why, never switched here, so a hand doesn't fight it.
 -->
 <script lang="ts">
+	import { hour12 } from '../units.js';
 	import { page } from '$app/state';
 	import type { CoreDevice } from '#lib/devices.js';
 	import { commands } from '#lib/commands.svelte.js';
@@ -104,7 +105,11 @@
 		if (s) send(s);
 	}
 	const at = (ms: number) =>
-		new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+		new Date(ms).toLocaleTimeString(undefined, {
+			hour12: hour12(),
+			hour: 'numeric',
+			minute: '2-digit'
+		});
 
 	// ---- the switch it runs ----
 	const runsOn = $derived(

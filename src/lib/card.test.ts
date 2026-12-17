@@ -169,7 +169,7 @@ describe('cards for the kinds in this house (03 §3)', () => {
 	});
 
 	it('readings, and a setpoint’s slider, are in the person’s units', () => {
-		followUnits(() => ({ temperature: 'F', measures: 'us' }));
+		followUnits(() => ({ temperature: 'F', measures: 'us', clock: '12h' }));
 		try {
 			expect(card('ecowitt_den').stateLine).toBe('70.5°F · 45%');
 			const s: Schema = {
@@ -189,7 +189,7 @@ describe('cards for the kinds in this house (03 §3)', () => {
 			expect(c.extras[0]).toMatchObject({ min: 41, max: 86, step: 1, unit: '°F', from: '°C' });
 			expect((c.extras[0] as { value: number }).value).toBeCloseTo(69.8);
 		} finally {
-			followUnits(() => ({ temperature: 'C', measures: 'metric' }));
+			followUnits(() => ({ temperature: 'C', measures: 'metric', clock: '12h' }));
 		}
 	});
 

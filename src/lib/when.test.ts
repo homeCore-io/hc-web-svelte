@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { agoOf, dateOf, fullDateOf, momentOf, timeOf } from './when.js';
+import { agoOf, dateOf, fullDateOf, minutesOf, momentOf, timeOf } from './when.js';
+import { followUnits } from './units.js';
 
 describe('times and dates, one way everywhere', () => {
 	const now = new Date(2026, 9, 28, 11, 0);
@@ -8,6 +9,16 @@ describe('times and dates, one way everywhere', () => {
 		expect(timeOf(new Date(2026, 9, 28, 14, 4))).not.toMatch(/^0\d/);
 		expect(timeOf(new Date(2026, 9, 28, 2, 4))).not.toMatch(/^0\d/);
 		expect(timeOf(new Date(2026, 9, 28, 2, 4, 9), true)).toContain('09');
+	});
+
+	it('follows a 24-hour clock when the person reads one', () => {
+		followUnits(() => ({ temperature: 'C', measures: 'metric', clock: '24h' }));
+		try {
+			expect(timeOf(new Date(2026, 9, 28, 14, 4))).toBe('14:04');
+			expect(minutesOf(6 * 60, true)).toBe('06:00');
+		} finally {
+			followUnits(() => ({ temperature: 'C', measures: 'metric', clock: '12h' }));
+		}
 	});
 
 	it('says a year only when it is not this one', () => {

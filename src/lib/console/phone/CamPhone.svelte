@@ -7,6 +7,7 @@
 	Cameras page, and a room's Cameras tab with the room's cameras.
 -->
 <script lang="ts">
+	import { hour12 } from '../../units.js';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import type { CoreDevice } from '#lib/devices.js';
@@ -77,7 +78,7 @@
 	const failed = $derived(cams.filter((c) => camEvents.failed[c.id]).length);
 	const nameOf = (id: string) => cams.find((c) => c.id === id)?.name ?? id;
 	const at = (t: number) =>
-		new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+		new Date(t).toLocaleTimeString([], { hour12: hour12(), hour: 'numeric', minute: '2-digit' });
 	const badge = (id: string) => {
 		const e = latestOf(events, id, clock.now);
 		return e ? badgeOf(e, clock.now) : undefined;

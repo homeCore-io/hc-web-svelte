@@ -3,6 +3,7 @@
 	a device, or JSON for what has no better control.
 -->
 <script lang="ts">
+	import TimeField from '#lib/components/pick/TimeField.svelte';
 	import type { Field } from '#lib/ruleEdit.js';
 	import { fromShown, shown, shownRange } from '#lib/units.js';
 	import Pick from './Pick.svelte';
@@ -164,10 +165,10 @@
 				{#each field.options as o (o.value)}<option value={o.value}>{o.label}</option>{/each}
 			</select>
 		{:else if field.kind === 'time'}
-			<input
-				type="time"
+			<TimeField
 				value={typeof value === 'string' ? value.slice(0, 5) : ''}
-				onchange={(e) => onchange(`${e.currentTarget.value}:00`)}
+				label={field.label}
+				onchange={(v) => onchange(`${v}:00`)}
 			/>
 		{:else if field.kind === 'days'}
 			{@const days = Array.isArray(value) ? (value as string[]) : []}

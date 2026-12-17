@@ -256,13 +256,13 @@ test('scripts it can’t read stay as written', () => {
 });
 
 test('a threshold kept in °C reads in the person’s units', () => {
-	followUnits(() => ({ temperature: 'F', measures: 'us' }));
+	followUnits(() => ({ temperature: 'F', measures: 'us', clock: '12h' }));
 	try {
 		expect(plain(readScript(h, 'device_state("zz_air")["temperature"] > 21.111')!)).toBe(
 			'Den Air is above 70 °F'
 		);
 	} finally {
-		followUnits(() => ({ temperature: 'C', measures: 'metric' }));
+		followUnits(() => ({ temperature: 'C', measures: 'metric', clock: '12h' }));
 	}
 });
 

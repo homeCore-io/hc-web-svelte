@@ -23,7 +23,7 @@ import {
 	waterView
 } from './everywhere.js';
 
-const F: Units = { temperature: 'F', measures: 'us' };
+const F: Units = { temperature: 'F', measures: 'us', clock: '12h' };
 
 const dev = (
 	id: string,

@@ -18,6 +18,7 @@
 	what becomes of them.
 -->
 <script lang="ts">
+	import TimeField from '#lib/components/pick/TimeField.svelte';
 	import { momentOf } from '#lib/when.js';
 	import { alertKinds, pluginName } from '#lib/alertKinds.svelte.js';
 	$effect(() => alertKinds.ensure());
@@ -567,8 +568,8 @@
 						</label>
 					{/if}
 					<div class="times">
-						<label><span>after</span><input type="time" bind:value={after} /></label>
-						<label><span>until</span><input type="time" bind:value={until} /></label>
+						<label><span>after</span><TimeField bind:value={after} label="After" optional /></label>
+						<label><span>until</span><TimeField bind:value={until} label="Until" optional /></label>
 						<label
 							><span>for at least</span><input
 								type="number"
@@ -1125,7 +1126,6 @@
 		color: var(--ink-muted);
 	}
 	select,
-	input[type='time'],
 	input[type='number'] {
 		flex: 1;
 		min-width: 0;

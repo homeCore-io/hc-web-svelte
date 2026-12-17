@@ -132,7 +132,7 @@ const den: CoreDevice = {
 const house = (...list: CoreDevice[]): Devices =>
 	Object.fromEntries(list.map((d) => [d.device_id, d]));
 
-afterEach(() => followUnits(() => ({ temperature: 'C', measures: 'metric' })));
+afterEach(() => followUnits(() => ({ temperature: 'C', measures: 'metric', clock: '12h' })));
 
 describe('wind', () => {
 	it('is mph beside °F and km/h beside °C, from m/s', () => {
@@ -142,9 +142,9 @@ describe('wind', () => {
 	});
 
 	it('follows the person’s temperature unit when none is given', () => {
-		followUnits(() => ({ temperature: 'F', measures: 'metric' }));
+		followUnits(() => ({ temperature: 'F', measures: 'metric', clock: '12h' }));
 		expect(windText(10)).toBe('22 mph');
-		followUnits(() => ({ temperature: 'C', measures: 'us' }));
+		followUnits(() => ({ temperature: 'C', measures: 'us', clock: '12h' }));
 		expect(windText(10)).toBe('36 km/h');
 	});
 });
@@ -223,7 +223,7 @@ describe('the line under now', () => {
 	});
 
 	it('in the person’s unit', () => {
-		followUnits(() => ({ temperature: 'F', measures: 'us' }));
+		followUnits(() => ({ temperature: 'F', measures: 'us', clock: '12h' }));
 		expect(noteOf(service().attributes, NOW)?.text).toBe('Freezing tonight: 30° by 6 AM');
 	});
 
@@ -386,7 +386,7 @@ describe('the band', () => {
 	});
 
 	it('in °F and mph for a person who reads °F', () => {
-		followUnits(() => ({ temperature: 'F', measures: 'us' }));
+		followUnits(() => ({ temperature: 'F', measures: 'us', clock: '12h' }));
 		const b = bandOf(house(service()), 'service', NOW)!;
 		expect([b.now?.temp, b.now?.high, b.now?.wind]).toEqual(['41°', '52°', '9 mph NW']);
 	});

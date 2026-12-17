@@ -9,6 +9,8 @@
 	are matched in what's loaded.
 -->
 <script lang="ts">
+	import { hour12 } from '#lib/units.js';
+	import DateField from '#lib/components/pick/DateField.svelte';
 	import { fullDateOf, momentOf } from '#lib/when.js';
 	import { onMount, untrack } from 'svelte';
 	import { onReturn } from '#lib/refresh.js';
@@ -135,7 +137,11 @@
 		const first = new Date(r.all[r.all.length - 1]!.ts);
 		const last = new Date(r.first.ts);
 		// "8:45 – 8:46 PM": the locale's own range, said once and short.
-		const range = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+		const range = new Intl.DateTimeFormat(undefined, {
+			hour12: hour12(),
+			hour: 'numeric',
+			minute: '2-digit'
+		});
 		return `${fmt(r.first.ts).split(',')[0]}, ${range.formatRange(first, last)}`;
 	}
 	function detailOf(a: AuditEntry): string[] {
@@ -171,9 +177,10 @@
 			</label>
 			<label
 				>Since
-				<input
-					type="date"
+				<DateField
 					bind:value={since}
+					label="Since"
+					optional
 					max={new Date(clock.now).toISOString().slice(0, 10)}
 				/>
 			</label>
@@ -284,13 +291,6 @@
 		border-radius: 17px;
 		border: 1px solid var(--line);
 		background: var(--surface);
-	}
-	input[type='date'] {
-		height: 34px;
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		padding: 0 8px;
 	}
 	select {
 		height: 34px;

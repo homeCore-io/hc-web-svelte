@@ -49,6 +49,7 @@ import {
 	type Issue
 } from './home.js';
 import { bandOf, nowChoicesOf, nowSourceOf, withNowSource, type NowSource } from './weather.js';
+import { hour12 } from '../units.js';
 
 const wants = (id: string) => commands.pending[id]?.want;
 
@@ -60,7 +61,9 @@ export class HomeNow {
 	day = $derived(
 		this.at.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
 	);
-	time = $derived(this.at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }));
+	time = $derived(
+		this.at.toLocaleTimeString(undefined, { hour12: hour12(), hour: 'numeric', minute: '2-digit' })
+	);
 	night = $derived(this.at.getHours() < 6 || this.at.getHours() >= 19);
 
 	// ---- the weather band: now from where the household chose, the forecast from the service ----

@@ -401,10 +401,10 @@ describe('the big numbers', () => {
 	});
 
 	it('say their temperatures in the person’s unit, as cards do', () => {
-		followUnits(() => ({ temperature: 'F', measures: 'us' }));
+		followUnits(() => ({ temperature: 'F', measures: 'us', clock: '12h' }));
 		const us = bigNumbers(h, SUMMARY_BUILT_IN).find((x) => x.id === 'inside');
 		expect([us?.value, us?.unit]).toEqual(['70', '°F']);
-		followUnits(() => ({ temperature: 'C', measures: 'metric' }));
+		followUnits(() => ({ temperature: 'C', measures: 'metric', clock: '12h' }));
 		expect(bigNumbers(h, SUMMARY_BUILT_IN).find((x) => x.id === 'inside')?.unit).toBe('°C');
 	});
 

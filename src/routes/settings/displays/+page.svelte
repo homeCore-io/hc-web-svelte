@@ -5,6 +5,7 @@
 	Its name is homeCore's, and can be changed from homeCore 0.1.81.
 -->
 <script lang="ts">
+	import TimeField from '#lib/components/pick/TimeField.svelte';
 	import { listOf, notAdmin, refusal } from '#lib/refusals.js';
 	import { agoOf } from '#lib/when.js';
 	import { copyText } from '#lib/runtimes.js';
@@ -324,11 +325,11 @@
 									/> Reload every day at</label
 								>
 								{#if doc.kiosk?.reload}
-									<input
-										class="time"
-										type="time"
+									<TimeField
 										value={doc.kiosk.reload}
-										onchange={(e) => setKiosk({ reload: e.currentTarget.value || null })}
+										label="Reload at"
+										optional
+										onchange={(v) => setKiosk({ reload: v || null })}
 									/>
 								{/if}
 								<h3 class="section-label">At rest</h3>
@@ -420,8 +421,7 @@
 		gap: var(--space-2);
 	}
 	.new input,
-	select,
-	.time {
+	select {
 		flex: 1;
 		min-width: 0;
 		min-height: var(--target);
@@ -429,10 +429,6 @@
 		border-radius: 10px;
 		border: 1px solid var(--line);
 		background: var(--surface);
-	}
-	.time {
-		align-self: flex-start;
-		flex: none;
 	}
 	button {
 		min-height: 40px;

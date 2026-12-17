@@ -8,6 +8,7 @@
  *   fullDateOf  "Oct 27, 2026"
  *   momentOf    "Today, 2:04 PM" · "Yesterday, 2:04 PM" · "Oct 27, 2:04 PM"
  */
+import { hour12 } from './units.js';
 
 export type When = string | number | Date;
 
@@ -16,6 +17,7 @@ const at = (x: When): Date => (x instanceof Date ? x : new Date(x));
 /** "2:04 PM" — or "14:04" where the person reads 24 hours. */
 export const timeOf = (x: When, seconds = false): string =>
 	at(x).toLocaleTimeString([], {
+		hour12: hour12(),
 		hour: 'numeric',
 		minute: '2-digit',
 		...(seconds ? { second: '2-digit' } : {})
@@ -25,7 +27,10 @@ export const timeOf = (x: When, seconds = false): string =>
 export const minutesOf = (m: number, hourOnly = false): string =>
 	new Date(2000, 0, 1, Math.floor(m / 60), m % 60).toLocaleTimeString(
 		[],
-		hourOnly ? { hour: 'numeric' } : { hour: 'numeric', minute: '2-digit' }
+		// An hour alone on a 24-hour clock keeps its minutes: "06:00", not "06".
+		hourOnly && hour12()
+			? { hour12: true, hour: 'numeric' }
+			: { hour12: hour12(), hour: 'numeric', minute: '2-digit' }
 	);
 
 /** A time of day kept as "HH:MM" ("23:00"), in the person's clock ("11:00 PM"). */

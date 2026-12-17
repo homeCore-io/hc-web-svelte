@@ -6,6 +6,7 @@
 	the full app with their PIN for a few minutes.
 -->
 <script lang="ts">
+	import { hour12 } from '../units.js';
 	import type { Snippet } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -116,7 +117,9 @@
 		}, 20_000);
 		return () => clearInterval(t);
 	});
-	const time = $derived(now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
+	const time = $derived(
+		now.toLocaleTimeString([], { hour12: hour12(), hour: 'numeric', minute: '2-digit' })
+	);
 
 	let unlocking = $state(false);
 

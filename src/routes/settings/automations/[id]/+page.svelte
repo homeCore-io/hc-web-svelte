@@ -6,6 +6,7 @@
 	editor's (A3).
 -->
 <script lang="ts">
+	import DateTimeField from '#lib/components/pick/DateTimeField.svelte';
 	import { timeOf } from '#lib/when.js';
 	import { alertKinds } from '#lib/alertKinds.svelte.js';
 	import { onMount } from 'svelte';
@@ -671,12 +672,10 @@
 							>
 						</div>
 						{#if atTime}
-							<input
-								class="when"
-								type="datetime-local"
+							<DateTimeField
 								bind:value={at}
-								aria-label="The time to test at"
-								oninput={() => (test = null)}
+								label="The time to test at"
+								onchange={() => (test = null)}
 							/>
 							<span class="quiet"
 								>Times of day and how long things have lasted move to then; devices and modes stay

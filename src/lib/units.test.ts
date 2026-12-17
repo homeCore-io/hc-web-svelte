@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	fromShown,
 	isTemperature,
+	localeClock,
 	localeUnits,
 	readingText,
 	readingUnit,
@@ -13,8 +14,8 @@ import {
 	type Units
 } from './units.js';
 
-const US: Units = { temperature: 'F', measures: 'us' };
-const METRIC: Units = { temperature: 'C', measures: 'metric' };
+const US: Units = { temperature: 'F', measures: 'us', clock: '12h' };
+const METRIC: Units = { temperature: 'C', measures: 'metric', clock: '24h' };
 
 describe('the units a person reads in', () => {
 	it('come from the browser until they choose', () => {
@@ -28,13 +29,28 @@ describe('the units a person reads in', () => {
 	});
 
 	it('a choice of one keeps the browser’s other', () => {
-		expect(unitsOf({ temperature: 'C' }, 'en-US')).toEqual({ temperature: 'C', measures: 'us' });
-		expect(unitsOf({ measures: 'us' }, 'en-GB')).toEqual({ temperature: 'C', measures: 'us' });
+		expect(unitsOf({ temperature: 'C' }, 'en-US')).toEqual({
+			temperature: 'C',
+			measures: 'us',
+			clock: '12h'
+		});
+		expect(unitsOf({ measures: 'us' }, 'en-GB')).toEqual({
+			temperature: 'C',
+			measures: 'us',
+			clock: '24h'
+		});
+		expect(unitsOf({ clock: '24h' }, 'en-US').clock).toBe('24h');
+		expect(localeClock('en-US')).toBe('12h');
+		expect(localeClock('de-DE')).toBe('24h');
 		expect(unitsOf(undefined, 'en-GB')).toEqual(METRIC);
 	});
 
 	it('the household’s temperature before the browser’s, theirs before both', () => {
-		expect(unitsOf(undefined, 'en-GB', 'F')).toEqual({ temperature: 'F', measures: 'metric' });
+		expect(unitsOf(undefined, 'en-GB', 'F')).toEqual({
+			temperature: 'F',
+			measures: 'metric',
+			clock: '24h'
+		});
 		expect(unitsOf({ temperature: 'C' }, 'en-US', 'F').temperature).toBe('C');
 		expect(unitsOf(undefined, 'en-US', undefined).temperature).toBe('F');
 	});

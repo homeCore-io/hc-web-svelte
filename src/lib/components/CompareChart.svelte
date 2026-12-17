@@ -6,7 +6,7 @@
 <script lang="ts">
 	import { devices } from '#lib/devices.svelte.js';
 	import { displayName, unitOf } from '#lib/devices.js';
-	import { shownUnit, toShown } from '#lib/units.js';
+	import { shownUnit, toShown, hour12 } from '#lib/units.js';
 	import { dailyRanges, nearest, scaleOf, type Point } from '#lib/compare.js';
 
 	let {
@@ -109,6 +109,7 @@
 					x: x(at),
 					when: new Date(at).toLocaleString([], {
 						weekday: span > 24 * 3600_000 ? 'short' : undefined,
+						hour12: hour12(),
 						hour: 'numeric',
 						minute: '2-digit'
 					}),

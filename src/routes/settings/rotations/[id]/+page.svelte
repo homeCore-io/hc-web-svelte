@@ -4,6 +4,7 @@
 	Saved, it can be tried here, and played by a rule with Play from a rotation.
 -->
 <script lang="ts">
+	import TimeField from '#lib/components/pick/TimeField.svelte';
 	import { untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { beforeNavigate, goto } from '$app/navigation';
@@ -428,13 +429,11 @@
 											/> Between</label
 										>
 										{#if w.between}
-											<input
-												type="time"
-												aria-label="From"
+											<TimeField
+												label="From"
 												value={hhmm(w.between.start)}
-												onchange={(e) => {
+												onchange={(t) => {
 													// A cleared field keeps the time it had.
-													const t = e.currentTarget.value;
 													if (t)
 														setWhen(i, (x) => ({
 															...x,
@@ -443,12 +442,10 @@
 												}}
 											/>
 											<span>and</span>
-											<input
-												type="time"
-												aria-label="Until"
+											<TimeField
+												label="Until"
 												value={hhmm(w.between.end)}
-												onchange={(e) => {
-													const t = e.currentTarget.value;
+												onchange={(t) => {
 													if (t)
 														setWhen(i, (x) => ({
 															...x,
@@ -825,15 +822,6 @@
 		min-width: 70px;
 		font-weight: 600;
 		font-size: 14px;
-	}
-	input[type='time'] {
-		height: 38px;
-		padding: 0 8px;
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
 	}
 	.chips {
 		display: flex;

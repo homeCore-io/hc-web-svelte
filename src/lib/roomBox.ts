@@ -18,7 +18,7 @@ import { shownUnit, toShown, type Units } from './units.js';
 import { pluginKind } from './inventory.js';
 
 /** Readings in homeCore's own units, to compare against a fixed °C. */
-const CELSIUS: Units = { temperature: 'C', measures: 'metric' };
+const CELSIUS: Units = { temperature: 'C', measures: 'metric', clock: '24h' };
 
 // ---- readings ----
 

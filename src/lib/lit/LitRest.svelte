@@ -5,6 +5,7 @@
 	and that touch does nothing else.
 -->
 <script lang="ts">
+	import { hour12 } from '../units.js';
 	import { houseNow } from '#lib/houseNow.svelte.js';
 	import { devices } from '#lib/devices.svelte.js';
 	import { rooms } from '#lib/rooms.svelte.js';
@@ -20,7 +21,9 @@
 
 	let { now, wake }: { now: Date; wake: () => void } = $props();
 
-	const time = $derived(now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
+	const time = $derived(
+		now.toLocaleTimeString([], { hour12: hour12(), hour: 'numeric', minute: '2-digit' })
+	);
 	const date = $derived(
 		now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })
 	);

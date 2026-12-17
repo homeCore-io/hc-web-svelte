@@ -18,7 +18,7 @@
 	import { onMount } from 'svelte';
 	import { core } from '#lib/core.svelte.js';
 	import { browserOf } from '#lib/systemAdmin.js';
-	import { units, type Measures, type TemperatureUnit } from '#lib/units.js';
+	import { units, type Clock, type Measures, type TemperatureUnit } from '#lib/units.js';
 	import { houseUnits } from '#lib/houseUnits.svelte.js';
 
 	// ---- where you're signed in (homeCore 0.1.83) ----
@@ -118,6 +118,10 @@
 	const measures: { value: Measures; label: string }[] = [
 		{ value: 'us', label: 'inHg · mph · in' },
 		{ value: 'metric', label: 'hPa · m/s · mm' }
+	];
+	const clocks: { value: Clock; label: string }[] = [
+		{ value: '12h', label: '6:00 PM' },
+		{ value: '24h', label: '18:00' }
 	];
 
 	const choices: { value: ThemeChoice; label: string }[] = [
@@ -276,10 +280,21 @@
 				>
 			{/each}
 		</div>
+		<span class="unit-label">Time</span>
+		<div class="segmented two" role="radiogroup" aria-label="Time">
+			{#each clocks as c (c.value)}
+				<button
+					role="radio"
+					aria-checked={myUnits.clock === c.value}
+					onclick={() => void personal.setUnits({ clock: c.value })}>{c.label}</button
+				>
+			{/each}
+		</div>
 		{#if personal.doc.units !== undefined}
 			<button
 				class="link"
-				onclick={() => void personal.setUnits({ temperature: undefined, measures: undefined })}
+				onclick={() =>
+					void personal.setUnits({ temperature: undefined, measures: undefined, clock: undefined })}
 				>{houseUnits.temperature
 					? 'Back to the defaults'
 					: "Back to this device's language"}</button

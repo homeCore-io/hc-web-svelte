@@ -19,6 +19,7 @@
 	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
 	import Palette from '@lucide/svelte/icons/palette';
 	import Thermometer from '@lucide/svelte/icons/thermometer';
+	import Clock3 from '@lucide/svelte/icons/clock-3';
 	import SlidersVertical from '@lucide/svelte/icons/sliders-vertical';
 	import LayoutGrid from '@lucide/svelte/icons/layout-grid';
 	import PanelLeft from '@lucide/svelte/icons/panel-left';
@@ -31,7 +32,7 @@
 	import { household } from '#lib/household.svelte.js';
 	import { houseUnits } from '#lib/houseUnits.svelte.js';
 	import { homeRoomOrder, lookOf, looksOf, ref } from '#lib/layers.js';
-	import { units, type TemperatureUnit } from '#lib/units.js';
+	import { units, type Clock, type TemperatureUnit } from '#lib/units.js';
 	import { roleName } from '#lib/people.js';
 	import { rooms } from '#lib/rooms.svelte.js';
 	import { view } from '#lib/view.svelte.js';
@@ -73,6 +74,11 @@
 	const TEMPERATURES: { value: TemperatureUnit; label: string }[] = [
 		{ value: 'F', label: '°F' },
 		{ value: 'C', label: '°C' }
+	];
+	const clock = $derived(units().clock);
+	const CLOCKS = [
+		{ id: '12h', name: '6 PM' },
+		{ id: '24h', name: '18:00' }
 	];
 
 	// ---- the console's own: controls and sidebar ----
@@ -162,6 +168,18 @@
 		temperature,
 		(id) => void personal.setUnits({ temperature: id as TemperatureUnit })
 	)}
+</div>
+
+<div class="row">
+	<span class="mic"><Clock3 size={15} strokeWidth={1.9} aria-hidden="true" /></span>
+	<span class="mt"
+		>Time<small
+			>{personal.doc.units?.clock === undefined
+				? 'This device’s language, until you pick'
+				: 'Yours'}</small
+		></span
+	>
+	{@render seg('Time', CLOCKS, clock, (id) => void personal.setUnits({ clock: id as Clock }))}
 </div>
 
 <div class="block">

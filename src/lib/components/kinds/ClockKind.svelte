@@ -1,5 +1,6 @@
 <!-- The time and the date (14 §6), growing with its place. -->
 <script lang="ts">
+	import { hour12 } from '../../units.js';
 	import { kindOptions } from '#lib/kindOptions.svelte.js';
 	import type { KindProps } from '#lib/kinds.js';
 	import { CLOCK_BUILT_IN } from '#lib/options.js';
@@ -21,6 +22,7 @@
 	});
 	const time = $derived(
 		now.toLocaleTimeString(undefined, {
+			hour12: hour12(),
 			hour: 'numeric',
 			minute: '2-digit',
 			...(seconds ? { second: '2-digit' } : {})

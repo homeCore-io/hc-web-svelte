@@ -269,13 +269,13 @@ describe('in the person’s units', () => {
 	};
 
 	it('a setpoint is set in °F and sent in °C', () => {
-		followUnits(() => ({ temperature: 'F', measures: 'us' }));
+		followUnits(() => ({ temperature: 'F', measures: 'us', clock: '12h' }));
 		try {
 			const set = detailsFor(thermostat, [thermostat]).groups.flatMap((g) => g.actions)[0]!;
 			expect(set.fields[0]).toMatchObject({ kind: 'number', value: 71.1, unit: '°F', from: '°C' });
 			expect(actionBody(set, { value: 70 })).toEqual({ action: 'set_setpoint', value: 21.111 });
 		} finally {
-			followUnits(() => ({ temperature: 'C', measures: 'metric' }));
+			followUnits(() => ({ temperature: 'C', measures: 'metric', clock: '12h' }));
 		}
 	});
 

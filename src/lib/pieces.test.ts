@@ -169,13 +169,13 @@ describe('the weather (G21)', () => {
 				uvi: 3.2
 			}
 		};
-		followUnits(() => ({ temperature: 'F', measures: 'us' }));
+		followUnits(() => ({ temperature: 'F', measures: 'us', clock: '12h' }));
 		const w = weatherOf(d, FIXTURE_NOW, 9);
 		expect(w.readings.map((r) => r.label)).toEqual(['Humidity', 'Wind', 'UV', 'Pressure']);
 		expect(w.readings.find((r) => r.label === 'Pressure')?.text).toBe('30.4 inHg');
 		expect(w.readings.find((r) => r.label === 'Wind')?.text).toMatch(/ SW$/);
 		expect(w.readings.some((r) => /abs/i.test(r.label))).toBe(false);
-		followUnits(() => ({ temperature: 'C', measures: 'metric' }));
+		followUnits(() => ({ temperature: 'C', measures: 'metric', clock: '12h' }));
 		expect(weatherOf(d, FIXTURE_NOW, 9).readings.at(-1)?.text).toBe('1029.5 hPa');
 		expect(compass(0)).toBe('N');
 		expect(compass(350)).toBe('N');
@@ -191,14 +191,14 @@ describe('the weather (G21)', () => {
 				wind_gust: 21.5
 			}
 		};
-		followUnits(() => ({ temperature: 'F', measures: 'us' }));
+		followUnits(() => ({ temperature: 'F', measures: 'us', clock: '12h' }));
 		const w = weatherOf(d, FIXTURE_NOW, 9);
 		const text = (l: string) => w.readings.find((r) => r.label === l)?.text;
 		expect(w.temperatureUnit).toBe('°F');
 		expect(text('Feels like')).toBe('58°F');
 		expect(text('Wind')).toMatch(/^2 mph/);
 		expect(text('Gusts')).toBe('48 mph');
-		followUnits(() => ({ temperature: 'C', measures: 'metric' }));
+		followUnits(() => ({ temperature: 'C', measures: 'metric', clock: '12h' }));
 	});
 
 	it('reads nothing from a forecast that isn’t a list', () => {

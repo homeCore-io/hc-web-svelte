@@ -16,8 +16,8 @@ import {
 	spinOf
 } from './climate.js';
 
-const F: Units = { temperature: 'F', measures: 'us' };
-const C: Units = { temperature: 'C', measures: 'metric' };
+const F: Units = { temperature: 'F', measures: 'us', clock: '12h' };
+const C: Units = { temperature: 'C', measures: 'metric', clock: '12h' };
 
 const dev = (
 	id: string,

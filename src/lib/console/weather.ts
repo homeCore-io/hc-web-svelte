@@ -18,7 +18,7 @@ import type { Room } from '../house.js';
 import { compass, conditionText, forecastOf, type Day } from '../pieces.js';
 import { freshOutside, outdoorStation, readingOf } from '../roomBox.js';
 import { roomOf } from '../summary.js';
-import { toShown, units, type TemperatureUnit } from '../units.js';
+import { toShown, units, type TemperatureUnit, hour12 } from '../units.js';
 
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
 // `|| 0`: never "-0°".
@@ -28,7 +28,14 @@ const shownC = (v: unknown) => {
 	const n = num(v);
 	return n === undefined ? undefined : toShown(n, '°C');
 };
-const hourWord = (t: number) => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric' });
+// An hour alone: "6 AM", or "06:00" on a 24-hour clock (a bare "06" reads as nothing).
+const hourWord = (t: number) =>
+	new Date(t).toLocaleTimeString(
+		undefined,
+		hour12()
+			? { hour12: true, hour: 'numeric' }
+			: { hour12: false, hour: '2-digit', minute: '2-digit' }
+	);
 
 // ---- where the temperature now comes from ----
 

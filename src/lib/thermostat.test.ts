@@ -14,8 +14,8 @@ import {
 } from './thermostat.js';
 import { followUnits } from './units.js';
 
-const F = () => ({ temperature: 'F' as const, measures: 'us' as const });
-const C = () => ({ temperature: 'C' as const, measures: 'metric' as const });
+const F = () => ({ temperature: 'F' as const, measures: 'us' as const, clock: '12h' as const });
+const C = () => ({ temperature: 'C' as const, measures: 'metric' as const, clock: '12h' as const });
 
 /** A NuHeat-like thermostat: one setpoint, a schedule, and hold actions. */
 function floor(attrs: Record<string, unknown> = {}): CoreDevice {

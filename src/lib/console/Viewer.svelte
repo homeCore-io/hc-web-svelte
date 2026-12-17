@@ -5,6 +5,7 @@
 	shows its still here in place of the video, named, with Back to live.
 -->
 <script lang="ts">
+	import { hour12 } from '../units.js';
 	import Maximize from '@lucide/svelte/icons/maximize';
 	import { clock } from '#lib/clock.svelte.js';
 	import Live from './Live.svelte';
@@ -50,7 +51,7 @@
 			: undefined
 	);
 	const at = (t: number) =>
-		new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+		new Date(t).toLocaleTimeString([], { hour12: hour12(), hour: 'numeric', minute: '2-digit' });
 	const mode = $derived(
 		event
 			? `snapshot ${at(event.at)}`

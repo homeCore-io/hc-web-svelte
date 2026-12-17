@@ -17,6 +17,7 @@ import { ask } from '../confirm.svelte.js';
 import { openDevice } from '../popup.js';
 import { answerAction, lifecycle, loadConfig, runAction, saveConfig } from '../pluginAdmin.js';
 import { fromShown, readingText, shown, units } from '../units.js';
+import { timeShown } from '../timepick.js';
 import type { Alert, Device, ExtensionHost, Host, Result, StreamHandle } from './types.js';
 import kit from './kit.css?raw';
 import { look } from '../look.svelte.js';
@@ -279,6 +280,10 @@ export function createHost(pluginId: string): Host {
 			get measures() {
 				return units().measures;
 			},
+			get clock() {
+				return units().clock;
+			},
+			time: (value) => timeShown(value, units().clock) || value,
 			show(value, unit) {
 				const s = shown(value, unit);
 				return { value: s.value, unit: s.unit, text: readingText(value, unit) };
@@ -288,8 +293,8 @@ export function createHost(pluginId: string): Host {
 				// As `devices.subscribe`: now, and whenever the person's choice changes.
 				return $effect.root(() => {
 					$effect(() => {
-						const { temperature, measures } = units();
-						f({ temperature, measures });
+						const { temperature, measures, clock } = units();
+						f({ temperature, measures, clock });
 					});
 				});
 			}

@@ -11,6 +11,7 @@
 	they set it.
 -->
 <script lang="ts" module>
+	import { hour12 } from '../units.js';
 	let loading: Promise<typeof import('#lib/rive/RiveDrawing.svelte')> | undefined;
 	const riveModule = () => (loading ??= import('#lib/rive/RiveDrawing.svelte'));
 </script>
@@ -140,7 +141,11 @@
 	const dial = $derived(dialOf(t, target));
 	const at = (ms: number) => {
 		const d = new Date(ms);
-		const time = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+		const time = d.toLocaleTimeString(undefined, {
+			hour12: hour12(),
+			hour: 'numeric',
+			minute: '2-digit'
+		});
 		const today = new Date(clock.now).toDateString() === d.toDateString();
 		return today ? time : `${d.toLocaleDateString(undefined, { weekday: 'short' })} ${time}`;
 	};

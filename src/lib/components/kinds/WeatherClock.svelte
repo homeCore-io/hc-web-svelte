@@ -5,6 +5,7 @@
 	stays still where it doesn't, or where a person asked for less motion.
 -->
 <script lang="ts">
+	import { hour12 } from '../../units.js';
 	import { clock } from '#lib/clock.svelte.js';
 	import { lookHere } from '#lib/look.svelte.js';
 	import type { Weather } from '#lib/pieces.js';
@@ -14,7 +15,9 @@
 	const moving = $derived(look.def.feel.motion !== 'still');
 
 	const at = $derived(new Date(clock.now));
-	const time = $derived(at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
+	const time = $derived(
+		at.toLocaleTimeString([], { hour12: hour12(), hour: 'numeric', minute: '2-digit' })
+	);
 	const date = $derived(
 		at.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })
 	);

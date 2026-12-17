@@ -11,16 +11,20 @@
 
 export type TemperatureUnit = 'F' | 'C';
 export type Measures = 'us' | 'metric';
+/** 6:00 PM or 18:00. */
+export type Clock = '12h' | '24h';
 
 export interface Units {
 	temperature: TemperatureUnit;
 	measures: Measures;
+	clock: Clock;
 }
 
 /** What a person has chosen, as their preferences keep it; unset is the browser's. */
 export interface UnitsChoice {
 	temperature?: TemperatureUnit;
 	measures?: Measures;
+	clock?: Clock;
 }
 
 /** Places where a thermometer reads °F and a road sign miles: the US and its territories, and a few more. */
@@ -51,9 +55,21 @@ export function localeUnits(locale?: string): Units {
 	} catch {
 		region = undefined;
 	}
+	const clock = localeClock(locale);
 	return region !== undefined && FAHRENHEIT.has(region)
-		? { temperature: 'F', measures: 'us' }
-		: { temperature: 'C', measures: 'metric' };
+		? { temperature: 'F', measures: 'us', clock }
+		: { temperature: 'C', measures: 'metric', clock };
+}
+
+/** Whether the browser's language reads the time as 6:00 PM or 18:00. */
+export function localeClock(locale?: string): Clock {
+	try {
+		const lang = locale ?? (typeof navigator === 'undefined' ? 'en-US' : navigator.language);
+		const cycle = new Intl.DateTimeFormat(lang, { hour: 'numeric' }).resolvedOptions().hourCycle;
+		return cycle === 'h11' || cycle === 'h12' ? '12h' : '24h';
+	} catch {
+		return '24h';
+	}
 }
 
 /**
@@ -68,7 +84,8 @@ export function unitsOf(
 	const usual = localeUnits(locale);
 	return {
 		temperature: chosen?.temperature ?? house ?? usual.temperature,
-		measures: chosen?.measures ?? usual.measures
+		measures: chosen?.measures ?? usual.measures,
+		clock: chosen?.clock ?? usual.clock
 	};
 }
 
@@ -81,6 +98,9 @@ export function followUnits(from: () => Units): void {
 
 /** The units the person reads in, now. */
 export const units = (): Units => source();
+
+/** Whether times read 6:00 PM (true) or 18:00, for `toLocaleTimeString`'s `hour12`. */
+export const hour12 = (): boolean => source().clock === '12h';
 
 // ---- the conversions ----
 

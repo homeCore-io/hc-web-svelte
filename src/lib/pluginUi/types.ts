@@ -93,6 +93,10 @@
  * `app.assistant` slot; check for `typeof host.stream === 'function'`.
  * Later (the app after 0.1.108): `config.replaceTables`; check for
  * `typeof host.config.replaceTables === 'function'`.
+ * Later (app 0.1.113): `units.clock` and `units.time`, and the app's own
+ * time and date pickers as elements, `<hc-time-input>`, `<hc-date-input>`
+ * and `<hc-datetime-input>` (see `pickers.svelte.ts`); check for
+ * `customElements.get('hc-time-input')`.
  *
  * A component runs inside the app, as the person using it: what it can do is
  * what they can. Everything here is scoped to the plugin's own devices and
@@ -437,6 +441,13 @@ export interface RivePlayer {
 export interface Units {
 	readonly temperature: 'F' | 'C';
 	readonly measures: 'us' | 'metric';
+	/** 6:00 PM or 18:00 (app 0.1.113). */
+	readonly clock?: '12h' | '24h';
+	/**
+	 * A time of day kept as `HH:MM` (`18:30`), as the person reads it:
+	 * `6:30 PM` or `18:30`; anything else comes back as it was (app 0.1.113).
+	 */
+	time?(value: string): string;
 	/**
 	 * A reading in `unit` — the schema's: `°C`, `hPa`, `m/s`, `mm`, `mm/h`,
 	 * `km` — as the person reads it: `{ value: 70.7, unit: '°F', text:
@@ -451,7 +462,13 @@ export interface Units {
 	/** A number the person gave in their unit, back in `unit`: 70 (°F) → 21.111 for `°C`. */
 	toCore(value: number, unit: string | undefined): number;
 	/** Called now, and again whenever the person changes them; returns the way to stop. */
-	subscribe(f: (units: { temperature: 'F' | 'C'; measures: 'us' | 'metric' }) => void): () => void;
+	subscribe(
+		f: (units: {
+			temperature: 'F' | 'C';
+			measures: 'us' | 'metric';
+			clock?: '12h' | '24h';
+		}) => void
+	): () => void;
 }
 
 /** The properties the app sets on a plugin's element. */

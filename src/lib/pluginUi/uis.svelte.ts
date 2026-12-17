@@ -3,6 +3,7 @@
  * go. Read once while the app is open, and again when a plugin starts,
  * stops or says something new about itself.
  */
+import { definePickers } from './pickers.svelte.js';
 import { live } from '../live.svelte.js';
 
 /** The `host` interface this app offers. */
@@ -224,6 +225,8 @@ let importing: Promise<unknown> = Promise.resolve();
 /** Import a plugin's module, defining any name already taken under a copy's name. */
 function importFor(pluginId: string, url: string): Promise<void> {
 	const run = async () => {
+		// The app's own elements first, so a plugin's screen finds them.
+		definePickers();
 		const registry = window.customElements;
 		const define = registry.define.bind(registry);
 		registry.define = (name, ctor, options) => {

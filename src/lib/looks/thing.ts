@@ -10,7 +10,7 @@ import { colourOf } from '../lit/room.js';
 import { readingUnit, toShown } from '../units.js';
 
 /** Readings reach a drawing in °C, whatever unit the device reports in. */
-const CORE = { temperature: 'C', measures: 'metric' } as const;
+const CORE = { temperature: 'C', measures: 'metric', clock: '24h' } as const;
 
 /** The names a drawing can read, with what each is, for the editor's help. */
 export const THING_NAMES: Record<string, string> = {

@@ -6,6 +6,7 @@
 	without doing anything.
 -->
 <script lang="ts">
+	import DateTimeField from '#lib/components/pick/DateTimeField.svelte';
 	import { moreOf, sentence, tagOf, type Rule } from '#lib/ruleWords.js';
 	import { tested, type Tested } from '#lib/ruleRuns.js';
 	import {
@@ -205,7 +206,12 @@
 		{#if features.testAt}
 			<label class="at-label"
 				>Test as if at
-				<input class="at" type="datetime-local" bind:value={testAt} title="Empty is now" /></label
+				<DateTimeField
+					bind:value={testAt}
+					label="Test as if at"
+					optional
+					title="Empty is now"
+				/></label
 			>
 		{/if}
 		<button type="button" class="plain" disabled={testing} onclick={runTest}

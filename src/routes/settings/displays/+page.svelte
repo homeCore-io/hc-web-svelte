@@ -7,6 +7,7 @@
 <script lang="ts">
 	import { listOf, notAdmin, refusal } from '#lib/refusals.js';
 	import { agoOf } from '#lib/when.js';
+	import { copyText } from '#lib/runtimes.js';
 	import { onMount } from 'svelte';
 	import { onReturn } from '#lib/refresh.js';
 	import ArrowUp from '@lucide/svelte/icons/arrow-up';
@@ -60,6 +61,8 @@
 	// ---- a new display ----
 	let name = $state('');
 	let made = $state<{ name: string; token: string } | null>(null);
+	// '' not tried, 'yes' copied, 'no' the browser wouldn't.
+	let copied = $state<'' | 'yes' | 'no'>('');
 	async function create(e: SubmitEvent) {
 		e.preventDefault();
 		const res = await fetch('/api/v1/displays', {
@@ -190,9 +193,14 @@
 				<p>and enter this key. It is shown only now.</p>
 				<code class="token">{made.token}</code>
 				<div class="row">
-					<button onclick={() => navigator.clipboard?.writeText(made!.token)}>Copy the key</button>
-					<button class="plain" onclick={() => (made = null)}>Done</button>
+					<button onclick={async () => (copied = (await copyText(made!.token)) ? 'yes' : 'no')}
+						>{copied === 'yes' ? 'Copied' : 'Copy the key'}</button
+					>
+					<button class="plain" onclick={() => ((made = null), (copied = ''))}>Done</button>
 				</div>
+				{#if copied === 'no'}<p role="alert">
+						The browser wouldn’t copy it. Select the key above and copy it by hand.
+					</p>{/if}
 			</div>
 		{/if}
 

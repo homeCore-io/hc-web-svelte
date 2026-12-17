@@ -22,6 +22,7 @@
 		type WhenKind
 	} from '#lib/ruleEdit.js';
 	import { tagOf } from '#lib/ruleWords.js';
+	import { copyText } from '#lib/runtimes.js';
 	import { editor } from './context.js';
 	import Row from './Row.svelte';
 	import Pick from './Pick.svelte';
@@ -93,15 +94,11 @@
 	const hookName = $derived(typeof f.path === 'string' ? f.path : '');
 	const hookProblem = $derived(webhookProblem(hookName));
 	const hookAddress = $derived(webhookAddress(origin, hookName));
-	let copied = $state(false);
+	// '' not tried, 'yes' copied, 'no' the browser wouldn't.
+	let copied = $state<'' | 'yes' | 'no'>('');
 	async function copy() {
-		try {
-			await navigator.clipboard.writeText(hookAddress);
-			copied = true;
-			setTimeout(() => (copied = false), 1500);
-		} catch {
-			copied = false;
-		}
+		copied = (await copyText(hookAddress)) ? 'yes' : 'no';
+		if (copied === 'yes') setTimeout(() => (copied = ''), 1500);
 	}
 </script>
 
@@ -296,9 +293,12 @@
 				<span>The address to call</span>
 				<code>{hookAddress}</code>
 				<button type="button" class="plain" onclick={copy} disabled={!!hookProblem && !hookName}
-					>{copied ? 'Copied' : 'Copy'}</button
+					>{copied === 'yes' ? 'Copied' : 'Copy'}</button
 				>
 			</div>
+			{#if copied === 'no'}<p class="warn" role="alert">
+					The browser wouldn’t copy it. Select the address and copy it by hand.
+				</p>{/if}
 			<p class="quiet">
 				Anyone who can reach this address can start the rule. It asks for no password, so the name
 				is its secret. Give it only to the service that calls it; a new name stops the old address

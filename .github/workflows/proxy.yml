@@ -1,0 +1,113 @@
+name: Proxy image
+
+# Builds ghcr.io/homecore-io/hc-proxy (proxy/) without pushing it, and runs it:
+# a self-signed certificate made and served on the app's port and on an extra
+# route, status.json clean, and Let's Encrypt settings (dns, with each
+# provider) accepted by Caddy. release.yml publishes it with the app's tags.
+
+on:
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - 'proxy/**'
+      - '.github/workflows/proxy.yml'
+  push:
+    branches: [develop]
+    paths:
+      - 'proxy/**'
+      - '.github/workflows/proxy.yml'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  proxy:
+    name: hc-proxy builds and serves
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # Docker's own build engine on the runner, so the built image is there to
+      # run: the default (docker-container) keeps it in BuildKit.
+      - uses: docker/setup-buildx-action@v4
+        with:
+          driver: docker
+
+      - name: Build (not pushed)
+        id: build
+        continue-on-error: true
+        uses: docker/build-push-action@v7
+        with:
+          context: proxy
+          platforms: linux/amd64
+          tags: hc-proxy:test
+          push: false
+
+      # The base images come from Google's mirror of Docker Hub; if the build
+      # failed, try once more with Docker Hub's own copies.
+      - name: Docker Hub's copies of the base images
+        id: hub
+        if: steps.build.outcome == 'failure'
+        run: |
+          args=$(sed -n -E 's#^ARG ([A-Z0-9_]+_IMAGE)=(ghcr\.io/rust-lang/|mirror\.gcr\.io/library/)(.+)$#\1=\3#p' proxy/Dockerfile)
+          [ -n "$args" ] || { echo "::error::No base image arguments in proxy/Dockerfile"; exit 1; }
+          echo "::warning::The build failed; trying again with Docker Hub's base images: $(echo $args)"
+          { echo "args<<EOARGS"; echo "$args"; echo "EOARGS"; } >> "$GITHUB_OUTPUT"
+
+      - name: Build (not pushed) (Docker Hub base images)
+        if: steps.build.outcome == 'failure'
+        uses: docker/build-push-action@v7
+        with:
+          build-args: |
+            ${{ steps.hub.outputs.args }}
+          context: proxy
+          platforms: linux/amd64
+          tags: hc-proxy:test
+          push: false
+
+      - name: It serves https, on the app's port and a route
+        run: |
+          set -eu
+          docker run -d --name proxy --network host \
+            -e HC_UPSTREAM=127.0.0.1:9 -e HC_PROXY_ROUTES=6443=127.0.0.1:9 hc-proxy:test
+          for i in $(seq 1 30); do
+            curl -fsk -o cert.crt https://127.0.0.1:8443/.well-known/homecore/certificate.crt && break
+            sleep 1
+          done
+          docker logs proxy
+          openssl x509 -in cert.crt -noout -subject -ext subjectAltName,nameConstraints
+          docker exec proxy cat /data/public/status.json | tee status.json
+          grep -q '"kind":"self-signed"' status.json
+          grep -q '"problem":""' status.json
+          grep -q '"routes":\[{"port":6443' status.json
+          # Nothing behind either port: the proxy says so (502), with the
+          # same certificate on both.
+          for port in 8443 6443; do
+            test "$(curl -s --cacert cert.crt -o /dev/null -w '%{http_code}' https://127.0.0.1:$port/)" = 502
+          done
+
+      - name: Caddy takes the Let's Encrypt settings
+        run: |
+          set -eu
+          check() {
+            docker run --rm -e HC_PROXY_CHECK_ONLY=1 -e HC_UPSTREAM=127.0.0.1:9 \
+              -e HC_PROXY_ROUTES=6443=127.0.0.1:9 -e HC_DOMAIN=home.example.com "$@" hc-proxy:test
+          }
+          # Made-up tokens in each provider's format: some providers' modules
+          # check the format before Caddy starts (Cloudflare does).
+          t40=abcdefghijABCDEFGHIJ0123456789abcdefghij
+          check -e HC_TLS_MODE=dns -e HC_DNS_PROVIDER=cloudflare -e HC_DNS_TOKEN=$t40
+          check -e HC_TLS_MODE=dns -e HC_DNS_PROVIDER=duckdns -e HC_DNS_TOKEN=01234567-89ab-cdef-0123-456789abcdef
+          check -e HC_TLS_MODE=dns -e HC_DNS_PROVIDER=desec -e HC_DNS_TOKEN=$t40
+          check -e HC_TLS_MODE=dns -e HC_DNS_PROVIDER=route53
+          check -e HC_TLS_MODE=dns -e HC_DNS_PROVIDER=porkbun -e HC_DNS_TOKEN=pk1_$t40 -e HC_DNS_SECRET=sk1_$t40
+          # A malformed token is caught at start, with Caddy's reason.
+          if check -e HC_TLS_MODE=dns -e HC_DNS_PROVIDER=cloudflare -e HC_DNS_TOKEN=x; then
+            echo "::error::a malformed Cloudflare token was accepted"; exit 1
+          fi
+          check -e HC_TLS_MODE=http
+          # A bad setting stops it with a message.
+          if check -e HC_TLS_MODE=dns -e HC_DNS_PROVIDER=nope -e HC_DNS_TOKEN=x; then
+            echo "::error::an unknown DNS provider was accepted"; exit 1
+          fi

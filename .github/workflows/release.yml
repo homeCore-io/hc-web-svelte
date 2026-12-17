@@ -1,6 +1,7 @@
 name: Release
 
-# Publishes ghcr.io/homecore-io/hc-web-svelte: the web app and its UI server,
+# Publishes ghcr.io/homecore-io/hc-web-svelte, the web app and its UI server,
+# and ghcr.io/homecore-io/hc-proxy, https in front of it (proxy/). The app:
 # one container, run beside homeCore on its own port (T9). Not `hc-web` —
 # that name is hc-web-flutter's image until this app replaces it (A7).
 #
@@ -117,6 +118,90 @@ jobs:
           push: true
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Image summary
+        run: |
+          {
+            echo "Pushed:"
+            echo '```'
+            echo "${{ steps.resolve.outputs.tags }}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # ghcr.io/homecore-io/hc-proxy, with the app's tags: https in front of the
+  # app (Caddy with DNS providers, proxy/). proxy.yml builds and runs it on a
+  # change; this publishes it.
+  proxy:
+    needs: ci
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Resolve image name + tag(s)
+        id: resolve
+        run: |
+          set -eux
+          OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          BASE="ghcr.io/${OWNER}/hc-proxy"
+          if [ "${{ github.event_name }}" = "push" ] && [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+              TAG="${GITHUB_REF_NAME#v}"
+              TAGS=$(printf '%s\n%s' "${BASE}:${TAG}" "${BASE}:latest")
+          else
+              TAG="dev-${GITHUB_SHA::7}"
+              TAGS=$(printf '%s\n%s' "${BASE}:${TAG}" "${BASE}:dev")
+          fi
+          {
+              echo "tags<<EOTAGS"
+              echo "${TAGS}"
+              echo "EOTAGS"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push image
+        id: build
+        continue-on-error: true
+        uses: docker/build-push-action@v7
+        with:
+          context: proxy
+          platforms: linux/amd64
+          tags: ${{ steps.resolve.outputs.tags }}
+          push: true
+          cache-from: type=gha,scope=proxy
+          cache-to: type=gha,mode=max,scope=proxy
+
+      - name: Docker Hub's copies of the base images
+        id: hub
+        if: steps.build.outcome == 'failure'
+        run: |
+          args=$(sed -n -E 's#^ARG ([A-Z0-9_]+_IMAGE)=(ghcr\.io/rust-lang/|mirror\.gcr\.io/library/)(.+)$#\1=\3#p' proxy/Dockerfile)
+          [ -n "$args" ] || { echo "::error::No base image arguments in proxy/Dockerfile"; exit 1; }
+          echo "::warning::The build failed; trying again with Docker Hub's base images: $(echo $args)"
+          { echo "args<<EOARGS"; echo "$args"; echo "EOARGS"; } >> "$GITHUB_OUTPUT"
+
+      - name: Build and push image (Docker Hub base images)
+        if: steps.build.outcome == 'failure'
+        uses: docker/build-push-action@v7
+        with:
+          context: proxy
+          platforms: linux/amd64
+          build-args: |
+            ${{ steps.hub.outputs.args }}
+          tags: ${{ steps.resolve.outputs.tags }}
+          push: true
+          cache-from: type=gha,scope=proxy
+          cache-to: type=gha,mode=max,scope=proxy
 
       - name: Image summary
         run: |

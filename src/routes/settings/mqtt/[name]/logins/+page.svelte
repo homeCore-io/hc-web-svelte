@@ -8,6 +8,7 @@
 	import { untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { session } from '#lib/me.svelte.js';
+	import { copyText } from '#lib/runtimes.js';
 	import { heading } from '#lib/heading.svelte.js';
 	import { ask } from '#lib/confirm.svelte.js';
 	import { agoOf } from '#lib/when.js';
@@ -119,12 +120,8 @@
 	}
 
 	async function copy(text: string) {
-		try {
-			await navigator.clipboard.writeText(text);
-			copied = true;
-		} catch {
-			copied = false;
-		}
+		copied = await copyText(text);
+		if (!copied) note = 'The browser wouldn’t copy it. Select the password and copy it by hand.';
 	}
 </script>
 

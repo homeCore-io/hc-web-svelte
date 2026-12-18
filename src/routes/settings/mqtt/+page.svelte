@@ -273,7 +273,7 @@
 				<p class="quiet">Nothing. Every topic the broker carried was taken in.</p>
 			{:else}
 				<div class="scroll">
-					<table>
+					<table class="stacks">
 						<thead>
 							<tr
 								><th scope="col">Topic</th><th scope="col">Messages</th><th scope="col"
@@ -285,8 +285,8 @@
 							{#each view.heard.slice(0, 50) as h (h.topic)}
 								<tr>
 									<td class="topic">{h.topic}</td>
-									<td>{h.count}</td>
-									<td class:quiet={!h.looks_like}
+									<td data-label="Messages">{h.count}</td>
+									<td data-label="Looks like" class:quiet={!h.looks_like}
 										>{looksLike(h) ? `${looksLike(h)}, which is off` : 'Nothing homeCore has'}</td
 									>
 									<td class="act">
@@ -535,9 +535,13 @@
 	}
 	table {
 		width: 100%;
-		min-width: 560px;
 		border-collapse: collapse;
 		font-size: 14px;
+	}
+	@media (min-width: 641px) {
+		table {
+			min-width: 560px;
+		}
 	}
 	th {
 		padding: 10px var(--space-3);

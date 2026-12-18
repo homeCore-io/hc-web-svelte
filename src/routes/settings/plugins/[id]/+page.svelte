@@ -547,7 +547,7 @@
 				{/if}
 			</div>
 			{#if reg?.description}<p class="what">{reg.description}</p>{/if}
-			<div class="tabs" role="tablist">
+			<div class="tabs" data-scroll-x role="tablist">
 				{#each TABS as t (t.id)}
 					<button role="tab" aria-selected={tab === t.id} onclick={() => setTab(t.id)}
 						>{t.label}{t.id === 'devices' ? ` · ${mine.length}` : ''}</button

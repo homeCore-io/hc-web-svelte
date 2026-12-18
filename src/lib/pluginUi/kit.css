@@ -202,6 +202,68 @@ a {
 	border-top: 1px solid var(--card-line);
 	vertical-align: middle;
 }
+/*
+	On a phone a table is a card per row: its first cell as the row's title,
+	each other value under its column's heading (the app puts the heading in
+	data-label). Nothing to scroll sideways. A table that must stay a grid
+	(a matrix, a schedule) takes .hc-table.keep, and scrolls inside its box.
+*/
+@media (max-width: 640px) {
+	.hc-table:not(.keep),
+	.hc-table:not(.keep) tbody,
+	.hc-table:not(.keep) tr,
+	.hc-table:not(.keep) td {
+		display: block;
+		width: 100%;
+	}
+	.hc-table:not(.keep) thead {
+		display: none;
+	}
+	.hc-table:not(.keep) tr {
+		padding: 8px 0;
+		border-top: 1px solid var(--card-line);
+	}
+	.hc-table:not(.keep) td {
+		border: 0;
+		padding: 3px 0;
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	.hc-table:not(.keep) td[data-label]:not([data-label=''])::before {
+		content: attr(data-label);
+		display: block;
+		font-size: 12px;
+		font-weight: 600;
+		color: var(--ink-muted);
+	}
+	.hc-table:not(.keep) td:first-child {
+		font-weight: 600;
+	}
+	.hc-table:not(.keep) td:first-child::before {
+		display: none !important;
+	}
+	.hc-table:not(.keep) td:empty {
+		display: none;
+	}
+	.hc-table:not(.keep) td input,
+	.hc-table:not(.keep) td select {
+		max-width: 100%;
+	}
+}
+/* Fixed-width things never push a screen wider than a phone. */
+img,
+svg,
+video,
+canvas,
+pre {
+	max-width: 100%;
+}
+@media (max-width: 640px) {
+	pre {
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+	}
+}
 .hc-tag {
 	display: inline-block;
 	font-size: 12px;

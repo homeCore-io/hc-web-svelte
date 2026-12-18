@@ -117,7 +117,7 @@
 
 		<section class="today" aria-label="Today">
 			<h2 class="sh">Today</h2>
-			<div class="filt" role="group" aria-label="Show events">
+			<div class="filt" data-scroll-x role="group" aria-label="Show events">
 				<button
 					type="button"
 					class:on={kind === 'all'}

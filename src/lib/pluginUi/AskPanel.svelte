@@ -81,7 +81,7 @@
 		z-index: 15;
 		flex: none;
 		box-sizing: border-box;
-		width: 440px;
+		width: min(440px, 100vw);
 		height: calc(100dvh - var(--ask-top));
 		display: flex;
 		flex-direction: column;

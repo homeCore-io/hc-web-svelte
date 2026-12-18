@@ -54,7 +54,7 @@
 		<div class="cams"><HomePills /></div>
 		<WeatherBand {h} phone />
 
-		<div class="favs" role="group" aria-label="Favorites">
+		<div class="favs" data-scroll-x role="group" aria-label="Favorites">
 			<button
 				type="button"
 				class="fav"

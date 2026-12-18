@@ -425,17 +425,6 @@
 		flex-wrap: wrap;
 		gap: 6px;
 	}
-	@media (max-width: 599px) {
-		.chips {
-			flex-wrap: nowrap;
-			overflow-x: auto;
-			width: 100%;
-			scrollbar-width: none;
-		}
-		.chips button {
-			flex: none;
-		}
-	}
 	.chips button {
 		height: 34px;
 		padding: 0 12px;

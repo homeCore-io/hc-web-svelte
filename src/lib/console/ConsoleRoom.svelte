@@ -187,7 +187,7 @@
 		</section>
 
 		{#if favs.length > 0}
-			<div class="favs" role="group" aria-label={`${room.name} favorites`}>
+			<div class="favs" data-scroll-x role="group" aria-label={`${room.name} favorites`}>
 				{#each favs as d (d.device_id)}
 					{@const c = card(d)}
 					<button type="button" class="fav" class:on={c.tone === 'on'} onclick={() => useFav(d)}>
@@ -211,6 +211,7 @@
 			<!-- svelte-ignore a11y_interactive_supports_focus -->
 			<div
 				class="subs"
+				data-scroll-x
 				role="tablist"
 				aria-label="In this room"
 				tabindex="-1"

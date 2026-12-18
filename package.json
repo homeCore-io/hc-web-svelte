@@ -1,6 +1,6 @@
 {
 	"name": "hc-web",
-	"version": "0.1.115",
+	"version": "0.1.116",
 	"private": true,
 	"type": "module",
 	"license": "MIT OR Apache-2.0",
@@ -14,9 +14,10 @@
 		"typecheck": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"test": "vitest run",
 		"format": "prettier --write .",
-		"lint": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+		"lint": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && node scripts/phone-guard.js",
 		"format:check": "prettier --check .",
-		"budget": "node scripts/budget.js && node scripts/css-guard.js"
+		"budget": "node scripts/budget.js && node scripts/css-guard.js",
+		"check:phone": "node scripts/phone-check.mjs"
 	},
 	"devDependencies": {
 		"@fontsource/figtree": "^5.3.0",

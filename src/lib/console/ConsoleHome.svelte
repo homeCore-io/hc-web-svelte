@@ -129,6 +129,7 @@
 
 		<div
 			class="favs"
+			data-scroll-x
 			class:fade-l={more.left}
 			class:fade-r={more.right}
 			role="group"

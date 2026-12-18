@@ -518,13 +518,10 @@
 	}
 	.chips {
 		display: flex;
+		flex-wrap: wrap;
 		gap: 6px;
 		padding: 0 12px 12px;
-		overflow-x: auto;
 		flex: none;
-		scrollbar-width: none;
-		/* Fade at the edge, so chips past it read as more to scroll to (#116). */
-		mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
 	}
 	.chip {
 		flex: none;

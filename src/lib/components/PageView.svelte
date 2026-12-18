@@ -1013,7 +1013,7 @@
 									</div>
 								</details>
 							{:else}
-								<div class={run.layout}>
+								<div class={run.layout} data-scroll-x={run.layout === 'swatches' || undefined}>
 									{#each run.cards as card (card.ref)}
 										{#if g}
 											{#if ghostIn(sec.id) && spot?.before === card.ref}{@render ghost()}{/if}

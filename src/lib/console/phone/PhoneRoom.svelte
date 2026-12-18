@@ -131,7 +131,7 @@
 			<div class="ask-at"><AskButton variant="hero" /></div>
 			<div class="hc">
 				<h1>{room.name}</h1>
-				<div class="hp">
+				<div class="hp" data-scroll-x>
 					<HeaderPills {r} phone />
 				</div>
 			</div>
@@ -165,7 +165,7 @@
 				</div>{/if}
 
 			{#if r.favs.length > 0}
-				<div class="favs" role="group" aria-label={`${room.name} favorites`}>
+				<div class="favs" data-scroll-x role="group" aria-label={`${room.name} favorites`}>
 					{#each r.favs as d (d.device_id)}
 						{@const c = r.card(d)}
 						<button
@@ -193,6 +193,7 @@
 				<!-- svelte-ignore a11y_interactive_supports_focus -->
 				<div
 					class="subs"
+					data-scroll-x
 					role="tablist"
 					aria-label="In this room"
 					tabindex="-1"

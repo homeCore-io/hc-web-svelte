@@ -860,20 +860,14 @@
 	.spacer {
 		flex: 1;
 	}
-	/* On a phone the buttons start the line under the filters, not off to one side (#59),
-	   and the filters scroll in one row, as on Devices. */
+	/* On a phone the buttons start the line under the filters, not off to one
+	   side (#59); the filters wrap, nothing to scroll sideways. */
 	@media (max-width: 699px) {
 		.spacer {
 			display: none;
 		}
 		.tools .chips {
-			flex-wrap: nowrap;
-			overflow-x: auto;
 			width: 100%;
-			scrollbar-width: none;
-		}
-		.tools .chips button {
-			flex: none;
 		}
 	}
 	.search {

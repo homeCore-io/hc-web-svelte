@@ -372,3 +372,41 @@ main#main:focus {
 		grid-column: span 4;
 	}
 }
+
+/*
+	A table that stacks on a phone: a card per row, its first cell the title,
+	each other cell under the label in its data-label. Nothing to scroll
+	sideways. Plugin screens get the same from the kit's .hc-table.
+*/
+@media (max-width: 640px) {
+	table.stacks,
+	table.stacks tbody,
+	table.stacks tr,
+	table.stacks td {
+		display: block;
+		width: 100%;
+		min-width: 0;
+	}
+	table.stacks thead {
+		display: none;
+	}
+	table.stacks tr {
+		padding: 10px var(--space-3);
+		border-top: 1px solid var(--line);
+	}
+	table.stacks tr:first-child {
+		border-top: 0;
+	}
+	table.stacks td {
+		border: 0;
+		padding: 2px 0;
+		overflow-wrap: anywhere;
+	}
+	table.stacks td[data-label]:not([data-label=''])::before {
+		content: attr(data-label);
+		display: block;
+		font-size: 12px;
+		font-weight: 600;
+		color: var(--ink-muted);
+	}
+}

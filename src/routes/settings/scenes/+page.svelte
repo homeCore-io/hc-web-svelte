@@ -221,7 +221,7 @@
 			</p>
 		{:else if wide.current}
 			<div class="tablewrap">
-				<table aria-label="Scenes">
+				<table aria-label="Scenes" data-wide-only>
 					<thead>
 						<tr>
 							<th class="cb"
@@ -449,17 +449,6 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 6px;
-	}
-	@media (max-width: 599px) {
-		.chips {
-			flex-wrap: nowrap;
-			overflow-x: auto;
-			width: 100%;
-			scrollbar-width: none;
-		}
-		.chips button {
-			flex: none;
-		}
 	}
 	.chips button {
 		height: 34px;

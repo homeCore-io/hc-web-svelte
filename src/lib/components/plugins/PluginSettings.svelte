@@ -351,6 +351,13 @@
 		gap: var(--space-3);
 		align-items: flex-start;
 	}
+	/* On a phone a long line wraps rather than scroll sideways. */
+	@media (max-width: 640px) {
+		pre {
+			white-space: pre-wrap;
+			overflow-wrap: anywhere;
+		}
+	}
 	pre,
 	textarea {
 		width: 100%;

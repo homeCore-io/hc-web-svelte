@@ -9,6 +9,7 @@
 	import { createHost } from './host.svelte.js';
 	import { elementFor, isStale, loadModule, type PluginUi, type UiSlot } from './uis.svelte.js';
 	import type { PluginElement } from './types.js';
+	import { watchTables } from './tableLabels.js';
 
 	let {
 		pluginId,
@@ -68,6 +69,7 @@
 		const listen = (e: Event) =>
 			onchange?.((e as CustomEvent<Record<string, unknown>>).detail ?? {});
 		let gone = false;
+		let unwatch: (() => void) | undefined;
 		failed = '';
 		loadModule(pluginId, ui, tag)
 			.then(() => {
@@ -83,6 +85,8 @@
 				made.addEventListener('change', listen);
 				box.replaceChildren(made);
 				el = made;
+				// Its tables' cells carry their headings, for a phone (kit.css).
+				unwatch = watchTables(made);
 			})
 			.catch((e: unknown) => {
 				if (gone) return;
@@ -91,6 +95,7 @@
 			});
 		return () => {
 			gone = true;
+			unwatch?.();
 			el?.removeEventListener('change', listen);
 			for (const name of Object.keys(untrack(() => on) ?? {})) el?.removeEventListener(name, heard);
 			box?.replaceChildren();

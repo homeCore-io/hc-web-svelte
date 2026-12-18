@@ -270,7 +270,7 @@
 			<p class="quiet">No device matches.</p>
 		{:else if wide.current}
 			<div class="scroll">
-				<table>
+				<table data-wide-only>
 					<thead>
 						<tr>
 							<th scope="col" class="pick"
@@ -545,9 +545,14 @@
 	}
 	table {
 		width: 100%;
-		min-width: 760px;
 		border-collapse: collapse;
 		font-size: 14px;
+	}
+	/* Shown only on a wide screen; a phone gets the list. */
+	@media (min-width: 641px) {
+		table {
+			min-width: 760px;
+		}
 	}
 	th {
 		padding: 10px 8px;

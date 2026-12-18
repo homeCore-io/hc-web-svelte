@@ -1,7 +1,8 @@
 /**
  * Every page, at phone widths, in a real browser: nothing may make the page
  * scroll sideways, and nothing may scroll sideways inside it unless it is
- * a row meant to (marked `data-scroll-x`). Plugin screens and each page's
+ * a row meant to (marked `data-scroll-x`), and no text field may be under
+ * 16 px (iOS zooms in on it and stays zoomed). Plugin screens and each page's
  * tabs included. The static half is scripts/phone-guard.js (in lint).
  *
  *   HC_APP=http://host:port HC_USER=… HC_PASS=… npm run check:phone
@@ -146,7 +147,7 @@ if (process.env.PAGES) pages = process.env.PAGES.split(',');
 // ---- what is too wide on a page as it is now ----
 const PROBE = `(() => {
 	const vw = document.documentElement.clientWidth;
-	const out = { page: document.documentElement.scrollWidth - vw, wide: [], scrolls: [] };
+	const out = { page: document.documentElement.scrollWidth - vw, wide: [], scrolls: [], small: [] };
 	const up = (e) => e.parentElement ?? e.getRootNode()?.host ?? null;
 	const name = (e) => { let s = e.tagName.toLowerCase(); const c = [...e.classList].filter((x) => !/^s-|svelte-/.test(x)).slice(0, 2); if (c.length) s += '.' + c.join('.'); return s; };
 	const where = (e) => { const p = []; for (let x = e, i = 0; x && x.nodeType === 1 && i < 4; x = up(x), i++) p.unshift(name(x)); return p.join(' > '); };
@@ -158,6 +159,7 @@ const PROBE = `(() => {
 		if (st.display === 'none' || st.visibility === 'hidden' || st.position === 'fixed') continue;
 		const r = e.getBoundingClientRect(); if (!r.width) continue;
 		if (/auto|scroll/.test(st.overflowX) && e.scrollWidth > e.clientWidth + 2 && !/^(TEXTAREA|SELECT|INPUT)$/.test(e.tagName) && !meant(e)) out.scrolls.push(where(e) + ' (' + e.scrollWidth + ' in ' + e.clientWidth + ')');
+		if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName) && !/^(checkbox|radio|range|color|button|submit|hidden|file)$/.test(e.type) && parseFloat(st.fontSize) < 16) out.small.push(where(e) + ' (' + st.fontSize + ', iOS zooms in on it)');
 		if (r.right > vw + 1 && !clipped(e) && !meant(e)) out.wide.push(where(e) + ' (to ' + Math.round(r.right) + ' of ' + vw + ')');
 	}
 	out.wide = out.wide.filter((w, i, a) => !a.some((o, j) => j !== i && w.startsWith(o.split(' (')[0] + ' > ')));
@@ -180,14 +182,27 @@ for (const w of widths) {
 		while (Date.now() - t0 < 30000 && (await run("!!document.getElementById('hc-boot')")))
 			await sleep(400);
 		await sleep(2500);
+		// A page still opening (homeCore not answering, a stale build) has
+		// nothing to measure: say so rather than pass it.
+		if (await run("!!document.getElementById('hc-boot')")) {
+			console.log(
+				`NO PAGE   ${w}px ${p}: still opening after 30 s; is the app signed in and homeCore answering?`
+			);
+			failed++;
+			continue;
+		}
 		/** @type {string[]} */
 		const found = [];
 		const look = async (/** @type {string} */ label) => {
 			const r = await run(PROBE);
-			if (!r) return;
+			if (!r) {
+				found.push(`${label}the page couldn't be measured (the probe returned nothing)`);
+				return;
+			}
 			if (r.page > 0) found.push(`${label}the page is ${r.page}px wider than the screen`);
 			for (const x of r.wide) found.push(`${label}sticks out: ${x}`);
 			for (const x of r.scrolls) found.push(`${label}scrolls sideways: ${x}`);
+			for (const x of r.small) found.push(`${label}text field under 16 px: ${x}`);
 		};
 		await look('');
 		const n = (await run(TABS)) ?? 0;

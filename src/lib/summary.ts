@@ -238,6 +238,9 @@ export function byRoom(devices: Devices, rooms: Room[]): Map<string, CoreDevice[
 		if (list) list.push(d);
 		else out.set(key, [d]);
 	}
+	// Shared by every caller: frozen while developing, so a change made to
+	// it in place fails loudly instead of reaching the others.
+	if (import.meta.env?.DEV) for (const list of out.values()) Object.freeze(list);
 	grouped = { devices, rooms, out };
 	return out;
 }

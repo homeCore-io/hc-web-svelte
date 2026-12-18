@@ -43,7 +43,7 @@
 		const to = opening;
 		if (!to || !rooms.list.some((r) => r.id === to)) return;
 		opening = undefined;
-		void goto(`/rooms/${to}`, { replaceState: true });
+		void goto(`/rooms/${to}`, { replace: true });
 	});
 
 	// Home as it is now (homeNow.svelte.ts).

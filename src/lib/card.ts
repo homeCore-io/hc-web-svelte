@@ -288,6 +288,8 @@ export function cardFor(d: CoreDevice, now = Date.now(), options?: CardOptions):
 	const had = made.get(d);
 	if (had && had.now === now && had.units === shownIn && had.judged === judged) return had.view;
 	const view = cardNow(d, now);
+	// Shared by every place showing it: frozen while developing (see byRoom).
+	if (import.meta.env?.DEV) Object.freeze(view);
 	made.set(d, { now, units: shownIn, judged, view });
 	return view;
 }

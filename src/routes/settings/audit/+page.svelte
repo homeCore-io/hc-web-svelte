@@ -206,7 +206,7 @@
 				<button
 					type="button"
 					class="link"
-					onclick={() => goto('/settings/audit', { replaceState: true })}>Show all</button
+					onclick={() => goto('/settings/audit', { replace: true })}>Show all</button
 				>
 			</p>
 		{/if}

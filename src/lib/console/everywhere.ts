@@ -31,6 +31,7 @@ import { roomLights } from './pictures.js';
 import { isLit, lightsCount as countLights, whereLit, type LightsCount } from '../lights.js';
 import { readingOf, type Reading } from './sensors.js';
 import { valveOpen, waterTab, wet } from './water.js';
+import { naturally } from '../naturally.js';
 
 export type ViewId = 'lights' | 'media' | 'climate' | 'security' | 'water';
 
@@ -237,10 +238,9 @@ export function climateView(places: Place[], byId: Devices = {}, u: Units = unit
 		}
 	}
 	const byName = (a: ReadingRow, b: ReadingRow) =>
-		(a.reading.device.name_override ?? a.reading.device.name).localeCompare(
-			b.reading.device.name_override ?? b.reading.device.name,
-			undefined,
-			{ numeric: true }
+		naturally(
+			a.reading.device.name_override ?? a.reading.device.name,
+			b.reading.device.name_override ?? b.reading.device.name
 		);
 	return {
 		thermostats,

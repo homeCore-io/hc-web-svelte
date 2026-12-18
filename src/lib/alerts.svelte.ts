@@ -7,10 +7,15 @@ import { live } from './live.svelte.js';
 import { judgeBatteriesBy } from './card.js';
 
 class Alerts {
-	list = $state<Alert[]>([]);
+	// Raw: every change makes a new list (alertsAfter), never edits this one.
+	list = $state.raw<Alert[]>([]);
 	/** Whether this homeCore has alerts at all (H4); an older one answers 404. */
 	known = $state(false);
 	byDevice = $derived(byDevice(this.list));
+	/** The devices homeCore says have a low battery: one lookup per card, not a scan. */
+	lowBattery: ReadonlySet<string> = $derived(
+		new Set(this.list.filter((a) => a.kind === 'low_battery').map((a) => a.device_id))
+	);
 	#unfollow: (() => void) | null = null;
 	#streamed = false;
 
@@ -37,6 +42,7 @@ export const alerts = new Alerts();
 
 // A card's low battery is homeCore's: its threshold, its recovery band and
 // what's been ignored. Reading `list` here makes every card that asks follow it.
-judgeBatteriesBy((id) =>
-	alerts.known ? alerts.list.some((a) => a.device_id === id && a.kind === 'low_battery') : undefined
+judgeBatteriesBy(
+	(id) => (alerts.known ? alerts.lowBattery.has(id) : undefined),
+	() => (alerts.known ? alerts.lowBattery : null)
 );

@@ -19,6 +19,7 @@ import { isHueScene, sceneActive, sceneTells } from './homeScenes.js';
 import { ref } from './layers.js';
 import type { Room } from './house.js';
 import type { CoreScene } from './scenes.svelte.js';
+import { naturally } from './naturally.js';
 
 /** The From filter's key for homeCore's own scenes. */
 export const CORE = 'core';
@@ -271,10 +272,7 @@ export function sortScenes(rows: SceneRow[], key: SortKey, desc = false): SceneR
 					(a.room?.name ?? '').localeCompare(b.room?.name ?? '')
 				);
 			case 'from':
-				return (
-					a.from.localeCompare(b.from) ||
-					a.detail.localeCompare(b.detail, undefined, { numeric: true })
-				);
+				return a.from.localeCompare(b.from) || naturally(a.detail, b.detail);
 			case 'now':
 				return NOW_ORDER[a.now] - NOW_ORDER[b.now];
 			case 'run':

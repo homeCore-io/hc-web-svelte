@@ -14,7 +14,9 @@ import { live } from './live.svelte.js';
 export type { Room } from './house.js';
 
 class Rooms {
-	list = $state<Room[]>([]);
+	// Raw: every change makes a new list (roomsAfter), never edits this one,
+	// and summary.ts keeps each list's slug index by its identity.
+	list = $state.raw<Room[]>([]);
 	#unfollow: (() => void) | null = null;
 	#streamed = false;
 

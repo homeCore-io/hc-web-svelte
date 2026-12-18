@@ -10,7 +10,16 @@
  * data — including that no card offers a control a device doesn't declare.
  */
 import { remaining } from './helpers.js';
-import { isTemperature, numberText, readingUnit, shown, shownRange, toShown } from './units.js';
+import {
+	isTemperature,
+	numberText,
+	readingUnit,
+	shown,
+	shownRange,
+	toShown,
+	units,
+	type Units
+} from './units.js';
 import { displayName, type AttributeSchema, type CoreDevice, type Schema } from './devices.js';
 import { hhmmOf, momentOf } from './when.js';
 import { targetWords, thermostatOf } from './thermostat.js';
@@ -259,7 +268,31 @@ export const SENSORS = new Set([
 	'binary_sensor'
 ]);
 
+/**
+ * The cards already made, per device record. A frame replaces only the
+ * device it is about (devicesAfter), so every other device keeps its record,
+ * and the many places that make a card for every device in the house (Home's
+ * chips, rooms, alerts, the console) find it made. Made again when the time,
+ * the person's units or homeCore's battery word changes; reading those here
+ * also keeps whoever asks following them.
+ */
+const made = new WeakMap<
+	CoreDevice,
+	{ now: number; units: Units; judged: unknown; view: CardView }
+>();
+
 export function cardFor(d: CoreDevice, now = Date.now(), options?: CardOptions): CardView {
+	if (options) return cardNow(d, now, options);
+	const shownIn = units();
+	const judged = batteryJudged();
+	const had = made.get(d);
+	if (had && had.now === now && had.units === shownIn && had.judged === judged) return had.view;
+	const view = cardNow(d, now);
+	made.set(d, { now, units: shownIn, judged, view });
+	return view;
+}
+
+function cardNow(d: CoreDevice, now: number, options?: CardOptions): CardView {
 	const kind = kindOf(d);
 	const a = d.attributes;
 	const s: Schema = d.schema ?? { attributes: {} };
@@ -629,7 +662,15 @@ function channelsOf(d: CoreDevice, s: Schema): Channel[] {
  * the reading is judged against homeCore's default line.
  */
 let batteryJudge: ((deviceId: string) => boolean | undefined) | null = null;
-export const judgeBatteriesBy = (judge: typeof batteryJudge) => (batteryJudge = judge);
+/** Changes whenever the judge's answers may have: cards made before are made again. */
+let batteryJudged: () => unknown = () => null;
+export const judgeBatteriesBy = (
+	judge: typeof batteryJudge,
+	judged: () => unknown = () => null
+) => {
+	batteryJudge = judge;
+	batteryJudged = judged;
+};
 /** homeCore's `[battery] threshold_pct` unless changed. */
 const BATTERY_LINE = 20;
 

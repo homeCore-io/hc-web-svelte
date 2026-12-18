@@ -15,8 +15,8 @@
 
 	let { d, name, may }: { d: CoreDevice; name: string; may: boolean } = $props();
 
-	const view = $derived(timerView(d, clock.now));
-	// While it runs, the clock moves every second.
+	const view = $derived(timerView(d, clock.seconds));
+	// While it runs, the seconds move every second.
 	$effect(() => {
 		if (view.running) return clock.hold();
 	});

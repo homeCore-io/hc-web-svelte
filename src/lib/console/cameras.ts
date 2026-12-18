@@ -18,6 +18,7 @@ import type { CoreDevice, Devices } from '../devices.js';
 import type { Room } from '../house.js';
 import { slugOf } from '../summary.js';
 import { roomSlugOf } from './room.js';
+import { naturally } from '../naturally.js';
 
 // ---- a camera ----
 
@@ -115,7 +116,7 @@ export function camOf(d: CoreDevice, all: Devices): Cam {
 export function camerasOf(list: CoreDevice[], all: Devices): Cam[] {
 	return list
 		.filter(isCamera)
-		.sort((a, b) => nameOf(a).localeCompare(nameOf(b), undefined, { numeric: true }))
+		.sort((a, b) => naturally(nameOf(a), nameOf(b)))
 		.map((d) => camOf(d, all));
 }
 

@@ -18,7 +18,11 @@ import { live } from './live.svelte.js';
 import { commands } from './commands.svelte.js';
 
 class DeviceStore {
-	byId = $state<Devices>({});
+	// Raw: each frame makes a new record holding the one device it changed
+	// (devicesAfter), so nothing is ever written into it. A deep proxy only
+	// made every read go through a trap, and its copies of each device broke
+	// the identity `withReadingUnits` keys its schemas by.
+	byId = $state.raw<Devices>({});
 	loaded = $state(false);
 	#unfollow: (() => void) | null = null;
 	#streamed = false;

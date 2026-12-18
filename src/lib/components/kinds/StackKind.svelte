@@ -80,7 +80,9 @@
 			// Gone, or not this person's to see: no line.
 			const d = devices.byId[r.slice(7)];
 			if (!d) continue;
-			const v = withPending(cardFor(d, clock.now), commands.pending[d.device_id]);
+			// A timer counts in seconds (clock.seconds); everything else by the half minute.
+			const at = typeOf(d) === 'timer' ? clock.seconds : clock.now;
+			const v = withPending(cardFor(d, at), commands.pending[d.device_id]);
 			const isScene =
 				typeOf(d) === 'scene' && (d.schema?.actions?.some((a) => a.id === 'activate') ?? false);
 			const sw = v.control?.kind === 'switch' ? v.control : undefined;

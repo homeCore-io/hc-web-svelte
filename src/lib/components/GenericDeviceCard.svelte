@@ -82,10 +82,14 @@
 	const letGo = () => clearTimeout(hold);
 
 	const card = $derived(
-		withPending(cardFor(device, clock.now, options), commands.pending[device.device_id])
+		withPending(
+			// A timer counts in seconds (clock.seconds); everything else by the half minute.
+			cardFor(device, kindOf(device) === 'timer' ? clock.seconds : clock.now, options),
+			commands.pending[device.device_id]
+		)
 	);
 	const name = $derived(label ?? card.name);
-	// A running timer counts down in seconds: keep the clock that fine while it shows.
+	// A running timer counts down in seconds: the seconds move while it shows.
 	$effect(() => {
 		if (device.attributes?.state === 'running' && kindOf(device) === 'timer') return clock.hold();
 	});

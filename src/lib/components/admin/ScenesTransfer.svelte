@@ -18,6 +18,7 @@
 		a.href = URL.createObjectURL(blob);
 		a.download = `homecore-scenes-${new Date().toISOString().slice(0, 10)}.json`;
 		a.click();
+		setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
 	}
 
 	let incoming = $state<{ scene: { name?: string }; take: boolean; here: boolean }[] | null>(null);
@@ -47,7 +48,9 @@
 	async function bring() {
 		if (!incoming) return;
 		const r = await importScenes(incoming.filter((x) => x.take).map((x) => x.scene));
-		note = r.ok ? `Added ${r.data.imported} scenes.` : r.error;
+		note = r.ok
+			? `Added ${r.data.imported} ${r.data.imported === 1 ? 'scene' : 'scenes'}.`
+			: r.error;
 		if (r.ok) {
 			incoming = null;
 			onadded?.();

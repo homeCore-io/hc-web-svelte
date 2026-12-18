@@ -99,7 +99,11 @@
 	// ---- several at once, by ref; a Hue scene's row picks every copy ----
 	let picked = $state<Record<string, boolean>>({});
 	const present = $derived(new Set(rows.flatMap((r) => r.refs)));
-	const selected = $derived(Object.keys(picked).filter((r) => picked[r] && present.has(r)));
+	// Only what's shown: a row ticked, then hidden by a search, isn't acted on unseen.
+	const visible = $derived(new Set(shown.flatMap((r) => r.refs)));
+	const selected = $derived(
+		Object.keys(picked).filter((r) => picked[r] && present.has(r) && visible.has(r))
+	);
 	const allPicked = (r: SceneRow) => r.refs.every((x) => picked[x]);
 	const somePicked = (r: SceneRow) => r.refs.some((x) => picked[x]);
 	const pick = (refs: string[], on: boolean) => {

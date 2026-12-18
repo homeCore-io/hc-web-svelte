@@ -170,7 +170,8 @@
 		const next = channelOf(type, { ...form.draft, name: draftName });
 		const items =
 			askedNew !== null ? [...channels, next] : channels.map((c) => (c === current ? next : c));
-		if (await write(items)) void open(`?c=${encodeURIComponent(next.name)}`);
+		// On a phone the form is its own screen: saved, back to the list.
+		if (await write(items)) void open(wide.current ? `?c=${encodeURIComponent(next.name)}` : '');
 	}
 
 	async function remove() {

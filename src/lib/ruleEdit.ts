@@ -1308,8 +1308,23 @@ export function problemsOf(r: Rule, has: (id: string) => boolean): string[] {
 		.filter((p): p is string => p !== null && !p.startsWith('Short'));
 	if (hooks.length) out.push(`A webhook’s name: ${hooks[0]}`);
 	if (!(r.actions ?? []).length) out.push('It doesn’t do anything yet. Add a step.');
-	const ifs = JSON.stringify(r.actions ?? []).includes('"Conditional":{"condition":""');
-	if (ifs) out.push('An if/otherwise doesn’t ask anything yet.');
+	const said = JSON.stringify(r.actions ?? []);
+	// The If's own question, or an "Otherwise, if" left empty.
+	if (said.includes('"condition":""')) out.push('An if/otherwise doesn’t ask anything yet.');
+	if (/"(scene_id|default_scene_id)":""/.test(said))
+		out.push('A step still needs its scene chosen.');
+	// A by-mode row added but not set yet: its state is missing.
+	let unset = false;
+	const look = (v: unknown): void => {
+		if (Array.isArray(v)) return v.forEach(look);
+		if (!v || typeof v !== 'object') return;
+		const o = v as Json;
+		const per = o.SetDeviceStatePerMode as Json | undefined;
+		if (per && (per.modes ?? []).some((m: Json) => m?.state === undefined)) unset = true;
+		Object.values(o).forEach(look);
+	};
+	look(r.actions ?? []);
+	if (unset) out.push('A by-mode step still needs what to set for each mode.');
 	// homeCore reads a rotation by its id, and an empty one is no id at all:
 	// the save failed with homeCore's words for that, not these.
 	if (

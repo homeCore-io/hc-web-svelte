@@ -20,6 +20,7 @@
 	} from '#lib/modes.js';
 	import { provideHouse } from './house.svelte.js';
 	import CheckEdit from './CheckEdit.svelte';
+	import { Opened } from './opened.svelte.js';
 	import Words from './Words.svelte';
 
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -42,6 +43,8 @@
 
 	let editing = $state(false);
 	let draft = $state<CriteriaDraft>(untrack(() => draftOf(definition)));
+	// The "on when" checks open or closed as left (opened.svelte.ts); the last opens at first.
+	const onOpen = new Opened(untrack(() => (draft.on.length ? [draft.on.length - 1] : [])));
 	$effect(() => {
 		void modeId;
 		void definition;
@@ -142,6 +145,7 @@
 				class="plain"
 				onclick={() => {
 					draft = { on: [newCheck('device')], explicit: false, off: [], every: 1 };
+					onOpen.set(0, true);
 					editing = true;
 				}}>Make it switch itself…</button
 			>
@@ -152,21 +156,28 @@
 			{#each draft.on as c, i (i)}
 				<CheckEdit
 					value={c}
-					open={i === draft.on.length - 1}
+					bind:open={() => onOpen.has(i), (on) => onOpen.set(i, on)}
 					onchange={(v) =>
 						set(
 							'on',
 							draft.on.map((x, j) => (j === i ? v : x))
 						)}
-					onremove={() =>
+					onremove={() => {
+						onOpen.removed(i);
 						set(
 							'on',
 							draft.on.filter((_, j) => j !== i)
-						)}
+						);
+					}}
 				/>
 			{/each}
-			<button type="button" class="add" onclick={() => set('on', [...draft.on, newCheck('device')])}
-				>+ And…</button
+			<button
+				type="button"
+				class="add"
+				onclick={() => {
+					onOpen.set(draft.on.length, true);
+					set('on', [...draft.on, newCheck('device')]);
+				}}>+ And…</button
 			>
 		</div>
 

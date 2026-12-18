@@ -4,6 +4,7 @@
 	homeCore starting — or anything else homeCore's vocabulary has.
 -->
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { displayName } from '#lib/devices.js';
 	import { whenPhrase } from '#lib/ruleWords.js';
 	import {
@@ -49,6 +50,9 @@
 	const ctx = editor();
 	const kind = $derived(whenKindOf(value));
 	const f = $derived(tagOf(value)[1]);
+	// Before the sun at 0 minutes is -0, which reads as after: kept here too.
+	let sunBefore = $state(untrack(() => (tagOf(value)[1]?.offset_minutes ?? 0) < 0));
+	const before = $derived(f.offset_minutes < 0 || (sunBefore && !(f.offset_minutes > 0)));
 
 	// ---- a device's moment ----
 	const now = $derived(momentOf(value));
@@ -199,7 +203,7 @@
 		<FieldInput
 			field={{ kind: 'number', name: 'off', label: 'Minutes', min: 0 }}
 			value={Math.abs(f.offset_minutes ?? 0)}
-			onchange={(v) => set('offset_minutes', (f.offset_minutes < 0 ? -1 : 1) * Number(v))}
+			onchange={(v) => set('offset_minutes', (before ? -1 : 1) * Number(v))}
 		/>
 		<FieldInput
 			field={{
@@ -211,9 +215,11 @@
 					{ value: 'after', label: 'after' }
 				]
 			}}
-			value={f.offset_minutes < 0 ? 'before' : 'after'}
-			onchange={(v) =>
-				set('offset_minutes', (v === 'before' ? -1 : 1) * Math.abs(f.offset_minutes ?? 0))}
+			value={before ? 'before' : 'after'}
+			onchange={(v) => {
+				sunBefore = v === 'before';
+				set('offset_minutes', (sunBefore ? -1 : 1) * Math.abs(f.offset_minutes ?? 0));
+			}}
 		/>
 		<FieldInput
 			field={{ kind: 'choice', name: 'event', label: 'The sun event', options: SUN }}
@@ -239,16 +245,17 @@
 				kind: 'choice',
 				name: 'to',
 				label: 'When it',
+				optional: true,
+				blank: 'turns on or off',
 				options: [
 					{ value: 'true', label: 'turns on' },
-					{ value: 'false', label: 'turns off' },
-					{ value: '', label: 'turns on or off' }
+					{ value: 'false', label: 'turns off' }
 				]
 			}}
 			value={f.to === undefined || f.to === null ? '' : String(f.to)}
 			onchange={(v) => {
 				const next = { ...f };
-				if (v === '') delete next.to;
+				if (v === '' || v === undefined) delete next.to;
 				else next.to = v === 'true';
 				onchange({ ModeChanged: next });
 			}}

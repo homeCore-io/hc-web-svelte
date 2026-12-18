@@ -254,13 +254,10 @@
 		const r = await rotations.save(isNew ? null : id, draft);
 		busy = false;
 		if (typeof r === 'string') return void (note = r);
-		note = 'Saved.';
-		if (isNew) {
-			filled = r.id;
-			leaving = true;
-			await goto(`/settings/rotations/${r.id}`, { replace: true });
-			leaving = false;
-		}
+		// Saved: back to the list, past the leave check.
+		leaving = true;
+		await goto('/settings/rotations');
+		leaving = false;
 	}
 
 	/** JSON with its keys in order, to compare a draft with what's saved. */

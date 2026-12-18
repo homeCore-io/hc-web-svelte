@@ -30,6 +30,7 @@
 	import Pick from './Pick.svelte';
 	import FieldInput from './FieldInput.svelte';
 	import CheckEdit from './CheckEdit.svelte';
+	import { Opened, rowsWhere } from './opened.svelte.js';
 	import Other from './Other.svelte';
 	import AlertPart from './AlertPart.svelte';
 	import PluginStep from '#lib/pluginUi/PluginStep.svelte';
@@ -151,6 +152,29 @@
 		);
 	}
 	const branches = $derived<Json[]>(f.else_if ?? []);
+	// Which checks are open, per list: the If's and each Otherwise-if's
+	// (opened.svelte.ts). A check waiting for its device opens at first.
+	const checksOpen = new Map<string, Opened>();
+	function openOf(key: string, list: Json[]): Opened {
+		let o = checksOpen.get(key);
+		if (!o) {
+			o = new Opened(rowsWhere(list, (c) => !!c && tagOf(c)[1]?.device_id === ''));
+			checksOpen.set(key, o);
+		}
+		return o;
+	}
+	/** An Otherwise-if taken out: the ones after it keep their checks' state. */
+	function dropBranch(i: number) {
+		for (let j = i; j < branches.length; j++) {
+			const next = checksOpen.get(`else-${j + 1}`);
+			if (next) checksOpen.set(`else-${j}`, next);
+			else checksOpen.delete(`else-${j}`);
+		}
+		set(
+			'else_if',
+			branches.filter((_, j) => j !== i)
+		);
+	}
 	const channels = $derived([...new Set(['all', ...ctx.channels])]);
 	const cameras = $derived(
 		ctx.devices
@@ -161,6 +185,7 @@
 </script>
 
 {#snippet checks(
+	key: string,
 	list: Json[] | undefined,
 	onlist: (l: Json[]) => void,
 	script: string,
@@ -175,18 +200,27 @@
 			>
 		</label>
 	{:else}
+		{@const opened = openOf(key, list)}
 		<div class="checks">
 			{#each list as c, i (i)}
 				<CheckEdit
 					value={c}
 					kinds={allowed}
-					open={c && tagOf(c)[1].device_id === ''}
+					bind:open={() => opened.has(i), (on) => opened.set(i, on)}
 					onchange={(v) => onlist(list.map((x, j) => (j === i ? v : x)))}
-					onremove={() => onlist(list.filter((_, j) => j !== i))}
+					onremove={() => {
+						opened.removed(i);
+						onlist(list.filter((_, j) => j !== i));
+					}}
 				/>
 			{/each}
-			<button type="button" class="add" onclick={() => onlist([...list, newCheck('device')])}
-				>{list.length ? '+ And' : '+ What it asks'}</button
+			<button
+				type="button"
+				class="add"
+				onclick={() => {
+					opened.set(list.length, true);
+					onlist([...list, newCheck('device')]);
+				}}>{list.length ? '+ And' : '+ What it asks'}</button
 			>
 		</div>
 	{/if}
@@ -455,6 +489,7 @@
 		<div class="branch">
 			<strong>If</strong>
 			{@render checks(
+				'if',
 				asked,
 				(l) => ask(l),
 				typeof f.condition === 'string' ? f.condition : '',
@@ -464,17 +499,12 @@
 			<StepList steps={f.then_actions ?? []} onchange={(l) => set('then_actions', l)} />
 			{#each branches as b, i (i)}
 				<strong
-					>Otherwise, if <button
-						type="button"
-						class="link"
-						onclick={() =>
-							set(
-								'else_if',
-								branches.filter((_, j) => j !== i)
-							)}>take out</button
+					>Otherwise, if <button type="button" class="link" onclick={() => dropBranch(i)}
+						>take out</button
 					></strong
 				>
 				{@render checks(
+					`else-${i}`,
 					ifChecks(b.condition),
 					(l) => ask(l, 'condition', i),
 					typeof b.condition === 'string' ? b.condition : '',

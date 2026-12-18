@@ -176,7 +176,8 @@
 			saving = false;
 			if (!trouble) {
 				await devices.refresh(id);
-				void open(`?h=${encodeURIComponent(id)}`);
+				// On a phone the form is its own screen: saved, back to the list.
+				void open(wide.current ? `?h=${encodeURIComponent(id)}` : '');
 			}
 			return;
 		}
@@ -193,6 +194,7 @@
 			await devices.refresh(id);
 			const fresh = devices.byId[id];
 			if (fresh) form.load(valuesOf(form.descriptor, valuesFrom(kind.type, fresh.attributes)));
+			if (!wide.current) void open('');
 		}
 	}
 	function discard() {

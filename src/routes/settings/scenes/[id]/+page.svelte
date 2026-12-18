@@ -3,6 +3,15 @@
 	be — or take how they are now — try it, and save. Running it sets each
 	device listed; anything not listed is left alone.
 -->
+<script lang="ts" module>
+	/** What Copy hands the new scene: this scene as it was on screen. */
+	let copied: {
+		from: string;
+		name: string;
+		states: Record<string, Record<string, unknown>>;
+	} | null = null;
+</script>
+
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { page } from '$app/state';
@@ -21,7 +30,9 @@
 	import { kindOf } from '#lib/card.js';
 	import {
 		asSettings,
+		FIRST,
 		asSteps,
+		copyName,
 		describeState,
 		differ,
 		isSteps,
@@ -55,17 +66,42 @@
 	let name = $state('');
 	let states = $state<Record<string, Record<string, unknown>>>({});
 	let loadedFor = $state<string | null>(null);
+	// A copy (?from=id): the scene it copies, as it was on screen when
+	// Copy was pressed (copied), else as saved.
+	const from = $derived(isNew ? page.url.searchParams.get('from') : null);
+	const source = $derived(from === null ? undefined : scenes.list.find((s) => s.id === from));
 	// Load the scene once it's known; don't overwrite edits when it changes.
 	$effect(() => {
-		const key = isNew ? 'new' : scene?.id;
+		const key = isNew ? (from === null ? 'new' : source && `copy:${from}`) : scene?.id;
 		if (key === undefined || key === loadedFor) return;
 		untrack(() => {
-			name = scene?.name ?? '';
-			states = $state.snapshot((scene?.states ?? {}) as Record<string, Record<string, unknown>>);
+			// Nothing said or opened for the last scene shown here carries over.
+			note = null;
+			more = {};
+			if (source) {
+				const had = copied?.from === source.id ? copied : undefined;
+				name = copyName(
+					had?.name ?? source.name,
+					scenes.list.map((s) => s.name)
+				);
+				states = had?.states ?? $state.snapshot(source.states ?? {});
+				copied = null;
+			} else {
+				name = scene?.name ?? '';
+				states = $state.snapshot((scene?.states ?? {}) as Record<string, Record<string, unknown>>);
+			}
 			loadedFor = key;
 		});
 	});
-	const title = $derived(isNew ? 'New scene' : (scene?.name ?? 'Scene'));
+	/** Make a new scene from this one, edits not yet saved included; this one stays as saved. */
+	function copy() {
+		if (!scene) return;
+		copied = { from: scene.id, name, states: $state.snapshot(states) };
+		void goto(`/settings/scenes/new?from=${encodeURIComponent(scene.id)}`);
+	}
+	const title = $derived(
+		isNew ? (source ? `Copy of ${source.name}` : 'New scene') : (scene?.name ?? 'Scene')
+	);
 	$effect(() => heading.show(title, { href: '/settings/scenes', label: 'Scenes' }));
 
 	// ---- the devices to choose from, by room ----
@@ -97,6 +133,12 @@
 			.sort((a, b) => (a.d ? displayName(a.d) : a.id).localeCompare(b.d ? displayName(b.d) : b.id))
 	);
 
+	/** Out of the scene, by id: a device gone from homeCore too. */
+	function takeOut(did: string) {
+		const next = { ...states };
+		delete next[did];
+		states = next;
+	}
 	function toggle(d: CoreDevice) {
 		const next = { ...states };
 		if (next[d.device_id]) delete next[d.device_id];
@@ -157,7 +199,15 @@
 		for (const did of Object.keys(states)) {
 			const d = devices.byId[did];
 			// Steps are what to do, not how it is: they stay.
-			next[did] = d && !isSteps(states[did]!) ? stateNow(d) : states[did]!;
+			// Its first few settings, and any other it already sets, as they are now.
+			const had = states[did]!;
+			next[did] =
+				d && !isSteps(had)
+					? stateNow(
+							d,
+							settingsOf(d, Infinity).filter((s, i) => i < FIRST || s.attr in had)
+						)
+					: had;
 		}
 		states = next;
 	}
@@ -170,17 +220,20 @@
 		if (why) return void (note = why);
 		busy = true;
 		note = null;
-		// As homeCore runs it: an entry's steps one after another.
-		send: for (const [did, st] of Object.entries(states))
+		// As homeCore runs it: an entry's steps one after another. A device
+		// that fails stops its own steps, not the others'.
+		const failed: string[] = [];
+		for (const [did, st] of Object.entries(states))
 			for (const cmd of isSteps(st) ? stepsOf(st) : [st]) {
 				const err = await deviceCall('PATCH', `/devices/${encodeURIComponent(did)}/state`, cmd);
 				if (err) {
-					note = err;
-					break send;
+					const d = devices.byId[did];
+					failed.push(`${d ? displayName(d) : did}: ${err}`);
+					break;
 				}
 			}
 		busy = false;
-		note ??= 'Sent to each device.';
+		note = failed.length ? `Not sent to ${failed.join('; ')}` : 'Sent to each device.';
 	}
 	const dirty = $derived(
 		isNew
@@ -200,14 +253,13 @@
 			}).catch(() => null);
 			busy = false;
 			if (!res?.ok) return void (note = 'homeCore didn’t save it.');
-			const made = (await res.json()) as { id: string };
-			loadedFor = made.id;
-			void goto(`/settings/scenes/${encodeURIComponent(made.id)}`, { replace: true });
-			note = 'Saved.';
+			// Saved: back to the list, where it now is.
+			void goto('/settings/scenes');
 			return;
 		}
-		note = (await deviceCall('PUT', `/scenes/${encodeURIComponent(id)}`, body)) ?? 'Saved.';
+		note = await deviceCall('PUT', `/scenes/${encodeURIComponent(id)}`, body);
 		busy = false;
+		if (note === null) void goto('/settings/scenes');
 	}
 	async function remove() {
 		if (!scene) return;
@@ -226,6 +278,8 @@
 
 {#if !session.can('scenes:write')}
 	<p class="quiet">Scenes are for people who may change the house.</p>
+{:else if isNew && from !== null && !source}
+	<p class="quiet">{scenes.list.length ? 'There is no such scene to copy.' : 'Loading…'}</p>
 {:else if !isNew && !scene && loadedFor === null}
 	<p class="quiet">{scenes.list.length ? 'There is no such scene.' : 'Loading…'}</p>
 {:else}
@@ -293,7 +347,7 @@
 							type="button"
 							class="x"
 							aria-label={`Take ${c.d ? displayName(c.d) : c.id} out of the scene`}
-							onclick={() => c.d && toggle(c.d)}><X size={16} /></button
+							onclick={() => takeOut(c.id)}><X size={16} /></button
 						>
 					</div>
 					{#if c.d && !runsScene(c.d) && commandsOf(c.d).length}
@@ -396,6 +450,12 @@
 											onclick={() => put(c.id, s.attr, false)}>Off</button
 										>
 									</div>
+									{#if s.attr !== 'on' && s.attr in st}<button
+											type="button"
+											class="leave"
+											aria-label={`Leave ${s.label} as it is`}
+											onclick={() => drop(c.id, s.attr)}>Leave</button
+										>{/if}
 								{:else if s.kind === 'range'}
 									<!-- In the person's units, kept in the schema's: 70 °F set as 21.111 °C. -->
 									{@const r = shownRange(s, s.unit)}
@@ -538,6 +598,7 @@
 			{/each}
 			{#if scene}
 				<div class="foot">
+					<button type="button" class="ghost" disabled={busy} onclick={copy}>Copy…</button>
 					<button type="button" class="danger" onclick={remove}>Delete…</button>
 				</div>
 			{/if}
@@ -852,6 +913,9 @@
 		align-self: flex-start;
 	}
 	.foot {
+		display: flex;
+		gap: var(--space-2);
+		flex-wrap: wrap;
 		padding-top: var(--space-3);
 		border-top: 1px solid var(--line);
 	}

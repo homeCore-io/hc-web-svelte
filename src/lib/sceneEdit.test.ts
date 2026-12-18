@@ -1,6 +1,7 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
 	asSettings,
+	copyName,
 	asSteps,
 	describeState,
 	unfinished,
@@ -201,6 +202,19 @@ it('takes a light’s colour, or its white, whichever it shows', () => {
 	expect(stateNow(colourLight('ct'))).toEqual({ on: true, brightness_pct: 60, color_temp: 2700 });
 });
 
+it('takes an off colour light as off, its colour not with it', () => {
+	const d = colourLight('xy');
+	d.attributes.on = false;
+	expect(stateNow(d)).toEqual({ on: false });
+});
+
+it('won’t keep an entry that sets nothing', () => {
+	const of = () => colourLight('xy');
+	expect(unfinished({ 'hue.lamp': {} }, of, (d) => d.name)).toBe(
+		'Lamp: choose something for it to set'
+	);
+});
+
 it('says a colour by its name', () => {
 	const d = colourLight('xy');
 	expect(describeState(stateNow(d), settingsOf(d, Infinity))).toBe('on · 60 % · red');
@@ -229,4 +243,13 @@ it('takes a plugin’s scene that can be run, and no other', () => {
 	expect(runsScene(hueScene)).toBe(true);
 	expect(sceneable(hueScene)).toBe(true);
 	expect(sceneable(mute)).toBe(false);
+});
+
+describe('a scene’s copy', () => {
+	it('is named after it, numbered while that name is taken', () => {
+		expect(copyName('Movie night', ['Movie night'])).toBe('Movie night copy');
+		expect(copyName('Movie night', ['Movie night', 'movie night COPY'])).toBe('Movie night copy 2');
+		expect(copyName(' Dinner ', ['Dinner copy', 'Dinner copy 2'])).toBe('Dinner copy 3');
+		expect(copyName('', [])).toBe('Scene copy');
+	});
 });

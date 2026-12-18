@@ -25,6 +25,8 @@
 	import { same } from '#lib/ruleDraft.js';
 	import { provideHouse } from './house.svelte.js';
 	import Words from './Words.svelte';
+	import { untrack } from 'svelte';
+	import { Opened, rowsWhere } from './opened.svelte.js';
 	import WhenEdit from './WhenEdit.svelte';
 	import CheckEdit from './CheckEdit.svelte';
 	import StepList from './StepList.svelte';
@@ -79,6 +81,11 @@
 	let adding = $state<'when' | 'check' | null>(null);
 	const whens = $derived(whensOf(draft));
 	const setWhens = (list: Json[]) => (draft = withWhens(draft, list));
+	// Open at first: the parts still waiting for their device. After that a
+	// part opens when added or pressed, and only closing it closes it.
+	const needsDevice = (x: Json) => !!x && tagOf(x)[1]?.device_id === '';
+	const whenOpen = new Opened(untrack(() => rowsWhere(whens, needsDevice)));
+	const checkOpen = new Opened(untrack(() => rowsWhere(draft.conditions ?? [], needsDevice)));
 	const words = $derived(sentence(house, draft));
 	const steps = $derived((draft.actions ?? []).map((a) => a.action));
 	const enabled = $derived((draft.actions ?? []).map((a) => a.enabled !== false));
@@ -141,10 +148,8 @@
 	const showVisual = () => readJson() && (tab = 'visual');
 
 	// ---- More (E7) ----
-	let moreOpen = $state(false);
-	$effect(() => {
-		if (moreOf(draft).length > 0) moreOpen = true;
-	});
+	// Open at first when the rule uses any of it; after that, as left.
+	let moreOpen = $state(untrack(() => moreOf(draft).length > 0));
 	const runMode = $derived(tagOf(draft.run_mode ?? 'Parallel'));
 
 	// ---- test ----
@@ -278,9 +283,14 @@
 				<WhenEdit
 					value={w}
 					badge={whenMark?.(w, i)}
-					open={i === whens.length - 1 && tagOf(w)[1].device_id === ''}
+					bind:open={() => whenOpen.has(i), (on) => whenOpen.set(i, on)}
 					onchange={(v) => setWhens(whens.map((x, j) => (j === i ? v : x)))}
-					onremove={whens.length > 1 ? () => setWhens(whens.filter((_, j) => j !== i)) : undefined}
+					onremove={whens.length > 1
+						? () => {
+								whenOpen.removed(i);
+								setWhens(whens.filter((_, j) => j !== i));
+							}
+						: undefined}
 				/>
 			{/each}
 			{#if features.triggers}
@@ -289,6 +299,7 @@
 						kinds={offered(WHEN_KINDS, features)}
 						label="What starts it"
 						onpick={(k) => {
+							whenOpen.set(whens.length, true);
 							setWhens([...whens, newWhen(k)]);
 							adding = null;
 						}}
@@ -306,14 +317,16 @@
 			{#each draft.conditions ?? [] as c, i (i)}
 				<CheckEdit
 					value={c}
-					open={tagOf(c)[1].device_id === ''}
+					bind:open={() => checkOpen.has(i), (on) => checkOpen.set(i, on)}
 					onchange={(v) =>
 						(draft = {
 							...draft,
 							conditions: (draft.conditions ?? []).map((x, j) => (j === i ? v : x))
 						})}
-					onremove={() =>
-						(draft = { ...draft, conditions: (draft.conditions ?? []).filter((_, j) => j !== i) })}
+					onremove={() => {
+						checkOpen.removed(i);
+						draft = { ...draft, conditions: (draft.conditions ?? []).filter((_, j) => j !== i) };
+					}}
 				/>
 			{/each}
 			{#if adding === 'check'}
@@ -321,6 +334,7 @@
 					kinds={offered(CHECK_KINDS, features)}
 					label="What to check"
 					onpick={(k) => {
+						checkOpen.set((draft.conditions ?? []).length, true);
 						draft = { ...draft, conditions: [...(draft.conditions ?? []), newCheck(k)] };
 						adding = null;
 					}}

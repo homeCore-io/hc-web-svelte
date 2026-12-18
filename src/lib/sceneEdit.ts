@@ -266,3 +266,14 @@ export function unfinished(
 	}
 	return null;
 }
+
+/**
+ * The name a copy of `name` starts with: "Movie night copy", then
+ * "Movie night copy 2" and on while one of `taken` (any case) has it.
+ */
+export function copyName(name: string, taken: readonly string[]): string {
+	const base = `${name.trim() || 'Scene'} copy`;
+	const used = new Set(taken.map((t) => t.trim().toLowerCase()));
+	if (!used.has(base.toLowerCase())) return base;
+	for (let n = 2; ; n++) if (!used.has(`${base} ${n}`.toLowerCase())) return `${base} ${n}`;
+}

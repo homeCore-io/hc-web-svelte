@@ -1,6 +1,7 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
 	asSettings,
+	copyName,
 	asSteps,
 	describeState,
 	unfinished,
@@ -229,4 +230,13 @@ it('takes a plugin’s scene that can be run, and no other', () => {
 	expect(runsScene(hueScene)).toBe(true);
 	expect(sceneable(hueScene)).toBe(true);
 	expect(sceneable(mute)).toBe(false);
+});
+
+describe('a scene’s copy', () => {
+	it('is named after it, numbered while that name is taken', () => {
+		expect(copyName('Movie night', ['Movie night'])).toBe('Movie night copy');
+		expect(copyName('Movie night', ['Movie night', 'movie night COPY'])).toBe('Movie night copy 2');
+		expect(copyName(' Dinner ', ['Dinner copy', 'Dinner copy 2'])).toBe('Dinner copy 3');
+		expect(copyName('', [])).toBe('Scene copy');
+	});
 });

@@ -8,6 +8,7 @@
 	import KindPicker from './KindPicker.svelte';
 	import { STEP_KINDS, newStep, offered, type StepKind } from '#lib/ruleEdit.js';
 	import { editor } from './context.js';
+	import { Opened } from './opened.svelte.js';
 
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	type Json = any;
@@ -31,18 +32,19 @@
 
 	const ctx = editor();
 	let adding = $state(false);
-	let opened = $state<number | null>(untrack(() => openFirst) ? 0 : null);
+	// Each step stays open or closed as it was left; a new one opens.
+	const opened = new Opened(untrack(() => openFirst) ? [0] : []);
 
 	const move = (i: number, by: number) => {
 		const next = [...steps];
 		const [x] = next.splice(i, 1);
 		next.splice(i + by, 0, x);
+		opened.moved(i, by);
 		onchange(next);
-		opened = null;
 	};
 	function add(kind: StepKind) {
+		opened.set(steps.length, true);
 		onchange([...steps, newStep(kind, ctx.scenes[0]?.id ?? '')]);
-		opened = steps.length;
 		adding = false;
 	}
 </script>
@@ -52,11 +54,14 @@
 		<StepEdit
 			value={s}
 			number={i + 1}
-			open={opened === i}
+			bind:open={() => opened.has(i), (on) => opened.set(i, on)}
 			off={enabled ? enabled[i] === false : false}
 			ontoggle={onenabled ? (on) => onenabled(i, on) : undefined}
 			onchange={(v) => onchange(steps.map((x, j) => (j === i ? v : x)))}
-			onremove={() => onchange(steps.filter((_, j) => j !== i))}
+			onremove={() => {
+				opened.removed(i);
+				onchange(steps.filter((_, j) => j !== i));
+			}}
 			onup={i > 0 ? () => move(i, -1) : undefined}
 			ondown={i < steps.length - 1 ? () => move(i, 1) : undefined}
 		/>

@@ -163,6 +163,44 @@ test('a rotation step with no rotation stops the save', () => {
 	expect(problemsOf(r, () => true)).toContain('A step still needs its rotation chosen.');
 });
 
+test('an empty otherwise-if, a scene not chosen, a by-mode row not set: each stops the save', () => {
+	const rule = (action: unknown) =>
+		({
+			id: 'r',
+			name: 'R',
+			enabled: true,
+			trigger: 'ManualTrigger',
+			conditions: [],
+			actions: [{ enabled: true, action }]
+		}) as unknown as Rule;
+	const ok = () => true;
+	const elseIf = {
+		Conditional: {
+			condition: 'x > 1',
+			then_actions: [],
+			else_if: [{ condition: '', actions: [] }]
+		}
+	};
+	expect(problemsOf(rule(elseIf), ok)).toContain('An if/otherwise doesn’t ask anything yet.');
+	expect(
+		problemsOf(rule({ ActivateScenePerMode: { modes: [], default_scene_id: '' } }), ok)
+	).toContain('A step still needs its scene chosen.');
+	expect(
+		problemsOf(
+			rule({ SetDeviceStatePerMode: { device_id: 'a', modes: [{ mode: 'm', state: undefined }] } }),
+			ok
+		)
+	).toContain('A by-mode step still needs what to set for each mode.');
+	expect(
+		problemsOf(
+			rule({
+				SetDeviceStatePerMode: { device_id: 'a', modes: [{ mode: 'm', state: { on: true } }] }
+			}),
+			ok
+		)
+	).toEqual([]);
+});
+
 describe('a long list of commands, grouped', () => {
 	test('what plays comes first, settings last', () => {
 		const speaker = {

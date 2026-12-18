@@ -25,6 +25,11 @@ export class Opened {
 		this.#open = next;
 	}
 
+	/** Start again: these rows open, the rest closed. */
+	reset(open: Iterable<number> = []): void {
+		this.#open = new Set(open);
+	}
+
 	/** Row `i` was taken out: the rows after it move up one. */
 	removed(i: number): void {
 		this.#open = new Set([...this.#open].filter((j) => j !== i).map((j) => (j > i ? j - 1 : j)));

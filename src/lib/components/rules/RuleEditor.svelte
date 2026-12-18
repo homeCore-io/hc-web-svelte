@@ -26,6 +26,7 @@
 	import { provideHouse } from './house.svelte.js';
 	import Words from './Words.svelte';
 	import { untrack } from 'svelte';
+	import { ask } from '#lib/confirm.svelte.js';
 	import { Opened, rowsWhere } from './opened.svelte.js';
 	import WhenEdit from './WhenEdit.svelte';
 	import CheckEdit from './CheckEdit.svelte';
@@ -96,16 +97,16 @@
 	};
 	function setSteps(list: Json[]) {
 		const before = draft.actions ?? [];
-		// A step keeps its on/off as it moves; a new one is on.
+		// A step keeps its on/off as it moves; a new one is on. A step is
+		// found by itself (a step that is just a word, like "ExitRule", by
+		// its place), else by its place when the list kept its length.
+		const by = (action: Json, i: number) =>
+			(typeof action === 'object' && action !== null
+				? before.find((b) => b.action === action)
+				: undefined) ?? (list.length === before.length ? before[i] : undefined);
 		draft = {
 			...draft,
-			actions: list.map((action, i) => ({
-				enabled:
-					before.find((b) => b.action === action)?.enabled ??
-					(list.length === before.length ? before[i]?.enabled : undefined) ??
-					true,
-				action
-			}))
+			actions: list.map((action, i) => ({ enabled: by(action, i)?.enabled !== false, action }))
 		};
 	}
 	const setEnabled = (i: number, on: boolean) =>
@@ -130,26 +131,69 @@
 		jsonError = null;
 		tab = 'json';
 	}
-	function readJson(): boolean {
+	/** The JSON as a rule, or what's wrong with it. */
+	function parseJson(): Rule | string {
+		let parsed: unknown;
 		try {
-			const parsed = JSON.parse(jsonText);
-			if (!parsed || typeof parsed !== 'object' || !('trigger' in parsed)) {
-				jsonError = 'A rule needs at least a name and a trigger.';
-				return false;
-			}
-			draft = { ...parsed, id: draft.id };
-			jsonError = null;
-			return true;
+			parsed = JSON.parse(jsonText);
 		} catch (e) {
-			jsonError = `That isn’t JSON yet: ${(e as Error).message}`;
-			return false;
+			return `That isn’t JSON yet: ${(e as Error).message}`;
+		}
+		if (
+			!parsed ||
+			typeof parsed !== 'object' ||
+			Array.isArray(parsed) ||
+			typeof (parsed as Json).name !== 'string' ||
+			!('trigger' in parsed)
+		)
+			return 'A rule needs at least a name (in words) and a trigger.';
+		return { ...(parsed as Rule), id: draft.id };
+	}
+	function readJson(): boolean {
+		const r = parseJson();
+		if (typeof r === 'string') return (void (jsonError = r), false);
+		draft = r;
+		jsonError = null;
+		return true;
+	}
+	/** As it's typed: a draft that reads is the draft, so Save and Discard know of it. */
+	function typed(text: string) {
+		jsonText = text;
+		const r = parseJson();
+		if (typeof r !== 'string') {
+			draft = r;
+			jsonError = null;
 		}
 	}
-	const showVisual = () => readJson() && (tab = 'visual');
+	/** Typed text that doesn't read yet: unsaved, though the draft can't show it. */
+	const unread = $derived(tab === 'json' && typeof parseJson() === 'string');
+	function showVisual() {
+		if (tab === 'visual' || !readJson()) return;
+		// Rows were counted on the old draft: start them afresh on this one.
+		whenOpen.reset(rowsWhere(whens, needsDevice));
+		checkOpen.reset(rowsWhere(draft.conditions ?? [], needsDevice));
+		visualGen++;
+		tab = 'visual';
+	}
+	let visualGen = $state(0);
+	async function discard() {
+		if (
+			unread &&
+			!(await ask({
+				title: 'Discard your changes?',
+				lost: ['The JSON you typed, which doesn’t read as a rule yet.'],
+				go: 'Discard',
+				danger: true
+			}))
+		)
+			return;
+		ondiscard();
+	}
 
 	// ---- More (E7) ----
 	// Open at first when the rule uses any of it; after that, as left.
-	let moreOpen = $state(untrack(() => moreOf(draft).length > 0));
+	const usesMore = (r: Rule) => moreOf(r).length > 0 || !!r.priority || !!r.tags?.length;
+	let moreOpen = $state(untrack(() => usesMore(draft)));
 	const runMode = $derived(tagOf(draft.run_mode ?? 'Parallel'));
 
 	// ---- test ----
@@ -222,10 +266,10 @@
 		<button type="button" class="plain" disabled={testing} onclick={runTest}
 			>{testing ? 'Testing…' : 'Test'}</button
 		>
-		<button type="button" class="plain" disabled={busy} onclick={ondiscard}
-			>{changed ? 'Discard' : 'Close'}</button
+		<button type="button" class="plain" disabled={busy} onclick={discard}
+			>{changed || unread ? 'Discard' : 'Close'}</button
 		>
-		<button type="button" class="go" disabled={busy || !changed} onclick={save}
+		<button type="button" class="go" disabled={busy || !(changed || unread)} onclick={save}
 			>{busy ? 'Saving…' : 'Save'}</button
 		>
 	</div>
@@ -263,241 +307,248 @@
 			<span
 				>The rule as homeCore stores it. Anything the visual editor can’t draw is kept as written.</span
 			>
-			<textarea rows="24" spellcheck="false" bind:value={jsonText}></textarea>
+			<textarea
+				rows="24"
+				spellcheck="false"
+				value={jsonText}
+				oninput={(e) => typed(e.currentTarget.value)}></textarea>
 			{#if jsonError}<em class="bad">{jsonError}</em>{/if}
 		</label>
-	{:else}
-		<label class="name">
-			<span>Name</span>
-			<input
-				value={draft.name}
-				placeholder="What it’s for"
-				oninput={(e) => (draft = { ...draft, name: e.currentTarget.value })}
-			/>
-		</label>
-		<p class="sentence"><Words {words} /></p>
-
-		<section class="part">
-			<h2>When</h2>
-			{#each whens as w, i (i)}
-				<WhenEdit
-					value={w}
-					badge={whenMark?.(w, i)}
-					bind:open={() => whenOpen.has(i), (on) => whenOpen.set(i, on)}
-					onchange={(v) => setWhens(whens.map((x, j) => (j === i ? v : x)))}
-					onremove={whens.length > 1
-						? () => {
-								whenOpen.removed(i);
-								setWhens(whens.filter((_, j) => j !== i));
-							}
-						: undefined}
+	{:else}{#key visualGen}
+			<label class="name">
+				<span>Name</span>
+				<input
+					value={draft.name}
+					placeholder="What it’s for"
+					oninput={(e) => (draft = { ...draft, name: e.currentTarget.value })}
 				/>
-			{/each}
-			{#if features.triggers}
-				{#if adding === 'when'}
+			</label>
+			<p class="sentence"><Words {words} /></p>
+
+			<section class="part">
+				<h2>When</h2>
+				{#each whens as w, i (i)}
+					<WhenEdit
+						value={w}
+						badge={whenMark?.(w, i)}
+						bind:open={() => whenOpen.has(i), (on) => whenOpen.set(i, on)}
+						onchange={(v) => setWhens(whens.map((x, j) => (j === i ? v : x)))}
+						onremove={whens.length > 1
+							? () => {
+									whenOpen.removed(i);
+									setWhens(whens.filter((_, j) => j !== i));
+								}
+							: undefined}
+					/>
+				{/each}
+				{#if features.triggers}
+					{#if adding === 'when'}
+						<KindPicker
+							kinds={offered(WHEN_KINDS, features)}
+							label="What starts it"
+							onpick={(k) => {
+								whenOpen.set(whens.length, true);
+								setWhens([...whens, newWhen(k)]);
+								adding = null;
+							}}
+							oncancel={() => (adding = null)}
+						/>
+					{:else}
+						<button type="button" class="add" onclick={() => (adding = 'when')}>+ Or when…</button>
+					{/if}
+				{/if}
+				{#if whenHint}<p class="hint">{whenHint}</p>{/if}
+			</section>
+
+			<section class="part">
+				<h2>Only if <span>(checked at that moment)</span></h2>
+				{#each draft.conditions ?? [] as c, i (i)}
+					<CheckEdit
+						value={c}
+						bind:open={() => checkOpen.has(i), (on) => checkOpen.set(i, on)}
+						onchange={(v) =>
+							(draft = {
+								...draft,
+								conditions: (draft.conditions ?? []).map((x, j) => (j === i ? v : x))
+							})}
+						onremove={() => {
+							checkOpen.removed(i);
+							draft = { ...draft, conditions: (draft.conditions ?? []).filter((_, j) => j !== i) };
+						}}
+					/>
+				{/each}
+				{#if adding === 'check'}
 					<KindPicker
-						kinds={offered(WHEN_KINDS, features)}
-						label="What starts it"
+						kinds={offered(CHECK_KINDS, features)}
+						label="What to check"
 						onpick={(k) => {
-							whenOpen.set(whens.length, true);
-							setWhens([...whens, newWhen(k)]);
+							checkOpen.set((draft.conditions ?? []).length, true);
+							draft = { ...draft, conditions: [...(draft.conditions ?? []), newCheck(k)] };
 							adding = null;
 						}}
 						oncancel={() => (adding = null)}
 					/>
 				{:else}
-					<button type="button" class="add" onclick={() => (adding = 'when')}>+ Or when…</button>
+					<button type="button" class="add" onclick={() => (adding = 'check')}>+ Add a check</button
+					>
 				{/if}
-			{/if}
-			{#if whenHint}<p class="hint">{whenHint}</p>{/if}
-		</section>
+			</section>
 
-		<section class="part">
-			<h2>Only if <span>(checked at that moment)</span></h2>
-			{#each draft.conditions ?? [] as c, i (i)}
-				<CheckEdit
-					value={c}
-					bind:open={() => checkOpen.has(i), (on) => checkOpen.set(i, on)}
-					onchange={(v) =>
-						(draft = {
-							...draft,
-							conditions: (draft.conditions ?? []).map((x, j) => (j === i ? v : x))
-						})}
-					onremove={() => {
-						checkOpen.removed(i);
-						draft = { ...draft, conditions: (draft.conditions ?? []).filter((_, j) => j !== i) };
-					}}
-				/>
-			{/each}
-			{#if adding === 'check'}
-				<KindPicker
-					kinds={offered(CHECK_KINDS, features)}
-					label="What to check"
-					onpick={(k) => {
-						checkOpen.set((draft.conditions ?? []).length, true);
-						draft = { ...draft, conditions: [...(draft.conditions ?? []), newCheck(k)] };
-						adding = null;
-					}}
-					oncancel={() => (adding = null)}
-				/>
-			{:else}
-				<button type="button" class="add" onclick={() => (adding = 'check')}>+ Add a check</button>
-			{/if}
-		</section>
-
-		<section class="part">
-			<h2>Do</h2>
-			{#if starters && steps.length === 0}
-				{@render starters(startWith)}
-			{:else}
-				<StepList
-					{steps}
-					{enabled}
-					openFirst={started}
-					onchange={setSteps}
-					onenabled={setEnabled}
-				/>
-			{/if}
-		</section>
-
-		<details class="more" bind:open={moreOpen}>
-			<summary>More: if it runs again while running, rests, priority, logging, expressions</summary>
-			{#if moreOf(draft).length === 0}<p class="quiet">
-					None set. A rule that uses any of these opens with this section open.
-				</p>{/if}
-			<div class="fields">
-				<FieldInput
-					field={{
-						kind: 'choice',
-						name: 'run',
-						label: 'If it starts again while running',
-						options: [
-							{ value: 'Parallel', label: 'run both' },
-							{ value: 'Single', label: 'skip the new one' },
-							{ value: 'Restart', label: 'start over' },
-							{ value: 'Queued', label: 'queue it' }
-						]
-					}}
-					value={runMode[0]}
-					onchange={(v) =>
-						setField(
-							'run_mode',
-							v === 'Parallel' ? undefined : v === 'Queued' ? { Queued: { max_queue: 10 } } : v
-						)}
-				/>
-				{#if runMode[0] === 'Queued'}
-					<FieldInput
-						field={{ kind: 'number', name: 'q', label: 'Queue at most', min: 1 }}
-						value={runMode[1].max_queue ?? 10}
-						onchange={(v) => setField('run_mode', { Queued: { max_queue: Number(v) } })}
+			<section class="part">
+				<h2>Do</h2>
+				{#if starters && steps.length === 0}
+					{@render starters(startWith)}
+				{:else}
+					<StepList
+						{steps}
+						{enabled}
+						openFirst={started}
+						onchange={setSteps}
+						onenabled={setEnabled}
 					/>
 				{/if}
-				<FieldInput
-					field={{
-						kind: 'duration',
-						name: 'cooldown_secs',
-						label: 'Rest after running',
-						optional: true
-					}}
-					value={draft.cooldown_secs}
-					onchange={(v) => setField('cooldown_secs', v || undefined)}
-				/>
-				<FieldInput
-					field={{
-						kind: 'number',
-						name: 'priority',
-						label: 'Priority (higher first)',
-						min: -1000,
-						max: 1000
-					}}
-					value={draft.priority ?? 0}
-					onchange={(v) => setField('priority', Number(v) || 0)}
-				/>
-				<FieldInput
-					field={{ kind: 'text', name: 'tags', label: 'Tags, with commas', optional: true }}
-					value={(draft.tags ?? []).join(', ')}
-					onchange={(v) =>
-						(draft = {
-							...draft,
-							tags: String(v ?? '')
-								.split(',')
-								.map((t) => t.trim().toLowerCase())
-								.filter(Boolean)
-						})}
-				/>
-				<FieldInput
-					field={{ kind: 'bool', name: 'log_events', label: 'Log when its moment comes' }}
-					value={draft.log_events}
-					onchange={(v) => setField('log_events', v || undefined)}
-				/>
-				<FieldInput
-					field={{ kind: 'bool', name: 'log_triggers', label: 'Log each time it starts' }}
-					value={draft.log_triggers}
-					onchange={(v) => setField('log_triggers', v || undefined)}
-				/>
-				<FieldInput
-					field={{ kind: 'bool', name: 'log_actions', label: 'Log what it does' }}
-					value={draft.log_actions}
-					onchange={(v) => setField('log_actions', v || undefined)}
-				/>
-				<FieldInput
-					field={{
-						kind: 'text',
-						name: 'required_expression',
-						label: 'Only while (a script)',
-						optional: true,
-						long: true
-					}}
-					value={draft.required_expression}
-					onchange={(v) => setField('required_expression', v)}
-				/>
-				{#if draft.required_expression}
+			</section>
+
+			<details class="more" bind:open={moreOpen}>
+				<summary
+					>More: if it runs again while running, rests, priority, logging, expressions</summary
+				>
+				{#if !usesMore(draft)}<p class="quiet">
+						None set. A rule that uses any of these opens with this section open.
+					</p>{/if}
+				<div class="fields">
 					<FieldInput
 						field={{
-							kind: 'bool',
-							name: 'cancel_on_false',
-							label: 'Stop what it’s doing when that stops being true'
+							kind: 'choice',
+							name: 'run',
+							label: 'If it starts again while running',
+							options: [
+								{ value: 'Parallel', label: 'run both' },
+								{ value: 'Single', label: 'skip the new one' },
+								{ value: 'Restart', label: 'start over' },
+								{ value: 'Queued', label: 'queue it' }
+							]
 						}}
-						value={draft.cancel_on_false}
-						onchange={(v) => setField('cancel_on_false', v || undefined)}
+						value={runMode[0]}
+						onchange={(v) =>
+							setField(
+								'run_mode',
+								v === 'Parallel' ? undefined : v === 'Queued' ? { Queued: { max_queue: 10 } } : v
+							)}
 					/>
-				{/if}
-				<FieldInput
-					field={{
-						kind: 'text',
-						name: 'trigger_condition',
-						label: 'Only when its moment also has (a script)',
-						optional: true,
-						long: true
-					}}
-					value={draft.trigger_condition}
-					onchange={(v) => setField('trigger_condition', v)}
-				/>
-				<FieldInput
-					field={{
-						kind: 'text',
-						name: 'trigger_label',
-						label: 'Name for its moment, read by scripts as trigger_label()',
-						optional: true
-					}}
-					value={draft.trigger_label}
-					onchange={(v) => setField('trigger_label', v)}
-				/>
-				<FieldInput
-					field={{
-						kind: 'json',
-						name: 'variables',
-						label: 'Its own values (JSON)',
-						optional: true
-					}}
-					value={draft.variables && Object.keys(draft.variables).length
-						? draft.variables
-						: undefined}
-					onchange={(v) => setField('variables', v)}
-				/>
-			</div>
-		</details>
-	{/if}
+					{#if runMode[0] === 'Queued'}
+						<FieldInput
+							field={{ kind: 'number', name: 'q', label: 'Queue at most', min: 1 }}
+							value={runMode[1].max_queue ?? 10}
+							onchange={(v) => setField('run_mode', { Queued: { max_queue: Number(v) } })}
+						/>
+					{/if}
+					<FieldInput
+						field={{
+							kind: 'duration',
+							name: 'cooldown_secs',
+							label: 'Rest after running',
+							optional: true
+						}}
+						value={draft.cooldown_secs}
+						onchange={(v) => setField('cooldown_secs', v || undefined)}
+					/>
+					<FieldInput
+						field={{
+							kind: 'number',
+							name: 'priority',
+							label: 'Priority (higher first)',
+							min: -1000,
+							max: 1000
+						}}
+						value={draft.priority ?? 0}
+						onchange={(v) => setField('priority', Number(v) || 0)}
+					/>
+					<FieldInput
+						field={{ kind: 'text', name: 'tags', label: 'Tags, with commas', optional: true }}
+						value={(draft.tags ?? []).join(', ')}
+						onchange={(v) =>
+							(draft = {
+								...draft,
+								tags: String(v ?? '')
+									.split(',')
+									.map((t) => t.trim().toLowerCase())
+									.filter(Boolean)
+							})}
+					/>
+					<FieldInput
+						field={{ kind: 'bool', name: 'log_events', label: 'Log when its moment comes' }}
+						value={draft.log_events}
+						onchange={(v) => setField('log_events', v || undefined)}
+					/>
+					<FieldInput
+						field={{ kind: 'bool', name: 'log_triggers', label: 'Log each time it starts' }}
+						value={draft.log_triggers}
+						onchange={(v) => setField('log_triggers', v || undefined)}
+					/>
+					<FieldInput
+						field={{ kind: 'bool', name: 'log_actions', label: 'Log what it does' }}
+						value={draft.log_actions}
+						onchange={(v) => setField('log_actions', v || undefined)}
+					/>
+					<FieldInput
+						field={{
+							kind: 'text',
+							name: 'required_expression',
+							label: 'Only while (a script)',
+							optional: true,
+							long: true
+						}}
+						value={draft.required_expression}
+						onchange={(v) => setField('required_expression', v)}
+					/>
+					{#if draft.required_expression}
+						<FieldInput
+							field={{
+								kind: 'bool',
+								name: 'cancel_on_false',
+								label: 'Stop what it’s doing when that stops being true'
+							}}
+							value={draft.cancel_on_false}
+							onchange={(v) => setField('cancel_on_false', v || undefined)}
+						/>
+					{/if}
+					<FieldInput
+						field={{
+							kind: 'text',
+							name: 'trigger_condition',
+							label: 'Only when its moment also has (a script)',
+							optional: true,
+							long: true
+						}}
+						value={draft.trigger_condition}
+						onchange={(v) => setField('trigger_condition', v)}
+					/>
+					<FieldInput
+						field={{
+							kind: 'text',
+							name: 'trigger_label',
+							label: 'Name for its moment, read by scripts as trigger_label()',
+							optional: true
+						}}
+						value={draft.trigger_label}
+						onchange={(v) => setField('trigger_label', v)}
+					/>
+					<FieldInput
+						field={{
+							kind: 'json',
+							name: 'variables',
+							label: 'Its own values (JSON)',
+							optional: true
+						}}
+						value={draft.variables && Object.keys(draft.variables).length
+							? draft.variables
+							: undefined}
+						onchange={(v) => setField('variables', v)}
+					/>
+				</div>
+			</details>
+		{/key}{/if}
 </div>
 
 <style>

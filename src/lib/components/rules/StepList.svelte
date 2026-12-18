@@ -34,23 +34,36 @@
 	let adding = $state(false);
 	// Each step stays open or closed as it was left; a new one opens.
 	const opened = new Opened(untrack(() => openFirst) ? [0] : []);
+	// Each row's own key, so what's open inside a step (its checks, its
+	// steps) goes with it when it moves. A list changed from outside (the
+	// JSON tab) gets new keys.
+	let made = 0;
+	let ids = $state<number[]>(untrack(() => steps.map(() => made++)));
+	const keys = $derived(ids.length === steps.length ? ids : steps.map(() => made++));
+	$effect.pre(() => {
+		if (keys !== ids) ids = keys;
+	});
 
 	const move = (i: number, by: number) => {
 		const next = [...steps];
 		const [x] = next.splice(i, 1);
 		next.splice(i + by, 0, x);
 		opened.moved(i, by);
+		const k = [...keys];
+		[k[i], k[i + by]] = [k[i + by]!, k[i]!];
+		ids = k;
 		onchange(next);
 	};
 	function add(kind: StepKind) {
 		opened.set(steps.length, true);
+		ids = [...keys, made++];
 		onchange([...steps, newStep(kind, ctx.scenes[0]?.id ?? '')]);
 		adding = false;
 	}
 </script>
 
 <div class="list">
-	{#each steps as s, i (i)}
+	{#each steps as s, i (keys[i])}
 		<StepEdit
 			value={s}
 			number={i + 1}
@@ -60,6 +73,7 @@
 			onchange={(v) => onchange(steps.map((x, j) => (j === i ? v : x)))}
 			onremove={() => {
 				opened.removed(i);
+				ids = keys.filter((_, j) => j !== i);
 				onchange(steps.filter((_, j) => j !== i));
 			}}
 			onup={i > 0 ? () => move(i, -1) : undefined}

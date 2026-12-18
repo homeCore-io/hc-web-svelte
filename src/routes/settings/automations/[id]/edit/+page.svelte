@@ -12,7 +12,7 @@
 	import { live } from '#lib/live.svelte.js';
 	import { ask } from '#lib/confirm.svelte.js';
 	import type { Rule } from '#lib/ruleWords.js';
-	import { loadRules, modeMade, saveRule } from '#lib/ruleAdmin.js';
+	import { createRule, loadRules, modeMade, saveRule } from '#lib/ruleAdmin.js';
 	import { dropDraft, keepDraft, readDraft, same } from '#lib/ruleDraft.js';
 	import RuleEditor from '#lib/components/rules/RuleEditor.svelte';
 	import ReplaceDevice from '#lib/components/ReplaceDevice.svelte';
@@ -34,6 +34,14 @@
 	let gone = $state(false);
 	let busy = $state(false);
 	let note = $state<string | null>(null);
+	/** A draft left on an older version of the rule: offered, not dropped unseen. */
+	let stale = $state<Rule | null>(null);
+	/** Bumped when the draft is replaced from outside: the editor starts afresh on it. */
+	let gen = $state(0);
+	const replace = (r: Rule) => {
+		draft = $state.snapshot(r) as Rule;
+		gen++;
+	};
 
 	onMount(() => {
 		void (async () => {
@@ -47,7 +55,10 @@
 			if (kept && same(kept.base, saved) && !same(kept.draft, saved)) {
 				draft = kept.draft;
 				restored = true;
-			} else draft = $state.snapshot(saved) as Rule;
+			} else {
+				if (kept && !same(kept.draft, kept.base) && !same(kept.draft, saved)) stale = kept.draft;
+				draft = $state.snapshot(saved) as Rule;
+			}
 		})();
 		return live.listen((frame) => {
 			const f = frame as { type: string; rule?: Rule; rule_id?: string };
@@ -69,8 +80,10 @@
 	$effect(() => {
 		if (!draft || !saved) return;
 		const snap = $state.snapshot(draft) as Rule;
-		if (same(snap, saved)) dropDraft(id);
-		else keepDraft(id, { base: saved, draft: snap });
+		// The older draft stays kept until it's used or dropped.
+		if (same(snap, saved)) {
+			if (!stale) dropDraft(id);
+		} else keepDraft(id, { base: saved, draft: snap });
 	});
 
 	async function save() {
@@ -87,11 +100,14 @@
 			if (!yes) return;
 		}
 		busy = true;
-		const res = await saveRule($state.snapshot(draft) as Rule);
+		// Deleted meanwhile: homeCore makes it anew, with a new id.
+		const res = gone
+			? await createRule($state.snapshot(draft) as Rule)
+			: await saveRule($state.snapshot(draft) as Rule);
 		busy = false;
 		if (!res.ok) return void (note = res.error);
 		dropDraft(id);
-		void goto(back);
+		void goto(gone ? `/settings/automations/${encodeURIComponent(res.data.id)}` : back);
 	}
 
 	async function discard() {
@@ -113,7 +129,7 @@
 	let replacing = $state<string | null>(null);
 	function useInstead(id: string, to: string) {
 		if (!draft) return;
-		draft = replaceRemoved($state.snapshot(draft) as Rule, id, to);
+		replace(replaceRemoved($state.snapshot(draft) as Rule, id, to));
 		replacing = null;
 		const d = devices.byId[to];
 		note = `It uses ${d ? displayName(d) : to} now. Save to keep it.`;
@@ -122,7 +138,7 @@
 	function takeTheirs() {
 		if (!theirs) return;
 		saved = theirs;
-		draft = $state.snapshot(theirs) as Rule;
+		replace(theirs);
 		theirs = null;
 		restored = false;
 	}
@@ -140,47 +156,68 @@
 		<a href="/settings/modes">Modes</a>.
 	</p>
 {:else if draft}
-	<RuleEditor bind:draft {saved} {rules} {busy} {note} onsave={save} ondiscard={discard}>
-		{#snippet banner()}
-			{#if restored}
-				<p class="banner lit">
-					This is the draft you left. <button
-						type="button"
-						onclick={() => ((draft = $state.snapshot(saved!) as Rule), (restored = false))}
-						>Start again from the saved rule</button
-					>
-				</p>
-			{/if}
-			{#if theirs}
-				<p class="banner bad">
-					Someone else just saved a change to this rule. Saving yours replaces it.
-					<button type="button" onclick={takeTheirs}>Take theirs instead</button>
-				</p>
-			{/if}
-			{#if gone}<p class="banner bad">Someone deleted this rule while you were changing it.</p>{/if}
-			{#each removed as r (r)}
-				<div class="removed">
-					<p class="banner bad">
-						<span
-							>{removedLabel(r)}. The device was removed, so homeCore turned this automation off
-							until it uses another device.</span
+	{#key gen}<RuleEditor bind:draft {saved} {rules} {busy} {note} onsave={save} ondiscard={discard}>
+			{#snippet banner()}
+				{#if stale}
+					<p class="banner lit">
+						You left a draft of this rule before someone else changed it.
+						<button
+							type="button"
+							onclick={() => {
+								replace(stale!);
+								stale = null;
+							}}>Use your draft</button
 						>
-						{#if replacing !== r}<button type="button" onclick={() => (replacing = r)}
-								>Choose another device</button
-							>{/if}
+						<button
+							type="button"
+							onclick={() => {
+								stale = null;
+								dropDraft(id);
+							}}>Drop it</button
+						>
 					</p>
-					{#if replacing === r}
-						<ReplaceDevice
-							removed={r}
-							help="Every place this automation used it will use the device you choose, and it’s turned on again once no removed device is left. Nothing is kept until you save."
-							onpick={(to) => useInstead(r, to)}
-							oncancel={() => (replacing = null)}
-						/>
-					{/if}
-				</div>
-			{/each}
-		{/snippet}
-	</RuleEditor>
+				{/if}
+				{#if restored}
+					<p class="banner lit">
+						This is the draft you left. <button
+							type="button"
+							onclick={() => (replace(saved!), (restored = false))}
+							>Start again from the saved rule</button
+						>
+					</p>
+				{/if}
+				{#if theirs}
+					<p class="banner bad">
+						Someone else just saved a change to this rule. Saving yours replaces it.
+						<button type="button" onclick={takeTheirs}>Take theirs instead</button>
+					</p>
+				{/if}
+				{#if gone}<p class="banner bad">
+						Someone deleted this rule while you were changing it.
+					</p>{/if}
+				{#each removed as r (r)}
+					<div class="removed">
+						<p class="banner bad">
+							<span
+								>{removedLabel(r)}. The device was removed, so homeCore turned this automation off
+								until it uses another device.</span
+							>
+							{#if replacing !== r}<button type="button" onclick={() => (replacing = r)}
+									>Choose another device</button
+								>{/if}
+						</p>
+						{#if replacing === r}
+							<ReplaceDevice
+								removed={r}
+								help="Every place this automation used it will use the device you choose, and it’s turned on again once no removed device is left. Nothing is kept until you save."
+								onpick={(to) => useInstead(r, to)}
+								oncancel={() => (replacing = null)}
+							/>
+						{/if}
+					</div>
+				{/each}
+			{/snippet}
+		</RuleEditor>{/key}
 {:else}
 	<p class="quiet">Loading…</p>
 {/if}

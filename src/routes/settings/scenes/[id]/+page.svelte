@@ -30,6 +30,7 @@
 	import { kindOf } from '#lib/card.js';
 	import {
 		asSettings,
+		FIRST,
 		asSteps,
 		copyName,
 		describeState,
@@ -74,6 +75,9 @@
 		const key = isNew ? (from === null ? 'new' : source && `copy:${from}`) : scene?.id;
 		if (key === undefined || key === loadedFor) return;
 		untrack(() => {
+			// Nothing said or opened for the last scene shown here carries over.
+			note = null;
+			more = {};
 			if (source) {
 				const had = copied?.from === source.id ? copied : undefined;
 				name = copyName(
@@ -129,6 +133,12 @@
 			.sort((a, b) => (a.d ? displayName(a.d) : a.id).localeCompare(b.d ? displayName(b.d) : b.id))
 	);
 
+	/** Out of the scene, by id: a device gone from homeCore too. */
+	function takeOut(did: string) {
+		const next = { ...states };
+		delete next[did];
+		states = next;
+	}
 	function toggle(d: CoreDevice) {
 		const next = { ...states };
 		if (next[d.device_id]) delete next[d.device_id];
@@ -189,7 +199,15 @@
 		for (const did of Object.keys(states)) {
 			const d = devices.byId[did];
 			// Steps are what to do, not how it is: they stay.
-			next[did] = d && !isSteps(states[did]!) ? stateNow(d) : states[did]!;
+			// Its first few settings, and any other it already sets, as they are now.
+			const had = states[did]!;
+			next[did] =
+				d && !isSteps(had)
+					? stateNow(
+							d,
+							settingsOf(d, Infinity).filter((s, i) => i < FIRST || s.attr in had)
+						)
+					: had;
 		}
 		states = next;
 	}
@@ -202,17 +220,20 @@
 		if (why) return void (note = why);
 		busy = true;
 		note = null;
-		// As homeCore runs it: an entry's steps one after another.
-		send: for (const [did, st] of Object.entries(states))
+		// As homeCore runs it: an entry's steps one after another. A device
+		// that fails stops its own steps, not the others'.
+		const failed: string[] = [];
+		for (const [did, st] of Object.entries(states))
 			for (const cmd of isSteps(st) ? stepsOf(st) : [st]) {
 				const err = await deviceCall('PATCH', `/devices/${encodeURIComponent(did)}/state`, cmd);
 				if (err) {
-					note = err;
-					break send;
+					const d = devices.byId[did];
+					failed.push(`${d ? displayName(d) : did}: ${err}`);
+					break;
 				}
 			}
 		busy = false;
-		note ??= 'Sent to each device.';
+		note = failed.length ? `Not sent to ${failed.join('; ')}` : 'Sent to each device.';
 	}
 	const dirty = $derived(
 		isNew
@@ -257,6 +278,8 @@
 
 {#if !session.can('scenes:write')}
 	<p class="quiet">Scenes are for people who may change the house.</p>
+{:else if isNew && from !== null && !source}
+	<p class="quiet">{scenes.list.length ? 'There is no such scene to copy.' : 'Loading…'}</p>
 {:else if !isNew && !scene && loadedFor === null}
 	<p class="quiet">{scenes.list.length ? 'There is no such scene.' : 'Loading…'}</p>
 {:else}
@@ -324,7 +347,7 @@
 							type="button"
 							class="x"
 							aria-label={`Take ${c.d ? displayName(c.d) : c.id} out of the scene`}
-							onclick={() => c.d && toggle(c.d)}><X size={16} /></button
+							onclick={() => takeOut(c.id)}><X size={16} /></button
 						>
 					</div>
 					{#if c.d && !runsScene(c.d) && commandsOf(c.d).length}
@@ -427,6 +450,12 @@
 											onclick={() => put(c.id, s.attr, false)}>Off</button
 										>
 									</div>
+									{#if s.attr !== 'on' && s.attr in st}<button
+											type="button"
+											class="leave"
+											aria-label={`Leave ${s.label} as it is`}
+											onclick={() => drop(c.id, s.attr)}>Leave</button
+										>{/if}
 								{:else if s.kind === 'range'}
 									<!-- In the person's units, kept in the schema's: 70 °F set as 21.111 °C. -->
 									{@const r = shownRange(s, s.unit)}
@@ -569,7 +598,7 @@
 			{/each}
 			{#if scene}
 				<div class="foot">
-					<button type="button" class="ghost" onclick={copy}>Copy…</button>
+					<button type="button" class="ghost" disabled={busy} onclick={copy}>Copy…</button>
 					<button type="button" class="danger" onclick={remove}>Delete…</button>
 				</div>
 			{/if}

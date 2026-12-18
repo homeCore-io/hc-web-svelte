@@ -276,14 +276,20 @@ export function sortScenes(rows: SceneRow[], key: SortKey, desc = false): SceneR
 			case 'now':
 				return NOW_ORDER[a.now] - NOW_ORDER[b.now];
 			case 'run':
-				// The latest first, never last.
-				return (b.lastRun ?? -Infinity) - (a.lastRun ?? -Infinity) || 0;
+				// The latest first (never-run ones are put last below, either way).
+				return (b.lastRun ?? 0) - (a.lastRun ?? 0);
 			case 'home':
 				return (a.onHome ? 0 : 1) - (b.onHome ? 0 : 1);
 		}
 	};
+	// Never run, or in no room: last whichever way the column sorts.
+	const missing = (r: SceneRow) =>
+		key === 'run' ? r.lastRun === undefined : key === 'room' ? !r.room : false;
 	const dir = desc ? -1 : 1;
-	return [...rows].sort((a, b) => dir * cmp(a, b) || a.name.localeCompare(b.name));
+	return [...rows].sort(
+		(a, b) =>
+			Number(missing(a)) - Number(missing(b)) || dir * cmp(a, b) || a.name.localeCompare(b.name)
+	);
 }
 
 // ---- the house's row, from here ----

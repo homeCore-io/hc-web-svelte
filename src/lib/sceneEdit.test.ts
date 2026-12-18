@@ -202,6 +202,19 @@ it('takes a light’s colour, or its white, whichever it shows', () => {
 	expect(stateNow(colourLight('ct'))).toEqual({ on: true, brightness_pct: 60, color_temp: 2700 });
 });
 
+it('takes an off colour light as off, its colour not with it', () => {
+	const d = colourLight('xy');
+	d.attributes.on = false;
+	expect(stateNow(d)).toEqual({ on: false });
+});
+
+it('won’t keep an entry that sets nothing', () => {
+	const of = () => colourLight('xy');
+	expect(unfinished({ 'hue.lamp': {} }, of, (d) => d.name)).toBe(
+		'Lamp: choose something for it to set'
+	);
+});
+
 it('says a colour by its name', () => {
 	const d = colourLight('xy');
 	expect(describeState(stateNow(d), settingsOf(d, Infinity))).toBe('on · 60 % · red');

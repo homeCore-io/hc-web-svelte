@@ -116,8 +116,9 @@ export function stateNow(d: CoreDevice, settings = settingsOf(d)): Record<string
 			delete out.color_temp;
 		} else delete out[colour.attr];
 	}
-	// Off is off: a dimmer's last brightness says nothing a scene should set.
-	if (out.on === false) for (const s of settings) if (s.attr !== 'on') delete out[s.attr];
+	// Off is off: a dimmer's last brightness, or a colour (which turns many
+	// bulbs on), says nothing a scene should set.
+	if (out.on === false) for (const k of Object.keys(out)) if (k !== 'on') delete out[k];
 	return out;
 }
 
@@ -242,9 +243,13 @@ export function unfinished(
 	nameOf: (d: CoreDevice) => string
 ): string | null {
 	for (const [id, st] of Object.entries(states)) {
-		if (!isSteps(st)) continue;
 		const d = deviceOf(id);
 		const who = d ? nameOf(d) : id;
+		// Every setting left: it would send the device nothing.
+		if (!isSteps(st)) {
+			if (Object.keys(st).length === 0) return `${who}: choose something for it to set`;
+			continue;
+		}
 		const steps = stepsOf(st);
 		for (const [i, step] of steps.entries()) {
 			const at = `${who}, step ${i + 1}`;

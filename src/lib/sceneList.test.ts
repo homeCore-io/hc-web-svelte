@@ -198,6 +198,14 @@ describe('sortScenes', () => {
 		]);
 	});
 
+	it('keeps no room, and never run, last whichever way', () => {
+		const byRoom = names(sortScenes(rows, 'room', true));
+		expect(byRoom.slice(-3).sort()).toEqual(['Away Scene', 'Evening', 'Solstice']);
+		const ran = rows.map((r, i) => ({ ...r, lastRun: i === 0 ? undefined : i * 1000 }));
+		expect(sortScenes(ran, 'run').at(-1)!.name).toBe(ran[0]!.name);
+		expect(sortScenes(ran, 'run', true).at(-1)!.name).toBe(ran[0]!.name);
+	});
+
 	it('sorts by what it is now and by being on Home, either way', () => {
 		expect(names(sortScenes(rows, 'now')).slice(0, 2)).toEqual(['Deck On', 'Tropical twilight']);
 		expect(names(sortScenes(rows, 'now')).at(-1)).toBe('Evening');

@@ -3,8 +3,8 @@
  *
  * The snapshot on connect, then state, availability, metadata, added and
  * removed events. A homeCore from before H2 sends no snapshot and no metadata
- * events, so the list is also loaded once over REST — ignored if a snapshot
- * got there first, as for rooms.
+ * events, so then, and only then, the list is loaded over REST
+ * (live.snapshotWithin) — ignored if a snapshot got there first, as for rooms.
  */
 import {
 	devicesAfter,
@@ -14,7 +14,7 @@ import {
 	type Devices,
 	type Schema
 } from './devices.js';
-import { live } from './live.svelte.js';
+import { live, SNAPSHOT_WAIT } from './live.svelte.js';
 import { commands } from './commands.svelte.js';
 
 class DeviceStore {
@@ -29,6 +29,7 @@ class DeviceStore {
 
 	async load(): Promise<void> {
 		this.#follow();
+		if (await live.snapshotWithin(SNAPSHOT_WAIT)) return;
 		try {
 			const res = await fetch('/api/v1/devices?include_schema=true');
 			const list = res.ok ? ((await res.json()) as CoreDevice[]) : undefined;

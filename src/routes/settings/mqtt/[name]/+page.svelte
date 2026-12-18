@@ -5,6 +5,7 @@
 	Every change is written to the profile and applies at once.
 -->
 <script lang="ts">
+	import { whileShown } from '#lib/refresh.js';
 	import { onMount, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
@@ -93,8 +94,7 @@
 			if (r.ok) types = r.data.types;
 			else note = `The device types didn’t load, so there are none to choose: ${r.error}`;
 		});
-		const t = setInterval(load, 20_000);
-		return () => clearInterval(t);
+		return whileShown(load, 20_000);
 	});
 
 	const counted = $derived(untypedOf(devices));

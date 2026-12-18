@@ -76,6 +76,9 @@ describe('UI extensions', () => {
 
 		expect((await listExtensions(dir)).map((e) => e.id)).toEqual(['hc-gauges']);
 		expect((await extensionFile('hc-gauges', 'gauge.js', dir))?.type).toBe('text/javascript');
+		const tag = (await extensionFile('hc-gauges', 'gauge.js', dir))?.tag;
+		expect(tag).toMatch(/^"[0-9a-z]+-[0-9a-z]+-[0-9a-z]+"$/);
+		expect((await extensionFile('hc-gauges', 'gauge.js', dir))?.tag).toBe(tag);
 		expect((await extensionFile('hc-gauges', 'art/face.svg', dir))?.type).toBe('image/svg+xml');
 		expect(await extensionFile('hc-gauges', '.installed.json', dir)).toBeUndefined();
 		expect(await extensionFile('hc-gauges', 'notes.exe', dir)).toBeUndefined();

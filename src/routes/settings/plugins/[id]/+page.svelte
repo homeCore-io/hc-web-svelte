@@ -4,6 +4,7 @@
 	its log; its devices; how much it logs; turning it off or removing it.
 -->
 <script lang="ts">
+	import { whileShown } from '#lib/refresh.js';
 	import { timeOf } from '#lib/when.js';
 	import { fieldsOf } from '#lib/system.js';
 	import { onDestroy, onMount, untrack } from 'svelte';
@@ -194,10 +195,10 @@
 			)
 				void load();
 		});
-		const every = setInterval(load, 15_000);
+		const every = whileShown(load, 15_000);
 		return () => {
 			stop();
-			clearInterval(every);
+			every();
 		};
 	});
 
@@ -476,8 +477,7 @@
 		if (tab !== 'logs') return;
 		void logLevel;
 		void readLog();
-		const t = setInterval(readLog, 5000);
-		return () => clearInterval(t);
+		return whileShown(readLog, 5000);
 	});
 	const time = (iso: string) => timeOf(iso, true);
 	// Someone who may read plugins but not change them (plugins:read) sees how

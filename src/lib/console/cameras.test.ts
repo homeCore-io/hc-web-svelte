@@ -10,6 +10,8 @@ import {
 	camerasWord,
 	camOf,
 	cardsAcross,
+	frameUrl,
+	stillWidth,
 	eventsOf,
 	eventsWord,
 	gridOf,
@@ -403,5 +405,20 @@ describe('stills the plugin still keeps', () => {
 		expect(stillKept(snap(10), day, 1794584940000 + 12_000)).toBe(false);
 		expect(stillKept(snap(12), day, 1794584940000 + 12_000)).toBe(false);
 		expect(stillKept(snap(13), day, 1794584940000 + 12_000)).toBe(true);
+	});
+});
+
+describe('stills sized to where they show', () => {
+	it('asks go2rtc to scale only when a width is given', () => {
+		expect(frameUrl('front door')).toBe('/video/api/frame.jpeg?src=front%20door');
+		expect(frameUrl('front', 320)).toBe('/video/api/frame.jpeg?src=front&width=320');
+	});
+	it('rounds up to steps of 160 on the screen’s pixels, full size from 1920', () => {
+		expect(stillWidth(220)).toBe(320);
+		expect(stillWidth(220, 2)).toBe(480);
+		expect(stillWidth(160)).toBe(160);
+		expect(stillWidth(1000, 2)).toBeUndefined();
+		expect(stillWidth(0)).toBeUndefined();
+		expect(stillWidth(NaN)).toBeUndefined();
 	});
 });

@@ -6,7 +6,7 @@
 -->
 <script lang="ts">
 	import { clock } from '#lib/clock.svelte.js';
-	import { fileUrl, type Cam } from './cameras.js';
+	import { fileUrl, stillWidth, type Cam } from './cameras.js';
 	import { ageWord, stills } from './stills.svelte.js';
 
 	let {
@@ -40,11 +40,12 @@
 		io.observe(box);
 		return () => io.disconnect();
 	});
-	// Asked for only while on screen and not playing large already.
+	// Asked for only while on screen and not playing large already, at the
+	// size it's shown (measured as it comes on screen).
 	$effect(() => {
 		const s = cam.stream;
 		if (!s || !seen || live) return;
-		return stills.use(s);
+		return stills.use(s, stillWidth(box?.clientWidth ?? 0, devicePixelRatio));
 	});
 
 	const shot = $derived(cam.stream ? stills.shots[cam.stream] : undefined);

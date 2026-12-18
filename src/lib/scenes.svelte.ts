@@ -5,7 +5,7 @@
  * From the snapshot and `scene_changed` / `scene_removed` (H2), with a REST
  * load for a homeCore from before H2.
  */
-import { live } from './live.svelte.js';
+import { live, SNAPSHOT_WAIT } from './live.svelte.js';
 
 export interface CoreScene {
 	id: string;
@@ -21,6 +21,7 @@ class Scenes {
 
 	async load(): Promise<void> {
 		this.#follow();
+		if (await live.snapshotWithin(SNAPSHOT_WAIT)) return;
 		try {
 			const res = await fetch('/api/v1/scenes');
 			const list = res.ok ? ((await res.json()) as CoreScene[]) : undefined;

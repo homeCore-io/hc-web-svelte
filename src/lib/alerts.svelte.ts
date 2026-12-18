@@ -1,9 +1,9 @@
 /**
- * The house's alerts, live (N7): loaded once over REST and kept current from
- * the event stream, as rooms are — a snapshot that arrived first wins.
+ * The house's alerts, live (N7): from the stream's snapshot and kept current
+ * from its events, as rooms are; over REST only when no snapshot comes.
  */
 import { alertsAfter, byDevice, sortAlerts, type Alert } from './alerts.js';
-import { live } from './live.svelte.js';
+import { live, SNAPSHOT_WAIT } from './live.svelte.js';
 import { judgeBatteriesBy } from './card.js';
 
 class Alerts {
@@ -27,6 +27,7 @@ class Alerts {
 			this.known = true;
 			this.list = next;
 		});
+		if (await live.snapshotWithin(SNAPSHOT_WAIT)) return;
 		try {
 			const res = await fetch('/api/v1/alerts');
 			if (!res.ok || this.#streamed) return;

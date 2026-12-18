@@ -4,12 +4,12 @@
  * Kept current from the event stream (H2): the snapshot sent on connect, then
  * `room_changed` and `room_removed`, so a room renamed on one screen is
  * renamed on every other without a reload. A homeCore from before H2 sends
- * neither, so the list is also loaded once over REST — and ignored if a
+ * neither, so then the list is loaded once over REST instead — ignored if a
  * snapshot got there first, since an event after the snapshot may already
  * have changed what the REST answer describes.
  */
 import { roomFromCore, roomsAfter, sortRooms, type CoreRoom, type Room } from './house.js';
-import { live } from './live.svelte.js';
+import { live, SNAPSHOT_WAIT } from './live.svelte.js';
 
 export type { Room } from './house.js';
 
@@ -22,6 +22,7 @@ class Rooms {
 
 	async load(): Promise<void> {
 		this.#follow();
+		if (await live.snapshotWithin(SNAPSHOT_WAIT)) return;
 		try {
 			const res = await fetch('/api/v1/areas');
 			const areas = res.ok ? ((await res.json()) as CoreRoom[]) : undefined;

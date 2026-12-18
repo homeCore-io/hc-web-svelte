@@ -42,7 +42,7 @@
 	import { pluginUis } from '#lib/pluginUi/uis.svelte.js';
 	import { added, newId, ref as refOf, type Change, type Form, type Layered } from '#lib/layers.js';
 	import Plus from '@lucide/svelte/icons/plus';
-	import Arrange from './Arrange.svelte';
+	import type ArrangeView from './Arrange.svelte';
 	import { kindOptions } from '#lib/kindOptions.svelte.js';
 	import SectionTools from './SectionTools.svelte';
 	import KindView from './KindView.svelte';
@@ -118,6 +118,13 @@
 	const key = $derived(page.id);
 	const mode = $derived(view.mode(key));
 	const arranging = $derived(mode !== null);
+	// A card's arranging tools (Arrange) load the first time someone arranges:
+	// otherwise Arrange only draws the card, as KindView does on its own.
+	let Arrange = $state<typeof ArrangeView | null>(null);
+	$effect(() => {
+		if (arranging && Arrange === null)
+			void import('./Arrange.svelte').then((m) => (Arrange = m.default));
+	});
 	// A person's own changes size their favourites; Edit shows the household's alone.
 	const mine = $derived(mode === 'edit' ? [] : personal.changes(key));
 	// The page with the sections people made (G17) — the household's, and in
@@ -785,8 +792,23 @@
 		!freePage
 			? spots(from, card, name)
 			: {}}
+	{#snippet drawn()}
+		<KindView
+			{card}
+			form={drawnAs}
+			{label}
+			page={key}
+			cardTools={page.cardTools}
+			config={g!.config(card.ref)}
+			{layout}
+			{place}
+			{cells}
+		/>
+	{/snippet}
 	{#if g === undefined}
 		<KindView {card} page={key} cardTools={page.cardTools} {place} />
+	{:else if !arranging || Arrange === null}
+		{@render drawn()}
 	{:else}
 		<Arrange
 			page={key}
@@ -812,17 +834,7 @@
 			cells={freePage ? (dx, dy, size) => cellKey(card.ref, dx, dy, size) : undefined}
 			step={freePage ? (by) => stepCard(card.ref, by) : undefined}
 		>
-			<KindView
-				{card}
-				form={drawnAs}
-				{label}
-				page={key}
-				cardTools={page.cardTools}
-				config={g.config(card.ref)}
-				{layout}
-				{place}
-				{cells}
-			/>
+			{@render drawn()}
 		</Arrange>
 	{/if}
 {/snippet}

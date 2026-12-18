@@ -6,6 +6,7 @@
 	the full app with their PIN for a few minutes.
 -->
 <script lang="ts">
+	import { whileShown } from '#lib/refresh.js';
 	import { hour12 } from '../units.js';
 	import type { Snippet } from 'svelte';
 	import { goto } from '$app/navigation';
@@ -38,8 +39,7 @@
 	$effect(() => {
 		void load();
 		// Often enough that a display removed in Settings says so soon.
-		const t = setInterval(load, 30_000);
-		return () => clearInterval(t);
+		return whileShown(load, 30_000);
 	});
 
 	// Its own look, if the admin chose one (13 §10); else the house's.

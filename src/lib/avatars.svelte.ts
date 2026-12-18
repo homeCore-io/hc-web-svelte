@@ -1,7 +1,8 @@
 /**
  * Everyone's pictures, as the app server hands them out (`/ui/avatars`):
  * read the first time someone else's picture is drawn, and again when the
- * app comes back to the front. A person's own comes from their own document,
+ * app comes back to the front after a minute or more away (homeCore doesn't
+ * say when one changes). A person's own comes from their own document,
  * so it changes as they choose.
  */
 import type { AvatarChoice } from './avatar.js';
@@ -18,6 +19,7 @@ class Avatars {
 	/** Whether they've been read (or couldn't be), so a picture knows it isn't coming. */
 	loaded = $state(false);
 	#asked = false;
+	#readAt = 0;
 
 	/** Read them, once, when a picture first needs them. */
 	want(): void {
@@ -25,11 +27,13 @@ class Avatars {
 		this.#asked = true;
 		void this.load();
 		document.addEventListener('visibilitychange', () => {
-			if (document.visibilityState === 'visible') void this.load();
+			if (document.visibilityState === 'visible' && Date.now() - this.#readAt > 60_000)
+				void this.load();
 		});
 	}
 
 	async load(): Promise<void> {
+		this.#readAt = Date.now();
 		const res = await fetch('/ui/avatars').catch(() => null);
 		const body = res?.ok
 			? ((await res.json().catch(() => ({}))) as { people?: AvatarEntry[] })

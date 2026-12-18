@@ -4,6 +4,7 @@
 	first. Adding one, and the plugin runtimes.
 -->
 <script lang="ts">
+	import { whileShown } from '#lib/refresh.js';
 	import { onMount } from 'svelte';
 	import { core } from '#lib/core.svelte.js';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -66,9 +67,7 @@
 				r.ok ? (registry = r.data.plugins) : (noRegistry = r.error)
 			);
 		readRegistry();
-		const regEvery = setInterval(readRegistry, 5 * 60_000);
-		const onShow = () => document.visibilityState === 'visible' && readRegistry();
-		document.addEventListener('visibilitychange', onShow);
+		const regEvery = whileShown(readRegistry, 5 * 60_000);
 		if (session.can('plugins:write'))
 			void loadRuntimes().then((r) => {
 				if (r.ok) runtimes = r.data.runtimes.length;
@@ -88,7 +87,7 @@
 		});
 		// Often while a runtime is installing an update, so it's seen arriving.
 		let last = Date.now();
-		const every = setInterval(() => {
+		const every = whileShown(() => {
 			if (arriving.size || Date.now() - last >= 30_000) {
 				last = Date.now();
 				void load();
@@ -96,9 +95,8 @@
 		}, 3_000);
 		return () => {
 			stop();
-			clearInterval(every);
-			clearInterval(regEvery);
-			document.removeEventListener('visibilitychange', onShow);
+			every();
+			regEvery();
 		};
 	});
 

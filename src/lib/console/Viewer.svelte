@@ -9,7 +9,7 @@
 	import Maximize from '@lucide/svelte/icons/maximize';
 	import { clock } from '#lib/clock.svelte.js';
 	import Live from './Live.svelte';
-	import { agoWord, fileUrl, kindName, type Cam, type CamEvent } from './cameras.js';
+	import { agoWord, fileUrl, kindName, stillWidth, type Cam, type CamEvent } from './cameras.js';
 	import type { Playing } from './mse.js';
 	import { stills } from './stills.svelte.js';
 	import { camEvents } from './camEvents.svelte.js';
@@ -50,6 +50,14 @@
 			? fileUrl(cam.device.plugin_id, event.snapshot)
 			: undefined
 	);
+	// Not playing (the stream failing, or a browser that can't play it): the
+	// poster is the picture, so stills are asked for at this view's size, not
+	// the thumbnails' (stills.svelte.ts takes the widest asked).
+	$effect(() => {
+		const s = cam.stream;
+		if (!s || event || !['error', 'lost', 'unsupported'].includes(playing)) return;
+		return stills.use(s, stillWidth(box?.clientWidth ?? 0, devicePixelRatio));
+	});
 	const at = (t: number) =>
 		new Date(t).toLocaleTimeString([], { hour12: hour12(), hour: 'numeric', minute: '2-digit' });
 	const mode = $derived(

@@ -1,39 +1,42 @@
 /**
- * The time, for "open for 5 min" and "offline · 3 h" — moved on every 30
- * seconds, which is finer than any of those say. A running timer counts in
- * seconds, so while one is on screen (`hold`) it moves every second.
+ * The time, for "open for 5 min" and "offline · 3 h": `now` moves every 30
+ * seconds, which is finer than any of those say, and everything that shows
+ * a device reads it. A running timer counts in seconds: while one is on
+ * screen (`hold`), `seconds` moves every second, and only the timer reads
+ * it, so the rest of the page isn't worked out again every second.
  */
 class Clock {
 	now = $state(Date.now());
+	/** Every second while something is held; otherwise moves with `now`. */
+	seconds = $state(Date.now());
 	#timer: ReturnType<typeof setInterval> | null = null;
+	#fast: ReturnType<typeof setInterval> | null = null;
 	#held = 0;
 
 	start(): void {
-		this.#timer ??= this.#every();
+		this.#timer ??= setInterval(() => {
+			this.now = Date.now();
+			this.seconds = this.now;
+		}, 30_000);
 	}
 
-	/** Tick every second until the returned function is called. */
+	/** Move `seconds` every second until the returned function is called. */
 	hold(): () => void {
 		this.#held += 1;
-		if (this.#held === 1) this.#restart();
+		if (this.#held === 1) {
+			this.seconds = Date.now();
+			this.#fast = setInterval(() => (this.seconds = Date.now()), 1_000);
+		}
 		let done = false;
 		return () => {
 			if (done) return;
 			done = true;
 			this.#held -= 1;
-			if (this.#held === 0) this.#restart();
+			if (this.#held === 0 && this.#fast !== null) {
+				clearInterval(this.#fast);
+				this.#fast = null;
+			}
 		};
-	}
-
-	#every(): ReturnType<typeof setInterval> {
-		return setInterval(() => (this.now = Date.now()), this.#held > 0 ? 1_000 : 30_000);
-	}
-
-	#restart(): void {
-		if (this.#timer === null) return;
-		clearInterval(this.#timer);
-		this.now = Date.now();
-		this.#timer = this.#every();
 	}
 }
 

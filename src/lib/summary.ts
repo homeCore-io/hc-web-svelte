@@ -185,16 +185,52 @@ export function slugOf(value: string): string {
 		.replace(/^_+|_+$/g, '');
 }
 
-/** The room a device belongs to, by its slug or any of the room's aliases. */
-export function roomOf(d: CoreDevice, rooms: Room[]): Room | undefined {
-	const slug = roomSlug(d);
-	if (slug === undefined) return undefined;
-	const s = slugOf(slug);
-	return rooms.find((r) => r.slug === s || r.aliases.includes(s));
+// Every frame asks which room each device is in, from many places: the
+// answer is kept per device record (a frame replaces only the one it is
+// about) and per room list, so it is worked out once.
+const slugs = new WeakMap<CoreDevice, string | null>();
+const indexes = new WeakMap<Room[], Map<string, Room>>();
+
+/** The device's room slug, as rooms' slugs are written; `undefined` for none. */
+function deviceSlug(d: CoreDevice): string | undefined {
+	let s = slugs.get(d);
+	if (s === undefined) {
+		const slug = roomSlug(d);
+		s = slug === undefined ? null : slugOf(slug);
+		slugs.set(d, s);
+	}
+	return s ?? undefined;
 }
 
-/** Devices grouped by room id; devices in no room under `''`. */
+/** Each slug and alias to its room; the first room that claims one has it, as `find` did. */
+function roomIndex(rooms: Room[]): Map<string, Room> {
+	let index = indexes.get(rooms);
+	if (index === undefined) {
+		index = new Map();
+		for (const r of rooms) {
+			if (!index.has(r.slug)) index.set(r.slug, r);
+			for (const a of r.aliases) if (!index.has(a)) index.set(a, r);
+		}
+		indexes.set(rooms, index);
+	}
+	return index;
+}
+
+/** The room a device belongs to, by its slug or any of the room's aliases. */
+export function roomOf(d: CoreDevice, rooms: Room[]): Room | undefined {
+	const s = deviceSlug(d);
+	return s === undefined ? undefined : roomIndex(rooms).get(s);
+}
+
+let grouped: { devices: Devices; rooms: Room[]; out: Map<string, CoreDevice[]> } | undefined;
+
+/**
+ * Devices grouped by room id; devices in no room under `''`. The same map
+ * for the same devices and rooms, since a dozen places ask after every
+ * frame: read it, never change it.
+ */
 export function byRoom(devices: Devices, rooms: Room[]): Map<string, CoreDevice[]> {
+	if (grouped?.devices === devices && grouped.rooms === rooms) return grouped.out;
 	const out = new Map<string, CoreDevice[]>();
 	for (const d of Object.values(devices)) {
 		const key = roomOf(d, rooms)?.id ?? '';
@@ -202,6 +238,10 @@ export function byRoom(devices: Devices, rooms: Room[]): Map<string, CoreDevice[
 		if (list) list.push(d);
 		else out.set(key, [d]);
 	}
+	// Shared by every caller: frozen while developing, so a change made to
+	// it in place fails loudly instead of reaching the others.
+	if (import.meta.env?.DEV) for (const list of out.values()) Object.freeze(list);
+	grouped = { devices, rooms, out };
 	return out;
 }
 

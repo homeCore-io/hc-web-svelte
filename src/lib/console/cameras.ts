@@ -18,6 +18,7 @@ import type { CoreDevice, Devices } from '../devices.js';
 import type { Room } from '../house.js';
 import { slugOf } from '../summary.js';
 import { roomSlugOf } from './room.js';
+import { naturally } from '../naturally.js';
 
 // ---- a camera ----
 
@@ -115,7 +116,7 @@ export function camOf(d: CoreDevice, all: Devices): Cam {
 export function camerasOf(list: CoreDevice[], all: Devices): Cam[] {
 	return list
 		.filter(isCamera)
-		.sort((a, b) => nameOf(a).localeCompare(nameOf(b), undefined, { numeric: true }))
+		.sort((a, b) => naturally(nameOf(a), nameOf(b)))
 		.map((d) => camOf(d, all));
 }
 
@@ -134,9 +135,27 @@ export function fileUrl(plugin: string | undefined, path: string): string {
 		.join('/')}`;
 }
 
-/** A still of a stream now, from go2rtc through the app's `/video`. */
-export const frameUrl = (stream: string): string =>
-	`/video/api/frame.jpeg?src=${encodeURIComponent(stream)}`;
+/**
+ * A still of a stream now, from go2rtc through the app's `/video`; `width`
+ * scales it down there (keeping its shape), so a thumbnail isn't sent a
+ * camera's full picture every few seconds. A go2rtc too old to scale sends
+ * the full one, as before.
+ */
+export const frameUrl = (stream: string, width?: number): string =>
+	`/video/api/frame.jpeg?src=${encodeURIComponent(stream)}` +
+	(width ? `&width=${Math.round(width)}` : '');
+
+/**
+ * The width to ask a still for, to fill `cssWidth` pixels on this screen:
+ * rounded up to a step of 160, so thumbnails a few pixels apart share one
+ * size, and undefined (the full picture) from 1920 or when unmeasured.
+ */
+export function stillWidth(cssWidth: number, ratio = 1): number | undefined {
+	const px = cssWidth * (ratio || 1);
+	if (!(px > 0)) return undefined;
+	const w = Math.ceil(px / 160) * 160;
+	return w >= 1920 ? undefined : w;
+}
 
 // ---- the Cameras page ----
 

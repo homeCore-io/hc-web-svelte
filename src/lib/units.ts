@@ -46,16 +46,29 @@ const FAHRENHEIT = new Set([
 	'MH'
 ]);
 
+// Building Intl objects is slow, and every reading on every card asks: the
+// answer for a language never changes, so each is worked out once.
+const byLocale = new Map<string, Units>();
+
 /** The browser's language says where it is: en-US → °F and US; else °C and metric. */
 export function localeUnits(locale?: string): Units {
+	const lang = locale ?? (typeof navigator === 'undefined' ? 'en-US' : navigator.language);
+	let known = byLocale.get(lang);
+	if (known === undefined) {
+		known = localeUnitsNow(lang);
+		byLocale.set(lang, known);
+	}
+	return known;
+}
+
+function localeUnitsNow(lang: string): Units {
 	let region: string | undefined;
 	try {
-		const lang = locale ?? (typeof navigator === 'undefined' ? 'en-US' : navigator.language);
 		region = new Intl.Locale(lang).maximize().region;
 	} catch {
 		region = undefined;
 	}
-	const clock = localeClock(locale);
+	const clock = localeClock(lang);
 	return region !== undefined && FAHRENHEIT.has(region)
 		? { temperature: 'F', measures: 'us', clock }
 		: { temperature: 'C', measures: 'metric', clock };
@@ -63,8 +76,10 @@ export function localeUnits(locale?: string): Units {
 
 /** Whether the browser's language reads the time as 6:00 PM or 18:00. */
 export function localeClock(locale?: string): Clock {
+	const lang = locale ?? (typeof navigator === 'undefined' ? 'en-US' : navigator.language);
+	const known = byLocale.get(lang);
+	if (known !== undefined) return known.clock;
 	try {
-		const lang = locale ?? (typeof navigator === 'undefined' ? 'en-US' : navigator.language);
 		const cycle = new Intl.DateTimeFormat(lang, { hour: 'numeric' }).resolvedOptions().hourCycle;
 		return cycle === 'h11' || cycle === 'h12' ? '12h' : '24h';
 	} catch {

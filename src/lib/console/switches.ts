@@ -8,6 +8,7 @@
 import type { CoreDevice } from '#lib/devices.js';
 import { kindOf } from '#lib/card.js';
 import { isTimer } from './timer.js';
+import { naturally } from '#lib/naturally.js';
 
 export interface SwitchCol {
 	key: string;
@@ -25,8 +26,7 @@ export const PER_COL = 7;
 const nameOf = (d: CoreDevice) => d.name_override ?? d.name;
 /** "Holiday Lights 3" → "Holiday Lights"; a name without a number has no set. */
 const setOf = (name: string): string | undefined => /^(.*\S)\s+\d+$/.exec(name)?.[1];
-const byName = (a: CoreDevice, b: CoreDevice) =>
-	nameOf(a).localeCompare(nameOf(b), undefined, { numeric: true });
+const byName = (a: CoreDevice, b: CoreDevice) => naturally(nameOf(a), nameOf(b));
 
 /** Whether it's an on/off switch the person can flip. */
 export const flips = (d: CoreDevice): boolean =>

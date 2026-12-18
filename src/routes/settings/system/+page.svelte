@@ -5,6 +5,7 @@
 	weather now comes from (console/weather.ts).
 -->
 <script lang="ts">
+	import { whileShown } from '#lib/refresh.js';
 	import { notAdmin } from '#lib/refusals.js';
 	import { dateOf, fullDateOf, momentOf, timeOf } from '#lib/when.js';
 	import { page } from '$app/state';
@@ -110,8 +111,7 @@
 		void loadUpdates().then((u) => {
 			if (u.ok) updates = u.data;
 		});
-		const every = setInterval(load, 30_000);
-		return () => clearInterval(every);
+		return whileShown(load, 30_000);
 	});
 
 	// Counted as the Devices page counts them, plugin scenes left out.

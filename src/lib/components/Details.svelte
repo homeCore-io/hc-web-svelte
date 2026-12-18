@@ -56,7 +56,14 @@
 	pluginUis.ensure();
 	const custom = $derived(pluginUis.find(device.plugin_id, 'device.panel', device.device_type));
 	let customFailed = $state(false);
-	const view = $derived(detailsFor(device, Object.values(devices.byId), clock.now));
+	// A timer counts in seconds (clock.seconds), which move while it runs here.
+	const timer = $derived(kindOf(device) === 'timer');
+	const view = $derived(
+		detailsFor(device, Object.values(devices.byId), timer ? clock.seconds : clock.now)
+	);
+	$effect(() => {
+		if (timer && device.attributes?.state === 'running') return clock.hold();
+	});
 	// A media player's own panel draws what is playing, its transport, its
 	// volume and its power itself; the generic cover, buttons, bars and the
 	// power switch it shows while off would say them twice. Any other panel

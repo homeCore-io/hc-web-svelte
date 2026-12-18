@@ -4,6 +4,7 @@
 	its log; its devices; how much it logs; turning it off or removing it.
 -->
 <script lang="ts">
+	import { whileShown } from '#lib/refresh.js';
 	import { timeOf } from '#lib/when.js';
 	import { fieldsOf } from '#lib/system.js';
 	import { onDestroy, onMount, untrack } from 'svelte';
@@ -194,10 +195,10 @@
 			)
 				void load();
 		});
-		const every = setInterval(load, 15_000);
+		const every = whileShown(load, 15_000);
 		return () => {
 			stop();
-			clearInterval(every);
+			every();
 		};
 	});
 
@@ -466,18 +467,27 @@
 	let logLevel = $state('info');
 	let lines = $state<LogLine[] | null>(null);
 	let logNote = $state<string | null>(null);
-	async function readLog() {
-		const r = await loadLogs(id, logLevel);
+	// Read whole when the tab opens or the level changes, then only the lines
+	// newer than the newest shown, kept to the last 300.
+	let logRead = 0;
+	async function readLog(whole = false) {
+		const asked = ++logRead;
+		const newest = whole ? undefined : lines?.[0]?.timestamp;
+		const r = await loadLogs(id, logLevel, 300, newest);
+		// Asked again meanwhile (another level, the next beat): that answer counts.
+		if (asked !== logRead) return;
 		if (!r.ok) return void (logNote = r.error);
 		logNote = null;
-		lines = [...r.data.lines].reverse();
+		const got = [...r.data.lines].reverse();
+		if (newest === undefined) lines = got;
+		else if (got.length > 0) lines = [...got, ...(lines ?? [])].slice(0, 300);
 	}
 	$effect(() => {
 		if (tab !== 'logs') return;
 		void logLevel;
-		void readLog();
-		const t = setInterval(readLog, 5000);
-		return () => clearInterval(t);
+		lines = null;
+		void untrack(() => readLog(true));
+		return whileShown(() => readLog(), 5000);
 	});
 	const time = (iso: string) => timeOf(iso, true);
 	// Someone who may read plugins but not change them (plugins:read) sees how

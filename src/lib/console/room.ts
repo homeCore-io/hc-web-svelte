@@ -32,6 +32,7 @@ import { isHelper } from '../helpers.js';
 import { isLamp, lightLevel } from '../lights.js';
 import { slugOf } from '../summary.js';
 import { knownPluginName } from '../inventory.js';
+import { naturally } from '../naturally.js';
 
 export type TabId =
 	| 'doors'
@@ -72,11 +73,22 @@ export function roomSlugOf(d: CoreDevice): string | undefined {
 export function devicesIn(all: Devices | CoreDevice[], room: Room): CoreDevice[] {
 	const list = Array.isArray(all) ? all : Object.values(all);
 	return list.filter((d) => {
-		const slug = roomSlugOf(d);
-		if (slug === undefined) return false;
-		const s = slugOf(slug);
-		return s === room.slug || room.aliases.includes(s);
+		const s = slugIn(d);
+		return s !== undefined && (s === room.slug || room.aliases.includes(s));
 	});
+}
+
+// Asked for every room after every frame: kept per device record, which a
+// frame replaces only for the device it is about.
+const slugs = new WeakMap<CoreDevice, string | null>();
+function slugIn(d: CoreDevice): string | undefined {
+	let s = slugs.get(d);
+	if (s === undefined) {
+		const slug = roomSlugOf(d);
+		s = slug === undefined ? null : slugOf(slug);
+		slugs.set(d, s);
+	}
+	return s ?? undefined;
 }
 
 // ---- which tab ----
@@ -285,8 +297,7 @@ export interface ConsoleRoom {
 }
 
 const nameOf = (d: CoreDevice) => d.name_override ?? d.name;
-const byName = (a: CoreDevice, b: CoreDevice) =>
-	nameOf(a).localeCompare(nameOf(b), undefined, { numeric: true });
+const byName = (a: CoreDevice, b: CoreDevice) => naturally(nameOf(a), nameOf(b));
 
 /** Brands spelled their own way, beyond the plugins Settings names (`knownPluginName`). */
 const BRANDS: Record<string, string> = {

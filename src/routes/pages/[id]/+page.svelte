@@ -69,7 +69,7 @@
 	$effect(() => {
 		if (!page.url.searchParams.has('customise') || found === undefined) return;
 		customise.page = key;
-		void goto(page.url.pathname, { replaceState: true });
+		void goto(page.url.pathname, { replace: true });
 	});
 </script>
 

@@ -25,14 +25,14 @@ import type { CoreDevice, Devices } from '../devices.js';
 import { brandOf, shortName } from './room.js';
 import type { FaderStyle } from './style.js';
 import { currentApp, isOn, isPlayer, isPlaying, playerKind, type PlayerKind } from '../playing.js';
+import { naturally } from '../naturally.js';
 
 export { currentApp, isOn, isPlayer, isPlaying, playerKind, type PlayerKind };
 
 // ---- which players ----
 
 const nameOf = (d: CoreDevice) => d.name_override ?? d.name;
-const byName = (a: CoreDevice, b: CoreDevice) =>
-	nameOf(a).localeCompare(nameOf(b), undefined, { numeric: true });
+const byName = (a: CoreDevice, b: CoreDevice) => naturally(nameOf(a), nameOf(b));
 
 /** A room's players, screens first, each by name. */
 export function orderPlayers(list: CoreDevice[]): {

@@ -202,7 +202,7 @@ export async function extensionFile(
 	id: string,
 	file: string,
 	dir = extensionsDir()
-): Promise<{ bytes: Uint8Array<ArrayBuffer>; type: string } | undefined> {
+): Promise<{ bytes: Uint8Array<ArrayBuffer>; type: string; tag: string } | undefined> {
 	const type = TYPES[path.extname(file).toLowerCase()];
 	if (!ID.test(id) || !filePath(file) || !type) return undefined;
 	if (!(await listExtensions(dir)).some((x) => x.id === id)) return undefined;
@@ -211,5 +211,8 @@ export async function extensionFile(
 	if (!root || !at || !at.startsWith(root + path.sep)) return undefined;
 	const s = await stat(at).catch(() => undefined);
 	if (!s?.isFile() || s.size > MAX_FILE) return undefined;
-	return { bytes: new Uint8Array(await readFile(at)), type };
+	// Changes whenever the file does (a reinstall writes it again), so a
+	// browser can ask whether its copy is still good instead of fetching it.
+	const tag = `"${s.size.toString(36)}-${Math.trunc(s.mtimeMs).toString(36)}-${s.ino.toString(36)}"`;
+	return { bytes: new Uint8Array(await readFile(at)), type, tag };
 }

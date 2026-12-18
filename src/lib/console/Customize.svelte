@@ -21,6 +21,7 @@
 	the thing itself.
 -->
 <script lang="ts">
+	import { naturally } from '#lib/naturally.js';
 	import { tick } from 'svelte';
 	import { moveInRadios } from '#lib/menuKeys.js';
 	import { page } from '$app/state';
@@ -373,9 +374,7 @@
 		setSpots(spots.map((s, i) => (i === at ? { ...s, ...patch } : s)));
 	// What a spot can show: the room's lights, screens, fans, doors, locks and heaters.
 	const glowers = $derived(
-		list
-			.filter((d) => kindFor(d) !== undefined)
-			.sort((a, b) => short(a).localeCompare(short(b), undefined, { numeric: true }))
+		list.filter((d) => kindFor(d) !== undefined).sort((a, b) => naturally(short(a), short(b)))
 	);
 	const deviceOf = (s: PhotoSpot | undefined) =>
 		s?.device ? here.get(ref.device(s.device)) : undefined;

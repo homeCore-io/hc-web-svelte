@@ -6,6 +6,7 @@
 	that no ecosystem takes in.
 -->
 <script lang="ts">
+	import { whileShown } from '#lib/refresh.js';
 	import { onMount } from 'svelte';
 	import Check from '@lucide/svelte/icons/check';
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
@@ -66,8 +67,7 @@
 	}
 	onMount(() => {
 		void load();
-		const t = setInterval(load, 15_000);
-		return () => clearInterval(t);
+		return whileShown(load, 15_000);
 	});
 
 	async function addTypes() {

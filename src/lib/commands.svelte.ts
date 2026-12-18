@@ -11,6 +11,8 @@ const NOTE_MS = 4_000;
 const WARNING_MS = 10_000;
 
 class Commands {
+	// Each kept per device and changed in place: a card reads only its own
+	// device's entry, so one press redraws one card, not all of them.
 	pending = $state<Record<string, Pending>>({});
 	/** A short message on a card: "Didn't respond", "Couldn't send", "Not sent, try again". */
 	notes = $state<Record<string, string>>({});
@@ -33,7 +35,7 @@ class Commands {
 			return;
 		}
 		const until = Date.now() + patienceFor(kind);
-		this.pending = { ...this.pending, [id]: { want, until } };
+		this.pending[id] = { want, until };
 		this.#clearNote(id);
 		setTimeout(() => this.#expire(id, until), until - Date.now() + 50);
 		if (!(await this.#send(id, want))) this.#drop(id);
@@ -51,7 +53,7 @@ class Commands {
 	) {
 		if (confirmed(want, current)) return;
 		const until = Date.now() + patienceFor(kind);
-		this.pending = { ...this.pending, [id]: { want, until } };
+		this.pending[id] = { want, until };
 		this.#clearNote(id);
 		setTimeout(() => this.#expire(id, until), until - Date.now() + 50);
 	}
@@ -131,7 +133,7 @@ class Commands {
 
 	/** A card's few words, and the whole sentence for the device's own page. */
 	#warn(id: string, text: string): void {
-		this.warnings = { ...this.warnings, [id]: text };
+		this.warnings[id] = text;
 		this.#note(id, shortWarning(text), WARNING_MS);
 		setTimeout(() => {
 			if (this.warnings[id] === text) this.#clearWarning(id);
@@ -140,9 +142,7 @@ class Commands {
 
 	#clearWarning(id: string): void {
 		if (!(id in this.warnings)) return;
-		const rest = { ...this.warnings };
-		delete rest[id];
-		this.warnings = rest;
+		delete this.warnings[id];
 	}
 
 	#expire(id: string, until: number): void {
@@ -155,13 +155,11 @@ class Commands {
 
 	#drop(id: string): void {
 		if (!(id in this.pending)) return;
-		const rest = { ...this.pending };
-		delete rest[id];
-		this.pending = rest;
+		delete this.pending[id];
 	}
 
 	#note(id: string, text: string, ms = NOTE_MS): void {
-		this.notes = { ...this.notes, [id]: text };
+		this.notes[id] = text;
 		setTimeout(() => {
 			if (this.notes[id] === text) this.#clearNote(id);
 		}, ms);
@@ -169,9 +167,7 @@ class Commands {
 
 	#clearNote(id: string): void {
 		if (!(id in this.notes)) return;
-		const rest = { ...this.notes };
-		delete rest[id];
-		this.notes = rest;
+		delete this.notes[id];
 	}
 }
 

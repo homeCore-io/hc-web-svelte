@@ -60,9 +60,15 @@
 	} = $props();
 
 	const d = $derived(card.device);
-	const view = $derived(withPending(cardFor(d, clock.now, options), commands.pending[d.device_id]));
+	// A timer counts in seconds (clock.seconds); everything else by the half minute.
+	const view = $derived(
+		withPending(
+			cardFor(d, kindOf(d) === 'timer' ? clock.seconds : clock.now, options),
+			commands.pending[d.device_id]
+		)
+	);
 	const name = $derived(label ?? view.name);
-	// A running timer counts down in seconds: keep the clock that fine while it shows.
+	// A running timer counts down in seconds: the seconds move while it shows.
 	$effect(() => {
 		if (d.attributes?.state === 'running' && kindOf(d) === 'timer') return clock.hold();
 	});

@@ -16,6 +16,20 @@ import { playingIds } from './playing.js';
 
 type Counting = typeof import('./houseLights.js');
 
+/**
+ * `next`, or `prev` when it holds the same ids. A frame about one sensor
+ * makes the sets again, and a new set, however alike, would set every page
+ * that reads it working again too.
+ */
+function kept(
+	prev: ReadonlySet<string> | undefined,
+	next: ReadonlySet<string>
+): ReadonlySet<string> {
+	if (prev === undefined || prev.size !== next.size) return next;
+	for (const id of next) if (!prev.has(id)) return next;
+	return prev;
+}
+
 class HouseNow {
 	#counting = $state<Counting | undefined>(undefined);
 	#loading: Promise<void> | undefined;
@@ -33,11 +47,17 @@ class HouseNow {
 		return m?.houseLightsNow(devices.byId, rooms.list, household.doc.console);
 	});
 	/** The ids of every player playing now, as every place counts them (playing.ts). */
-	playingIds: ReadonlySet<string> = $derived(playingIds(devices.byId, commands.pending));
-	/** The ids of every light in the house; missing while loading. */
-	lightIds: ReadonlySet<string> | undefined = $derived(
-		this.lights && new Set(this.lights.flatMap((g) => g.lights.map((d) => d.device_id)))
+	#playing: ReadonlySet<string> | undefined;
+	playingIds: ReadonlySet<string> = $derived.by(
+		() => (this.#playing = kept(this.#playing, playingIds(devices.byId, commands.pending)))
 	);
+	/** The ids of every light in the house; missing while loading. */
+	#lights: ReadonlySet<string> | undefined;
+	lightIds: ReadonlySet<string> | undefined = $derived.by(() => {
+		if (this.lights === undefined) return undefined;
+		const ids = new Set(this.lights.flatMap((g) => g.lights.map((d) => d.device_id)));
+		return (this.#lights = kept(this.#lights, ids));
+	});
 }
 
 export const houseNow = new HouseNow();

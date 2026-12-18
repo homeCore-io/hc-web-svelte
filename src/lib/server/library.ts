@@ -124,23 +124,40 @@ export async function readLibrary(): Promise<Library> {
 	for (const n of names) {
 		const f = parseFile(n);
 		if (!f || f.size || lib.items[f.id]) continue;
-		const s = await stat(fileOf(n)).catch(() => undefined);
-		if (!s) continue;
-		lib.items[f.id] = {
-			id: f.id,
-			ext: f.ext,
-			name: 'Picture',
-			kind: f.ext === 'mp4' || f.ext === 'webm' ? 'video' : 'picture',
-			bytes: s.size,
-			owner: null,
-			by: '',
-			at: s.mtime.toISOString(),
-			shared: true,
-			albums: [],
-			sizes: {}
-		};
+		const it = await olderItem(n, f.id, f.ext);
+		if (it) lib.items[f.id] = it;
 	}
 	return lib;
+}
+
+/**
+ * One picture, named by its file (`<id>.<ext>`), without listing the folder:
+ * what a request for its file needs. The same answer `readLibrary` gives.
+ */
+export async function libraryItem(file: string): Promise<Item | undefined> {
+	const f = parseFile(file);
+	if (!f || f.size) return undefined;
+	const doc = (await docs().read('pictures', 'library')) as Library | undefined;
+	return doc?.items?.[f.id] ?? (await olderItem(file, f.id, f.ext));
+}
+
+/** A picture from before the library: everyone's, by nobody in particular. */
+async function olderItem(name: string, id: string, ext: Ext): Promise<Item | undefined> {
+	const s = await stat(fileOf(name)).catch(() => undefined);
+	if (!s?.isFile()) return undefined;
+	return {
+		id,
+		ext,
+		name: 'Picture',
+		kind: ext === 'mp4' || ext === 'webm' ? 'video' : 'picture',
+		bytes: s.size,
+		owner: null,
+		by: '',
+		at: s.mtime.toISOString(),
+		shared: true,
+		albums: [],
+		sizes: {}
+	};
 }
 
 /** Change the index, again on a newer one if someone else wrote first. */

@@ -15,6 +15,7 @@ import {
 	fileResponse,
 	findUses,
 	inFrame,
+	libraryItem,
 	mayChange,
 	parseFile,
 	readLibrary,
@@ -35,7 +36,7 @@ export const GET: RequestHandler = async (event) => {
 	const who = await whoIs(event);
 	if (!who.ok) return json({ error: who.error }, who.status, who.setCookies);
 	const f = parseFile(event.params.file);
-	const it = f && !f.size ? (await readLibrary()).items[f.id] : undefined;
+	const it = await libraryItem(event.params.file);
 	if (!it || it.ext !== f!.ext || !sees(it, who.person))
 		return json({ error: 'No such picture.' }, 404, who.setCookies);
 	const size = event.url.searchParams.get('size') as Size | null;

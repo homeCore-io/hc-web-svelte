@@ -26,6 +26,7 @@ import { isCameraLight } from '../cameraLights.js';
 import { isLamp, lightNamed, mayBeLight as mayBe, powersNamed } from '../lights.js';
 import { isOn, isPlayer, playerKind } from './media.js';
 import { levelOf, placeOf, shortName, type TabChoices } from './room.js';
+import { naturally } from '../naturally.js';
 
 export { isLamp };
 
@@ -291,9 +292,7 @@ export function spotsOf(
 	const p = PICTURES[picture];
 	const out = new Map<string, CoreDevice[]>();
 	const add = (spot: string, d: CoreDevice) => out.set(spot, [...(out.get(spot) ?? []), d]);
-	const list = [...devices].sort((a, b) =>
-		nameOf(a).localeCompare(nameOf(b), undefined, { numeric: true })
-	);
+	const list = [...devices].sort((a, b) => naturally(nameOf(a), nameOf(b)));
 	const left: CoreDevice[] = [];
 	for (const d of list) {
 		const words = wordsOf(d, room);

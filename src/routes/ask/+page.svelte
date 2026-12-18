@@ -19,7 +19,7 @@
 	});
 	function close() {
 		if (inApp) history.back();
-		else void goto('/', { replaceState: true });
+		else void goto('/', { replace: true });
 	}
 	const given = { mode: 'page' };
 	const on = { close };

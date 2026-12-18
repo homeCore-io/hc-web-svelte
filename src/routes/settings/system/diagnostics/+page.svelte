@@ -6,6 +6,7 @@
 	work, rule steps with trouble, restarts homeCore made, and the log.
 -->
 <script lang="ts">
+	import { whileShown } from '#lib/refresh.js';
 	import { untrack } from 'svelte';
 	import { notAdmin } from '#lib/refusals.js';
 	import { session } from '#lib/me.svelte.js';
@@ -79,8 +80,7 @@
 	$effect(() => {
 		if (!session.isAdmin) return;
 		untrack(() => void load());
-		const every = setInterval(load, 30_000);
-		return () => clearInterval(every);
+		return whileShown(load, 30_000);
 	});
 
 	const name = (id: string) => knownPluginName(id) ?? pluginLabel(id);

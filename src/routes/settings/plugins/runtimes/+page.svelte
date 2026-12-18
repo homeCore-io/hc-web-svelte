@@ -6,6 +6,7 @@
 	updates are screens 6 and 7).
 -->
 <script lang="ts">
+	import { whileShown } from '#lib/refresh.js';
 	import { onMount } from 'svelte';
 	import Download from '@lucide/svelte/icons/download';
 	import Info from '@lucide/svelte/icons/info';
@@ -94,11 +95,11 @@
 	onMount(() => {
 		void load();
 		void loadInterpreterUses();
-		const t = setInterval(load, 5_000);
-		const u = setInterval(loadInterpreterUses, 60_000);
+		const t = whileShown(load, 5_000);
+		const u = whileShown(loadInterpreterUses, 60_000);
 		return () => {
-			clearInterval(t);
-			clearInterval(u);
+			t();
+			u();
 		};
 	});
 	const hosted = (id: string) => placements.filter((p) => p.runtime_id === id);

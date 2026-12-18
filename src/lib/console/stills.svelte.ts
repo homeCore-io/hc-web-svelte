@@ -4,7 +4,8 @@
  * time and never overlapping, every 8 seconds round. The last good picture
  * is kept when one fails, and its age shown once it's stale. Nothing is
  * asked while the page is hidden. The NVR allows only a few sessions, so
- * only streams something on screen shows are asked for.
+ * only streams something on screen shows are asked for, each no wider than
+ * the widest place it's shown (go2rtc scales it).
  */
 import { frameUrl } from './cameras.js';
 
@@ -23,18 +24,31 @@ class Stills {
 	shots = $state<Record<string, Shot>>({});
 	/** Whether this app has live video at all (`HC_GO2RTC_URL`); unknown until asked. */
 	video = $state<boolean | undefined>(undefined);
-	#want = new Map<string, number>();
+	/** Each stream wanted, with the width each place showing it asks for (0: full size). */
+	#want = new Map<string, number[]>();
 	#running = false;
 
-	/** Show a stream's snapshots while something on screen does; the returned function stops. */
-	use(stream: string): () => void {
-		this.#want.set(stream, (this.#want.get(stream) ?? 0) + 1);
+	/**
+	 * Show a stream's snapshots while something on screen does, `width` pixels
+	 * wide at most (undefined: full size); the returned function stops.
+	 */
+	use(stream: string, width?: number): () => void {
+		const w = width ?? 0;
+		this.#want.set(stream, [...(this.#want.get(stream) ?? []), w]);
 		void this.#run();
 		return () => {
-			const n = (this.#want.get(stream) ?? 1) - 1;
-			if (n > 0) this.#want.set(stream, n);
+			const ws = [...(this.#want.get(stream) ?? [])];
+			const i = ws.indexOf(w);
+			if (i >= 0) ws.splice(i, 1);
+			if (ws.length > 0) this.#want.set(stream, ws);
 			else this.#want.delete(stream);
 		};
+	}
+
+	/** The widest any place asks this stream for; undefined when one wants it full size. */
+	#widthOf(stream: string): number | undefined {
+		const ws = this.#want.get(stream) ?? [];
+		return ws.includes(0) ? undefined : Math.max(...ws);
 	}
 
 	/** Take this stream's next snapshot now (a camera just picked). */
@@ -61,7 +75,10 @@ class Stills {
 		const stop = new AbortController();
 		const timer = setTimeout(() => stop.abort(), TIMEOUT_MS);
 		try {
-			const res = await fetch(frameUrl(stream), { cache: 'no-store', signal: stop.signal });
+			const res = await fetch(frameUrl(stream, this.#widthOf(stream)), {
+				cache: 'no-store',
+				signal: stop.signal
+			});
 			// No go2rtc behind this app: no snapshots to take, and none asked again.
 			if (res.status === 404 && /json/.test(res.headers.get('content-type') ?? '')) {
 				const body = (await res.json().catch(() => ({}))) as { error?: string };

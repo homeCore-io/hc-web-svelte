@@ -6,7 +6,7 @@
 import { addChange, migrate, type Change, type PersonDoc } from './layers.js';
 import { lookKey, pageChanges, withoutChanges } from './look.svelte.js';
 import { Synced } from './synced.svelte.js';
-import { followUnits, unitsOf, type UnitsChoice } from './units.js';
+import { followUnits, unitsOf, type Units, type UnitsChoice } from './units.js';
 import { houseUnits } from './houseUnits.svelte.js';
 
 class Personal extends Synced<PersonDoc> {
@@ -61,4 +61,21 @@ export const personal = new Personal();
 
 // Every reading shown reads the person's units from here — and, read inside
 // a component, changes with their choice.
-followUnits(() => unitsOf(personal.doc.units, undefined, houseUnits.temperature));
+// The same answer, the same object, until one of the three changes: every
+// reading asks, and a new object each time would look like a change.
+let lastUnits:
+	{ chosen: UnitsChoice | undefined; house: unknown; lang: string; units: Units } | undefined;
+followUnits(() => {
+	const chosen = personal.doc.units;
+	const house = houseUnits.temperature;
+	const lang = typeof navigator === 'undefined' ? 'en-US' : navigator.language;
+	if (
+		lastUnits !== undefined &&
+		lastUnits.chosen === chosen &&
+		lastUnits.house === house &&
+		lastUnits.lang === lang
+	)
+		return lastUnits.units;
+	lastUnits = { chosen, house, lang, units: unitsOf(chosen, undefined, house) };
+	return lastUnits.units;
+});

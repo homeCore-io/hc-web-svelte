@@ -299,6 +299,7 @@ write_site() {
 		fi
 		echo "	}"
 		[ "$main" = yes ] && echo "	import certificate"
+		[ "$main" = yes ] && echo "	import compress"
 		echo "	reverse_proxy $to"
 		echo "}"
 		echo
@@ -311,6 +312,7 @@ write_site() {
 		echo "	tls $SELF/cert.pem $SELF/key.pem"
 	fi
 	[ "$main" = yes ] && echo "	import certificate"
+	[ "$main" = yes ] && echo "	import compress"
 	echo "	reverse_proxy $to"
 	echo "}"
 	echo
@@ -342,6 +344,25 @@ write_caddyfile() {
 			echo "		file_server"
 			echo "	}"
 		fi
+		echo "}"
+		echo
+		# homeCore's answers, the app's pages and plugins' screens, compressed
+		# for the browser: a house's device list is about eight times smaller.
+		# The app's own files arrive compressed already and are passed as they
+		# are. Only these types, so live streams (events, video, pictures) go
+		# through untouched and unbuffered.
+		echo "(compress) {"
+		echo "	encode zstd gzip {"
+		echo "		match {"
+		echo "			header Content-Type application/json*"
+		echo "			header Content-Type text/html*"
+		echo "			header Content-Type text/plain*"
+		echo "			header Content-Type image/svg+xml*"
+		echo "			header Content-Type text/javascript*"
+		echo "			header Content-Type application/javascript*"
+		echo "			header Content-Type text/css*"
+		echo "		}"
+		echo "	}"
 		echo "}"
 		echo
 		write_site "$PORT" "$UPSTREAM" yes

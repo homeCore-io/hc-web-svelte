@@ -359,10 +359,12 @@ export function follow(
 
 // ---- logs ----
 
-export const loadLogs = (id: string, level: string, limit = 300) =>
+/** A plugin's newest log lines, oldest first; with `since`, only those after it. */
+export const loadLogs = (id: string, level: string, limit = 300, since?: string) =>
 	call<{ lines: LogLine[] }>(
 		'GET',
-		`/logs?plugin_id=${encodeURIComponent(id)}&level=${encodeURIComponent(level)}&limit=${limit}`
+		`/logs?plugin_id=${encodeURIComponent(id)}&level=${encodeURIComponent(level)}&limit=${limit}` +
+			(since ? `&since=${encodeURIComponent(since)}` : '')
 	);
 
 // ---- runtimes ----

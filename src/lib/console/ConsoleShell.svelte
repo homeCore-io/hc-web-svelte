@@ -63,6 +63,9 @@
 	import { everyRoom, placesOf, statusOf } from './everywhere.js';
 	import { tabChoicesOf } from './room.js';
 	import { MediaQuery } from 'svelte/reactivity';
+	import { SETTINGS, mayOpen } from '#lib/settings.js';
+	import { SETTINGS_ICONS } from '#lib/settingsIcons.js';
+	import { houseDevices } from '#lib/inventory.js';
 
 	let { children }: { children: Snippet } = $props();
 
@@ -72,7 +75,24 @@
 		pathname.startsWith('/rooms/') && page.url.searchParams.has('customize')
 	);
 	const title = $derived(heading.text ?? titleFor(pathname));
-	const back = $derived(heading.back ?? backFor(pathname));
+	// In Settings the sidebar is Settings' own list (design 16), so the way back
+	// to Settings above a page's title isn't drawn; a page deeper keeps its own.
+	const inSettings = $derived(pathname === '/settings' || pathname.startsWith('/settings/'));
+	const rawBack = $derived(heading.back ?? backFor(pathname));
+	const back = $derived(inSettings && rawBack?.href === '/settings' ? null : rawBack);
+	let settingQuery = $state('');
+	const settingsList = $derived(
+		SETTINGS.filter(
+			(i) =>
+				mayOpen(i, (sc) => session.can(sc), session.isAdmin) &&
+				`${i.label} ${i.words}`.toLowerCase().includes(settingQuery.trim().toLowerCase())
+		)
+	);
+	const offlineCount = $derived(
+		inSettings ? houseDevices(devices.byId).filter((d) => !d.available).length : 0
+	);
+	const hereIn = (slug: string) =>
+		pathname === `/settings/${slug}` || pathname.startsWith(`/settings/${slug}/`);
 
 	// ---- the sidebar: open, or folded to the rail; the person's own choice ----
 	// A tablet stood up has room for the rail alone, whatever the choice: the
@@ -273,59 +293,102 @@
 
 	<div class="body">
 		<nav class="src" bind:this={side} aria-label="Home and rooms">
-			<a
-				class="si"
-				href="/"
-				aria-current={pathname === '/' ? 'page' : undefined}
-				title="Whole home"
-			>
-				<House size={17} strokeWidth={1.9} aria-hidden="true" />
-				<span class="lbl">Whole home</span>
-			</a>
-			<span class="sep" aria-hidden="true"></span>
-			<p class="sh">Everywhere</p>
-			{#each EVERYWHERE as v (v.id)}
-				{@const s = everywhere[v.id]}
-				<a
-					class="si"
-					href={`/everywhere/${v.id}`}
-					aria-current={pathname === `/everywhere/${v.id}` ? 'page' : undefined}
-					title={s.word ? `${v.label}: ${s.full ?? s.word}` : v.label}
-				>
-					<v.icon size={17} strokeWidth={1.9} aria-hidden="true" />
-					<span class="lbl">{v.label}</span>
-					<EverywhereStatus status={s} />
+			{#if inSettings}
+				<a class="si" href="/" title="Back to the house">
+					<ChevronLeft size={17} strokeWidth={1.9} aria-hidden="true" />
+					<span class="lbl">Back to the house</span>
 				</a>
-			{/each}
-			{#if cameras.length > 0}
-				<a
-					class="si"
-					href="/cameras"
-					aria-current={pathname === '/cameras' ? 'page' : undefined}
-					title={seeing ? 'Cameras: one sees something now' : 'Cameras'}
-				>
-					<Cctv size={17} strokeWidth={1.9} aria-hidden="true" />
-					<span class="lbl">Cameras</span>
-					{#if seeing}<span class="seeing" aria-label="One sees something now"></span>{/if}
-				</a>
-			{/if}
-			<span class="sep" aria-hidden="true"></span>
-			{#if folded}
-				<button class="si" aria-label="Rooms" title="Rooms" onclick={fold}>
-					<DoorOpen size={17} strokeWidth={1.9} aria-hidden="true" />
-				</button>
-			{:else if roomsInOrder.length > 0}
-				<p class="sh">Rooms</p>
-				{#each roomsInOrder as r (r.id)}
-					<a
-						class="si room"
-						href={`/rooms/${r.id}`}
-						aria-current={pathname === `/rooms/${r.id}` ? 'page' : undefined}
-						title={r.name}
-						><RoomIcon name={household.iconOf(r.id)} size={16} /><span class="lbl">{r.name}</span
-						><SideRoomStatus room={r.id} list={grouped.get(r.id) ?? []} /></a
-					>
+				{#if !folded}
+					<label class="find">
+						<Search size={15} strokeWidth={1.9} aria-hidden="true" />
+						<input
+							type="search"
+							bind:value={settingQuery}
+							placeholder="Find a setting"
+							aria-label="Find a setting"
+						/>
+					</label>
+				{/if}
+				{#each ['house', 'system'] as const as group (group)}
+					{@const items = settingsList.filter((i) => i.group === group)}
+					{#if items.length > 0}
+						<span class="sep" aria-hidden="true"></span>
+						<p class="sh">{group === 'house' ? 'House' : 'System'}</p>
+						{#each items as item (item.slug)}
+							{@const Icon = SETTINGS_ICONS[item.slug]}
+							{@const n =
+								item.slug === 'devices' ? offlineCount : item.slug === 'alerts' ? alertCount : 0}
+							<a
+								class="si"
+								href={`/settings/${item.slug}`}
+								aria-current={hereIn(item.slug) ? 'page' : undefined}
+								title={item.label}
+							>
+								{#if Icon}<Icon size={17} strokeWidth={1.9} aria-hidden="true" />{/if}
+								<span class="lbl">{item.label}</span>
+								{#if n > 0}<span class="status bad num"
+										>{n}{item.slug === 'devices' ? ' offline' : ''}</span
+									>{/if}
+							</a>
+						{/each}
+					{/if}
 				{/each}
+				{#if settingsList.length === 0}<p class="none">Nothing by that name.</p>{/if}
+			{:else}
+				<a
+					class="si"
+					href="/"
+					aria-current={pathname === '/' ? 'page' : undefined}
+					title="Whole home"
+				>
+					<House size={17} strokeWidth={1.9} aria-hidden="true" />
+					<span class="lbl">Whole home</span>
+				</a>
+				<span class="sep" aria-hidden="true"></span>
+				<p class="sh">Everywhere</p>
+				{#each EVERYWHERE as v (v.id)}
+					{@const s = everywhere[v.id]}
+					<a
+						class="si"
+						href={`/everywhere/${v.id}`}
+						aria-current={pathname === `/everywhere/${v.id}` ? 'page' : undefined}
+						title={s.word ? `${v.label}: ${s.full ?? s.word}` : v.label}
+					>
+						<v.icon size={17} strokeWidth={1.9} aria-hidden="true" />
+						<span class="lbl">{v.label}</span>
+						<EverywhereStatus status={s} />
+					</a>
+				{/each}
+				{#if cameras.length > 0}
+					<a
+						class="si"
+						href="/cameras"
+						aria-current={pathname === '/cameras' ? 'page' : undefined}
+						title={seeing ? 'Cameras: one sees something now' : 'Cameras'}
+					>
+						<Cctv size={17} strokeWidth={1.9} aria-hidden="true" />
+						<span class="lbl">Cameras</span>
+						{#if seeing}<span class="seeing" aria-label="One sees something now"></span>{/if}
+					</a>
+				{/if}
+				<span class="sep" aria-hidden="true"></span>
+				{#if folded}
+					<button class="si" aria-label="Rooms" title="Rooms" onclick={fold}>
+						<DoorOpen size={17} strokeWidth={1.9} aria-hidden="true" />
+					</button>
+				{:else if roomsInOrder.length > 0}
+					<p class="sh">Rooms</p>
+					{#each roomsInOrder as r (r.id)}
+						<a
+							class="si room"
+							href={`/rooms/${r.id}`}
+							aria-current={pathname === `/rooms/${r.id}` ? 'page' : undefined}
+							title={r.name}
+							><RoomIcon name={household.iconOf(r.id)} size={16} /><span class="lbl">{r.name}</span
+							><SideRoomStatus room={r.id} list={grouped.get(r.id) ?? []} /></a
+						>
+					{/each}
+				{/if}
 			{/if}
 		</nav>
 
@@ -598,6 +661,41 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+	.find {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		flex: none;
+		height: var(--control-s);
+		margin: var(--space-2) 0 0;
+		padding: 0 10px;
+		border-radius: var(--r-m);
+		border: 1px solid var(--line);
+		background: var(--surface);
+		color: var(--ink-muted);
+	}
+	.find:focus-within {
+		border-color: var(--accent);
+	}
+	.find input {
+		flex: 1;
+		min-width: 0;
+		border: 0;
+		outline: 0;
+		background: none;
+		font-size: 13px;
+	}
+	.status.bad {
+		margin-left: auto;
+		font-size: var(--text-small);
+		color: var(--state-bad-ink);
+	}
+	.none {
+		margin: 0;
+		padding: var(--space-3) 10px;
+		font-size: 13px;
+		color: var(--ink-muted);
 	}
 	.seeing {
 		margin-left: auto;

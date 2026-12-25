@@ -47,6 +47,19 @@
 	let box = $state<HTMLDivElement | undefined>(undefined);
 	let el = $state<PluginElement | undefined>(undefined);
 	let failed = $state('');
+	// A plugin's page draws nothing until it has read its plugin: say so
+	// in the meantime, so the tab is never just empty. Cards stay silent.
+	let drawn = $state(false);
+	const waiting = $derived(slot.slot === 'plugin.page' && !drawn && !failed);
+	$effect(() => {
+		drawn = false;
+		if (!el) return;
+		const seen = new ResizeObserver(() => {
+			if ((el?.offsetHeight ?? 0) > 0) drawn = true;
+		});
+		seen.observe(el);
+		return () => seen.disconnect();
+	});
 	// The plugin was updated while the app was open: its old screens stay until a reload.
 	const stale = $derived(isStale(element ?? slot.element, ui) && !!el);
 
@@ -127,6 +140,7 @@
 		>
 	</p>
 {/if}
+{#if waiting}<p class="quiet" role="status">Reading from the plugin</p>{/if}
 <div class="slot" bind:this={box}></div>
 {#if failed && !quiet}<p class="quiet" role="status">{failed}</p>{/if}
 

@@ -5,7 +5,7 @@
  *
  * Each answers `null` when done, or what went wrong, in words for a person.
  */
-import type { AlertIgnore, AlertRule } from './alerts.js';
+import type { AlertIgnore, AlertRule, RuleTry } from './alerts.js';
 
 async function send(method: string, path: string, body: unknown): Promise<string | null> {
 	let res: Response;
@@ -56,6 +56,33 @@ export async function alertRules(): Promise<AlertRule[] | null> {
 export const createAlertRule = (rule: Omit<AlertRule, 'id'>) => send('POST', '/alert-rules', rule);
 export const saveAlertRule = (rule: AlertRule) =>
 	send('PUT', `/alert-rules/${encodeURIComponent(rule.id)}`, rule);
+/** Try a rule, saved or a draft, against the house now; a string says why it couldn't. */
+export async function tryAlertRule(
+	rule: Omit<AlertRule, 'id'>
+): Promise<{ would_raise: boolean; devices: RuleTry[] } | string> {
+	let res: Response;
+	try {
+		res = await fetch('/api/v1/alert-rules/try', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify(rule)
+		});
+	} catch {
+		return 'homeCore is not answering.';
+	}
+	if (res.status === 404 || res.status === 405)
+		return 'This homeCore is too old to try a rule. Update it to 0.3.18 or later.';
+	if (res.status === 401 || res.status === 403) return "You aren't allowed to try rules.";
+	const said = (await res.json().catch(() => ({}))) as {
+		error?: unknown;
+		would_raise?: boolean;
+		devices?: RuleTry[];
+	};
+	if (!res.ok)
+		return typeof said.error === 'string' ? said.error : `homeCore said no (${res.status}).`;
+	return { would_raise: !!said.would_raise, devices: said.devices ?? [] };
+}
+
 export const deleteAlertRule = (id: string) =>
 	send('DELETE', `/alert-rules/${encodeURIComponent(id)}`, {});
 

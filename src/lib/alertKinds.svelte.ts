@@ -16,6 +16,8 @@ export interface AlertKindSetting {
 	notify?: string | null;
 	/** Sent to the house's alert channel unless someone chose otherwise. */
 	notify_by_default?: boolean;
+	/** Listed, but not counted, not on Home and not sent (homeCore 0.3.18). */
+	quiet?: boolean;
 }
 
 /** homeCore's own kinds, for a filter that names one. */
@@ -68,7 +70,7 @@ class AlertKinds {
 	async put(
 		pluginId: string,
 		topic: string,
-		body: { enabled?: boolean | null; notify?: string | null }
+		body: { enabled?: boolean | null; notify?: string | null; quiet?: boolean | null }
 	): Promise<string | null> {
 		try {
 			const r = await fetch(

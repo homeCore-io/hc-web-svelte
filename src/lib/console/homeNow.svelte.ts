@@ -137,7 +137,7 @@ export class HomeNow {
 	issues = $derived(
 		issuesOf(
 			this.tiles.map((t) => ({ room: t.room, cards: t.cards })),
-			alerts.list,
+			alerts.loud,
 			this.#all,
 			rooms.list
 		)

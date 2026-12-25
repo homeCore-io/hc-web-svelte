@@ -258,11 +258,11 @@
 			<a
 				class="hc-btn quiet icon bell"
 				href="/alerts"
-				aria-label={alerts.list.length > 0 ? `Alerts: ${alerts.list.length}` : 'Alerts'}
+				aria-label={alerts.loud.length > 0 ? `Alerts: ${alerts.loud.length}` : 'Alerts'}
 			>
 				<Bell size={22} strokeWidth={1.8} aria-hidden="true" />
-				{#if alerts.list.length > 0}<span class="count" aria-hidden="true"
-						>{alerts.list.length > 99 ? '99+' : alerts.list.length}</span
+				{#if alerts.loud.length > 0}<span class="count" aria-hidden="true"
+						>{alerts.loud.length > 99 ? '99+' : alerts.loud.length}</span
 					>{/if}
 			</a>
 		</header>

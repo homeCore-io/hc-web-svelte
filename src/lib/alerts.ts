@@ -75,6 +75,8 @@ export interface Alert {
 	action?: AlertAction;
 	/** The plugin its device belongs to, for every kind (homeCore 0.1.91). */
 	device_plugin_id?: string;
+	/** A plugin's kind the house set to quiet: listed, not counted, not on Home, not sent (0.3.18). */
+	quiet?: boolean;
 }
 
 /** Alerts not to show: a kind, a device's, a rule's — or a kind on one device. */
@@ -219,6 +221,44 @@ export interface AlertRule {
 	op?: 'eq' | 'ne' | 'above' | 'below';
 	/** A notification channel told when it's raised (homeCore 0.1.81+). */
 	notify?: string | null;
+	/** Only while this mode (its device id) is on, or off with `mode_on: false` (homeCore 0.3.18). */
+	mode?: string | null;
+	mode_on?: boolean;
+}
+
+/** What trying a rule found for one of its devices (`POST /alert-rules/try`, homeCore 0.3.18). */
+export interface RuleTry {
+	device_id: string;
+	name?: string | null;
+	outcome: 'raises' | 'waiting' | 'outside' | 'no' | 'missing';
+	value?: unknown;
+	minutes_left?: number;
+	why?: 'time' | 'mode' | 'time and mode';
+}
+
+/** A try in words, one line: what would happen now. */
+export function tryWords(tries: RuleTry[], nameOf: (id: string) => string): string {
+	const names = (o: RuleTry['outcome']) =>
+		tries.filter((t) => t.outcome === o).map((t) => t.name ?? nameOf(t.device_id));
+	const list = (n: string[]) =>
+		n.length <= 2 ? n.join(' and ') : `${n.slice(0, 2).join(', ')} and ${n.length - 2} more`;
+	const raises = names('raises');
+	if (raises.length) return `It would raise an alert now for ${list(raises)}`;
+	const waiting = tries.filter((t) => t.outcome === 'waiting');
+	if (waiting.length) {
+		const left = Math.min(...waiting.map((t) => t.minutes_left ?? 0));
+		return `Not yet: ${list(names('waiting'))} would raise it in ${left} min if nothing changes`;
+	}
+	const outside = tries.filter((t) => t.outcome === 'outside');
+	if (outside.length) {
+		const why = outside[0]?.why;
+		const because =
+			why === 'time' ? 'the time of day' : why === 'mode' ? 'the mode' : 'the time and the mode';
+		return `Not now: ${list(names('outside'))} is in that state, but ${because} rules it out`;
+	}
+	const missing = names('missing');
+	if (missing.length === tries.length && tries.length) return 'Its devices are not in the house';
+	return 'Nothing would be raised now: no device is in that state';
 }
 
 type AlertFrame =
@@ -356,14 +396,17 @@ export function ruleName(names: string[], said: string): string {
 
 /** What a rule says, in a sentence: "Open after 22:00 for 10 min". */
 export function describeRule(
-	rule: Pick<AlertRule, 'after' | 'until' | 'for_minutes'>,
-	state: string
+	rule: Pick<AlertRule, 'after' | 'until' | 'for_minutes'> & Pick<Partial<AlertRule>, 'mode_on'>,
+	state: string,
+	/** The rule's mode by name, when it has one. */
+	modeName?: string
 ): string {
 	let s = state;
 	if (rule.after && rule.until) s += ` between ${hhmmOf(rule.after)} and ${hhmmOf(rule.until)}`;
 	else if (rule.after) s += ` after ${hhmmOf(rule.after)}`;
 	else if (rule.until) s += ` before ${hhmmOf(rule.until)}`;
 	if (rule.for_minutes) s += ` for ${rule.for_minutes} min`;
+	if (modeName) s += ` while ${modeName} is ${rule.mode_on === false ? 'off' : 'on'}`;
 	return s;
 }
 

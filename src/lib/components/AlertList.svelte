@@ -273,6 +273,7 @@
 			class:critical={a.severity === 'critical'}
 			class:info={a.severity === 'info'}
 			class:seen={!!a.acknowledged}
+			class:quiet={!!a.quiet}
 		>
 			<!-- About an automation or a plugin: that's where it opens, not a device's details. -->
 			<a
@@ -285,7 +286,10 @@
 			>
 				<span class="icon"><Icon name={ICON[a.kind]} size={18} /></span>
 				<span class="text">
-					<span class="message">{a.message}</span>
+					<span class="message"
+						>{a.message}{#if a.quiet}
+							<span class="hc-chip">Quiet</span>{/if}</span
+					>
 					<span class="where"
 						>{where(
 							a
@@ -618,5 +622,9 @@
 		font-variant-numeric: tabular-nums;
 		font-size: var(--text-small);
 		flex: none;
+	}
+	/* A quiet kind: listed, but stepping back from the rest. */
+	li.quiet {
+		opacity: 0.7;
 	}
 </style>

@@ -52,6 +52,7 @@
 		ruleName,
 		sameState,
 		stateChoices,
+		tryWords,
 		type AlertIgnore,
 		type AlertRule,
 		type StateChoice
@@ -61,6 +62,7 @@
 		createAlertRule,
 		deleteAlertRule,
 		saveAlertRule,
+		tryAlertRule,
 		unignore
 	} from '#lib/admin.js';
 	import { core } from '#lib/core.svelte.js';
@@ -111,6 +113,8 @@
 	// Levels and channels are homeCore 0.1.81's; channel names are in its
 	// settings, which only an admin reads.
 	const newer = $derived(core.since('0.1.81'));
+	/** Trying a rule, a rule in a mode, and quiet kinds (homeCore 0.3.18). */
+	const has318 = $derived(core.since('0.3.18'));
 	let channels = $state<string[]>([]);
 	onMount(() => {
 		void reload();
@@ -160,6 +164,30 @@
 	let notify = $state('');
 	/** Only between two times, or any time: the times show when it is. */
 	let between = $state(false);
+	/** Only while a mode is on (or off): the mode's device id, and which. */
+	let inMode = $state(false);
+	let modeId = $state('');
+	let modeOn = $state(true);
+	const modeList = $derived(
+		Object.values(devices.byId)
+			.filter((d) => d.device_id.startsWith('core.mode_'))
+			.map((d) => ({ id: d.device_id, name: displayName(d) }))
+			.sort((a, b) => a.name.localeCompare(b.name))
+	);
+	const modeNameOf = (id: string | null | undefined) =>
+		id ? (modeList.find((m) => m.id === id)?.name ?? id) : undefined;
+	/** What trying a rule said: the form's, or a saved rule's by id. */
+	let tried = $state<{ id: string; text: string; raises: boolean; failed?: boolean } | null>(null);
+	let trying = $state('');
+	async function tryIt(id: string, rule: Omit<AlertRule, 'id'>) {
+		trying = id;
+		const got = await tryAlertRule(rule);
+		trying = '';
+		tried =
+			typeof got === 'string'
+				? { id, text: got, raises: false, failed: true }
+				: { id, text: tryWords(got.devices, nameOf), raises: got.would_raise };
+	}
 	let saving = $state(false);
 	let form = $state<HTMLElement | undefined>(undefined);
 
@@ -197,9 +225,11 @@
 					{
 						after: (between && after) || null,
 						until: (between && until) || null,
-						for_minutes: forMinutes
+						for_minutes: forMinutes,
+						mode_on: modeOn
 					},
-					stateWords
+					stateWords,
+					inMode ? modeNameOf(modeId) : undefined
 				)
 			: ''
 	);
@@ -277,6 +307,10 @@
 
 	function reset() {
 		between = false;
+		inMode = false;
+		modeId = '';
+		modeOn = true;
+		tried = null;
 		editing = null;
 		name = '';
 		ids = [''];
@@ -295,6 +329,9 @@
 		until = r.until ?? '';
 		forMinutes = r.for_minutes ?? null;
 		between = !!(r.after || r.until);
+		inMode = !!r.mode;
+		modeId = r.mode ?? '';
+		modeOn = r.mode_on !== false;
 		critical = r.severity === 'critical';
 		// The line in the person's units: a rule kept at 30 °C is changed as 86 °F.
 		const unit = devices.byId[r.device_ids[0] ?? '']?.schema?.attributes?.[r.attribute]?.unit;
@@ -317,11 +354,10 @@
 		if (!keep) stateKey = '';
 	}
 
-	async function submit(e: SubmitEvent) {
-		e.preventDefault();
-		if (!chosen || picked.length === 0 || (chosen.op && level === null)) return;
-		saving = true;
-		const body = {
+	/** The form as a rule, or null while it can't be one yet. */
+	function draft() {
+		if (!chosen || picked.length === 0 || (chosen.op && level === null)) return null;
+		return {
 			name: name.trim() || autoName,
 			enabled: editing?.enabled ?? true,
 			device_ids: picked,
@@ -334,8 +370,20 @@
 			after: (between && after) || null,
 			until: (between && until) || null,
 			for_minutes: forMinutes || null,
+			// Only when chosen: an older homeCore never sees `mode`.
+			...(inMode && modeId
+				? { mode: modeId, mode_on: modeOn }
+				: editing?.mode
+					? { mode: null }
+					: {}),
 			severity: critical ? ('critical' as const) : ('warning' as const)
 		};
+	}
+	async function submit(e: SubmitEvent) {
+		e.preventDefault();
+		const body = draft();
+		if (!body) return;
+		saving = true;
 		trouble = editing ? await saveAlertRule({ ...editing, ...body }) : await createAlertRule(body);
 		saving = false;
 		if (trouble === null) {
@@ -530,8 +578,8 @@
 	<SettingsPage title="Alert rules" {facts}>
 		{#snippet actions()}
 			<a class="hc-btn" href="/alerts"
-				><Bell size={15} aria-hidden="true" />See alerts now{#if alerts.list.length}<span
-						class="hc-state bad">{alerts.list.length}</span
+				><Bell size={15} aria-hidden="true" />See alerts now{#if alerts.loud.length}<span
+						class="hc-state bad">{alerts.loud.length}</span
 					>{/if}</a
 			>
 		{/snippet}
@@ -640,13 +688,50 @@
 							<span class="key">Only</span>
 							<div class="vals">
 								<div class="hc-seg" role="group" aria-label="When it counts">
-									<button type="button" aria-pressed={!between} onclick={() => (between = false)}
-										>Any time</button
+									<button
+										type="button"
+										aria-pressed={!between && !inMode}
+										onclick={() => (between = inMode = false)}>Any time</button
 									>
-									<button type="button" aria-pressed={between} onclick={() => (between = true)}
-										>Between</button
+									<button
+										type="button"
+										aria-pressed={between}
+										onclick={() => ((between = true), (inMode = false))}>Between</button
 									>
+									{#if has318}
+										<button
+											type="button"
+											aria-pressed={inMode}
+											onclick={() => (
+												(inMode = true),
+												(between = false),
+												(modeId ||= modeList[0]?.id ?? '')
+											)}>In a mode</button
+										>
+									{/if}
 								</div>
+								{#if inMode}
+									{#if modeList.length === 0}
+										<span class="hc-small"
+											>The house has no modes yet. <a href="/settings/modes">Make one</a></span
+										>
+									{:else}
+										<select class="hc-select" aria-label="Which mode" bind:value={modeId}>
+											{#each modeList as m (m.id)}<option value={m.id}>{m.name}</option>{/each}
+											{#if modeId && !modeList.some((m) => m.id === modeId)}<option value={modeId}
+													>{modeId} (gone)</option
+												>{/if}
+										</select>
+										<div class="hc-seg" role="group" aria-label="While the mode is">
+											<button type="button" aria-pressed={modeOn} onclick={() => (modeOn = true)}
+												>is on</button
+											>
+											<button type="button" aria-pressed={!modeOn} onclick={() => (modeOn = false)}
+												>is off</button
+											>
+										</div>
+									{/if}
+								{/if}
 								{#if between}
 									<TimeField bind:value={after} label="After" optional />
 									<span class="hc-small">and</span>
@@ -739,10 +824,31 @@
 								{#if editing || chosen}<button type="button" class="hc-btn quiet" onclick={reset}
 										>{editing ? 'Cancel' : 'Clear'}</button
 									>{/if}
+								{#if has318}
+									<button
+										type="button"
+										class="hc-btn"
+										disabled={!chosen || picked.length === 0 || trying === 'form'}
+										onclick={() => {
+											const b = draft();
+											if (b) void tryIt('form', b);
+										}}>{trying === 'form' ? 'Trying' : 'Try it now'}</button
+									>
+								{/if}
 								<!-- Says what's missing instead of a faded button with no reason (#83). -->
 								{#if !saving && missing}<span class="hc-small">{missing}</span>{/if}
 							</div>
 						</div>
+						{#if tried?.id === 'form'}
+							<div class="piece">
+								<span class="key"></span>
+								<p class="hc-notice tried" class:bad={tried.failed} role="status">
+									<span class="hc-state {tried.failed ? 'bad' : tried.raises ? 'on' : 'off'}"
+									></span>
+									<span class="hc-notice-text">{tried.text}</span>
+								</p>
+							</div>
+						{/if}
 					</div>
 					<aside class="look" aria-label="How it will look">
 						<p class="hc-eyebrow">How it will look</p>
@@ -802,13 +908,24 @@
 								<button type="button" class="hc-item-body text" onclick={() => change(r)}>
 									<span class:off={!r.enabled}>{r.name}</span>
 									<span class="hc-small"
-										>{devicesOf(r)} · {describeRule(r, stateOf(r))}{r.severity === 'critical'
-											? ' · urgent'
-											: ''}{r.notify
+										>{devicesOf(r)} · {describeRule(
+											r,
+											stateOf(r),
+											modeNameOf(r.mode)
+										)}{r.severity === 'critical' ? ' · urgent' : ''}{r.notify
 											? ` · tells ${r.notify === 'all' ? 'every channel' : r.notify}`
 											: ''}</span
 									>
 								</button>
+								{#if has318}
+									<button
+										type="button"
+										class="hc-btn small"
+										disabled={trying === r.id}
+										onclick={() => tryIt(r.id, r)}
+										>{trying === r.id ? 'Trying' : 'Try it now'}</button
+									>
+								{/if}
 								<input
 									type="checkbox"
 									class="hc-switch"
@@ -822,6 +939,16 @@
 									aria-label={`Delete ${r.name}`}
 									onclick={() => remove(r)}><Trash size={16} /></button
 								>
+								{#if tried?.id === r.id}
+									<p class="hc-notice tried" class:bad={tried.failed} role="status">
+										<span class="hc-state {tried.failed ? 'bad' : tried.raises ? 'on' : 'off'}"
+										></span>
+										<span class="hc-notice-text">{tried.text}</span>
+										<button type="button" class="hc-btn small quiet" onclick={() => (tried = null)}
+											>OK</button
+										>
+									</p>
+								{/if}
 								{#if alertLinks.known}
 									{@render strip(
 										linked,
@@ -922,15 +1049,19 @@
 									>
 								</span>
 								<div class="hc-seg" role="group" aria-label={`Show ${k.label}`}>
-									{#each [{ on: true, label: 'Alert' }, { on: false, label: 'Off' }] as c (c.label)}
+									{#each [{ on: true, quiet: false, label: 'Alert' }, ...(has318 ? [{ on: true, quiet: true, label: 'Quiet' }] : []), { on: false, quiet: false, label: 'Off' }] as c (c.label)}
 										<button
 											type="button"
-											aria-pressed={k.enabled === c.on}
+											title={c.quiet
+												? 'Listed with the alerts, but not counted, not on Home and not sent'
+												: undefined}
+											aria-pressed={k.enabled === c.on && (!c.on || !!k.quiet === c.quiet)}
 											onclick={async () =>
 												(trouble =
 													(await alertKinds.put(k.plugin_id, k.topic, {
 														enabled: c.on,
-														notify: k.notify ?? null
+														notify: k.notify ?? null,
+														...(has318 ? { quiet: c.quiet } : {})
 													})) ?? '')}>{c.label}</button
 										>
 									{/each}
@@ -943,6 +1074,7 @@
 										(trouble =
 											(await alertKinds.put(k.plugin_id, k.topic, {
 												enabled: k.enabled,
+												...(k.quiet ? { quiet: true } : {}),
 												// For a kind sent by default, "No channel" has
 												// to be said; null would mean the default again.
 												notify: e.currentTarget.value || (k.notify_by_default ? 'none' : null)
@@ -1137,6 +1269,11 @@
 	}
 	.off {
 		color: var(--ink-muted);
+	}
+	/* What a try found: its own line under the rule or the form's buttons. */
+	.tried {
+		flex: 1 1 100%;
+		margin: 0;
 	}
 	.rule.now {
 		box-shadow: inset 3px 0 0 var(--accent);

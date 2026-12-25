@@ -108,7 +108,7 @@
 		automations: status
 			? `${plural(status.rules_total, 'automation')} · ${status.rules_enabled} on`
 			: undefined,
-		alerts: alerts.list.length ? `${plural(alerts.list.length, 'alert')} now` : undefined,
+		alerts: alerts.loud.length ? `${plural(alerts.loud.length, 'alert')} now` : undefined,
 		displays:
 			displays === null ? undefined : displays === 0 ? 'None yet' : plural(displays, 'display'),
 		plugins: running !== null ? `${running} running` : undefined,
@@ -131,7 +131,7 @@
 			: undefined
 	});
 	const warn = $derived<Record<string, boolean>>({
-		alerts: alerts.list.length > 0,
+		alerts: alerts.loud.length > 0,
 		data: status !== null && backupDue(status.last_backup_at)
 	});
 
@@ -165,7 +165,7 @@
 	const offline = $derived(deviceList.filter((d) => !d.available).length);
 	const counts = $derived<Record<string, number>>({
 		devices: offline,
-		alerts: alerts.list.length
+		alerts: alerts.loud.length
 	});
 	interface Stat {
 		label: string;
@@ -190,10 +190,10 @@
 			});
 		out.push({
 			label: 'Alerts',
-			value: String(alerts.list.length),
-			detail: alerts.list.length ? 'Need a look' : 'None now',
+			value: String(alerts.loud.length),
+			detail: alerts.loud.length ? 'Need a look' : 'None now',
 			href: '/alerts',
-			bad: alerts.list.length > 0
+			bad: alerts.loud.length > 0
 		});
 		if (status && may('automations')) {
 			const off = status.rules_total - status.rules_enabled;

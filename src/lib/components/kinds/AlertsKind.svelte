@@ -51,7 +51,7 @@
 	// (a weather warning, a leak), and with the doors open otherwise.
 	const serious = $derived(
 		place === 'brief'
-			? alerts.list.find((a) => a.severity === 'critical' || a.severity === 'error')
+			? alerts.loud.find((a) => a.severity === 'critical' || a.severity === 'error')
 			: undefined
 	);
 	const many = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`;
@@ -72,12 +72,12 @@
 						: many(open, 'door open', 'doors open')}</b
 			>{/if}
 		<span class="count"
-			>{#if serious || open > 0}{'· '}{/if}{many(alerts.list.length, 'alert', 'alerts')}</span
+			>{#if serious || open > 0}{'· '}{/if}{many(alerts.loud.length, 'alert', 'alerts')}</span
 		>
 	</a>
 {:else if place === 'side'}
 	<ul class="side">
-		{#each alerts.list.slice(0, 5) as a (a.id)}
+		{#each alerts.loud.slice(0, 5) as a (a.id)}
 			{@const at = alertPlace(a)}
 			<li>
 				<a
@@ -94,13 +94,13 @@
 			</li>
 		{/each}
 	</ul>
-	{#if alerts.list.length > 5}
-		<a class="more" href="/alerts">All {alerts.list.length} alerts</a>
+	{#if alerts.loud.length > 5}
+		<a class="more" href="/alerts">All {alerts.loud.length} alerts</a>
 	{/if}
 {:else if full}
-	{#await full then { default: AlertList }}<AlertList list={alerts.list.slice(0, 3)} />{/await}
-	{#if alerts.list.length > 3}
-		<a class="more" href="/alerts">All {alerts.list.length} alerts</a>
+	{#await full then { default: AlertList }}<AlertList list={alerts.loud.slice(0, 3)} />{/await}
+	{#if alerts.loud.length > 3}
+		<a class="more" href="/alerts">All {alerts.loud.length} alerts</a>
 	{/if}
 {/if}
 

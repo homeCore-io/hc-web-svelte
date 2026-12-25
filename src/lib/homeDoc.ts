@@ -34,7 +34,7 @@ export function homeDocument(): Page {
 				? { label: found.slot.label ?? 'A plugin’s card', forms: found.slot.forms }
 				: undefined;
 		},
-		alerts: alerts.list.length,
+		alerts: alerts.loud.length,
 		chips: houseChips(
 			Object.values(devices.byId).map((d) => cardFor(d, clock.now)),
 			houseNow.lightIds,

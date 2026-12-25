@@ -163,10 +163,10 @@
 			<span class="time">{time}</span>
 			<span class="title">{tabs.find((t) => t.href === pathname)?.label ?? ''}</span>
 			<span class="live" data-state={live.state} aria-hidden="true"></span>
-			{#if alerts.list.length > 0}
-				<a class="bell" href="/alerts" aria-label={`Alerts: ${alerts.list.length}`}>
+			{#if alerts.loud.length > 0}
+				<a class="bell" href="/alerts" aria-label={`Alerts: ${alerts.loud.length}`}>
 					<Bell size={20} aria-hidden="true" />
-					{alerts.list.length}
+					{alerts.loud.length}
 				</a>
 			{/if}
 			<button class="unlock" aria-label="Unlock with your PIN" onclick={() => (unlocking = true)}>

@@ -210,7 +210,7 @@
 		if (menu !== null) closeMenu();
 	});
 
-	const alertCount = $derived(alerts.list.length);
+	const alertCount = $derived(alerts.loud.length);
 	const liveLabel = $derived(
 		live.state === 'live'
 			? 'Connected to homeCore'

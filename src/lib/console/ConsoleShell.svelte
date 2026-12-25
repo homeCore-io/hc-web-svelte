@@ -10,6 +10,7 @@
 	here too. Loaded only when a look puts the app in the console's frame.
 -->
 <script lang="ts">
+	import { pressedInside } from '#lib/pressed.js';
 	import { tick, type Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import { afterNavigate } from '$app/navigation';
@@ -192,7 +193,7 @@
 	function outside(e: PointerEvent) {
 		if (over && !side?.contains(e.target as Node) && !collapser?.contains(e.target as Node))
 			peek = false;
-		if (menu === null) return;
+		if (menu === null || pressedInside(menuBox, opener)) return;
 		const t = e.target as Node;
 		if (menuBox?.contains(t) || opener?.contains(t)) return;
 		closeMenu();

@@ -251,8 +251,11 @@
 		const a = document.createElement('a');
 		a.href = url;
 		a.download = isNew ? `${slug(file.replace(/\.toml$/, ''))}.toml` : file;
+		document.body.append(a);
 		a.click();
-		URL.revokeObjectURL(url);
+		a.remove();
+		// Safari starts a download a moment after the click: a link revoked now saves nothing.
+		setTimeout(() => URL.revokeObjectURL(url), 10_000);
 	}
 
 	function useHeard(t: string) {

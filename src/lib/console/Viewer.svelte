@@ -81,7 +81,13 @@
 	);
 	function full() {
 		if (document.fullscreenElement) void document.exitFullscreen();
-		else void box?.requestFullscreen?.().catch(() => {});
+		else if (box?.requestFullscreen) void box.requestFullscreen().catch(() => {});
+		// An iPhone has full screen for a video only.
+		else
+			(
+				box?.querySelector('video') as
+					(HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null
+			)?.webkitEnterFullscreen?.();
 	}
 </script>
 

@@ -20,8 +20,15 @@ export class Placer {
 	open = $state.raw<Placing | null>(null);
 	/** The Lights tab's width, as the room lays it out (room.ts), for the tab it is on now. */
 	width: () => number;
-	constructor(width: () => number) {
+	/**
+	 * Told once a device has been put on another tab, so the room can follow
+	 * it there: otherwise it vanishes from the tab being looked at, and the
+	 * move seems to have done nothing.
+	 */
+	moved?: (id: string) => void;
+	constructor(width: () => number, moved?: (id: string) => void) {
 		this.width = width;
+		this.moved = moved;
 	}
 	toggle(id: string, from: HTMLElement): void {
 		this.open = this.open?.id === id ? null : { id, from, rect: from.getBoundingClientRect() };

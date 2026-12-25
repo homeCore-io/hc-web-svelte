@@ -1355,7 +1355,8 @@
 		box-shadow: var(--shadow);
 	}
 	dialog.ask::backdrop {
-		background: var(--scrim);
+		/* style-guard: ok ::backdrop has no tokens before Safari 17.4 */
+		background: var(--scrim, rgb(0 0 0 / 0.45));
 	}
 	.ask-body {
 		display: flex;

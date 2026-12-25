@@ -178,10 +178,8 @@
 		color: var(--ink);
 	}
 	dialog::backdrop {
-		background: var(
-			--scrim,
-			rgb(0 0 0 / 0.45)
-		); /* style-guard: ok ::backdrop has no tokens before Safari 17.4 */
+		/* style-guard: ok ::backdrop has no tokens before Safari 17.4 */
+		background: var(--scrim, rgb(0 0 0 / 0.45));
 	}
 	.box {
 		display: flex;

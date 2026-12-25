@@ -112,10 +112,8 @@
 		animation: up var(--sheet-in) cubic-bezier(0.2, 0.8, 0.2, 1);
 	}
 	dialog::backdrop {
-		background: var(
-			--scrim,
-			rgb(0 0 0 / 0.45)
-		); /* style-guard: ok ::backdrop has no tokens before Safari 17.4 */
+		/* style-guard: ok ::backdrop has no tokens before Safari 17.4 */
+		background: var(--scrim, rgb(0 0 0 / 0.45));
 	}
 	.sheet {
 		max-height: 92dvh;

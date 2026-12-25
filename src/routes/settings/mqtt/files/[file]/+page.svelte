@@ -8,6 +8,10 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { beforeNavigate, goto } from '$app/navigation';
+	import Download from '@lucide/svelte/icons/download';
+	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+	import CircleAlert from '@lucide/svelte/icons/circle-alert';
+	import SettingsPage from '#lib/components/SettingsPage.svelte';
 	import { session } from '#lib/me.svelte.js';
 	import { heading } from '#lib/heading.svelte.js';
 	import { ask } from '#lib/confirm.svelte.js';
@@ -54,19 +58,25 @@
 	let result = $state<TryResult | null>(null);
 
 	const name = $derived(status?.name ?? null);
-	$effect(() =>
-		heading.show(
-			isNew
-				? 'New ecosystem'
-				: name && on
-					? ecosystemName(name)
-					: name
-						? `${ecosystemName(name)} profile`
-						: file,
-			{ href: '/settings/mqtt', label: 'Devices over MQTT' }
-		)
+	$effect(() => heading.show(null, { href: '/settings/mqtt', label: 'Devices over MQTT' }));
+	const title = $derived(
+		isNew
+			? 'New ecosystem'
+			: name && on
+				? ecosystemName(name)
+				: name
+					? `${ecosystemName(name)} profile`
+					: file || 'Profile'
 	);
-
+	const pageState = $derived(
+		!loaded || isNew
+			? undefined
+			: problem
+				? { kind: 'bad' as const, word: 'Doesn’t load' }
+				: on
+					? { kind: 'good' as const, word: 'On' }
+					: { kind: 'off' as const, word: 'Off' }
+	);
 	onMount(() => {
 		void (async () => {
 			if (isNew) {
@@ -134,6 +144,13 @@
 
 	const changed = $derived(text !== saved);
 	const lines = $derived(text.split('\n').length);
+	const facts = $derived(
+		!loaded
+			? undefined
+			: isNew
+				? 'A profile says which topics are devices and how to read them. It is saved only when it loads.'
+				: `${status?.shipped ? 'Comes with homeCore, your copy' : 'Yours'} · ${file}${changed ? ' · changes not saved' : ''}`
+	);
 
 	// Leaving with changes not saved asks first. Closing the tab: the browser
 	// asks; a page can't word it.
@@ -247,262 +264,225 @@
 
 {#if !session.isAdmin}
 	<p class="quiet">Devices over MQTT are for the house’s admins.</p>
-{:else if failed}
-	<p class="quiet">{failed} <a href="/settings/mqtt">All ecosystems</a></p>
-{:else if !loaded}
-	<p class="quiet">Loading…</p>
 {:else}
-	<div class="page">
-		{#if name && on}<EcoTabs {name} {file} current="profile" />{/if}
-		<div class="split">
-			{#if isNew}
-				<label class="filename"
-					>File <input type="text" class="mono" bind:value={file} /><span class="quiet"
-						>in the profiles folder</span
-					></label
+	<SettingsPage {title} state={pageState} {facts}>
+		{#snippet actions()}
+			{#if loaded}
+				<button type="button" class="hc-btn" onclick={download}
+					><Download size={15} aria-hidden="true" />Download</button
 				>
-			{:else}
-				<p class="lead">
-					{status?.shipped ? 'Comes with homeCore, your copy' : 'Yours'} ·
-					<span class="mono">{file}</span>{on ? '' : ' · off'}
-				</p>
-			{/if}
-			<div class="row">
-				<button type="button" class="btn" onclick={download}>Download</button>
-				{#if !isNew}<button type="button" class="btn" onclick={remove}>Delete</button>{/if}
-			</div>
-		</div>
-
-		{#if status?.differs_from_shipped && shippedText && !isNew}
-			<div class="differs">
-				<span
-					>Your copy differs from the one this homeCore ships, apart from the devices it names:
-					homeCore's may have been fixed since it was copied, or it was changed here.</span
-				>
-				<div class="row">
-					<button type="button" class="btn" onclick={() => (comparing = !comparing)}
-						>{comparing ? 'Try it' : 'Compare'}</button
-					>
-					<button type="button" class="done" disabled={busy} onclick={takeTheirs}
-						>Take homeCore's, keeping your devices</button
-					>
-				</div>
-			</div>
-		{/if}
-		{#if problem}
-			<div class="problem" role="alert">
-				<b>It doesn’t load:</b>
-				<span class="mono">{problem}</span>
-			</div>
-		{/if}
-		{#if unchecked}
-			<p class="quiet" role="status">It couldn’t be checked just now: {unchecked}</p>
-		{/if}
-		{#if note}<p class="note" role="status">{note}</p>{/if}
-
-		<div class="work">
-			<div class="editor">
-				<pre class="gutter" aria-hidden="true">{Array.from({ length: lines }, (_, i) => i + 1).join(
-						'\n'
-					)}</pre>
-				<textarea
-					bind:value={text}
-					spellcheck="false"
-					aria-label="The profile"
-					rows={Math.max(18, lines + 1)}></textarea>
-			</div>
-
-			{#if comparing && shippedText}
-				<section class="theirs" aria-labelledby="theirs-h">
-					<h2 id="theirs-h">homeCore's</h2>
-					<pre class="mono">{shippedText}</pre>
-				</section>
-			{:else}
-				<section class="try" aria-labelledby="try-h">
-					<h2 id="try-h">Try it</h2>
-					{#if heard.length > 0}
-						<label
-							>A topic it heard
-							<select value={topic} onchange={(e) => useHeard(e.currentTarget.value)}>
-								{#each heard as h (h.topic)}<option value={h.topic}>{h.topic}</option>{/each}
-								{#if !heard.some((h) => h.topic === topic)}<option value={topic}
-										>{topic || '—'}</option
-									>{/if}
-							</select>
-						</label>
-					{/if}
-					<label>A topic<input type="text" class="mono" bind:value={topic} /></label>
-					<label>Its message<textarea class="mono" rows="3" bind:value={payload}></textarea></label>
-					<div class="out" aria-live="polite">
-						<p class="over">homeCore would make</p>
-						{#if problem}
-							<p class="quiet">Nothing until the profile loads.</p>
-						{:else if !result}
-							<p class="quiet">…</p>
-						{:else if result.kind === 'state'}
-							<p>
-								<span class="mono">{result.device_id}</span>{#if result.device_type}, a {result.device_type.replace(
-										/_/g,
-										' '
-									)}{:else}, with no type (no controls){/if}{#if result.name}
-									called “{result.name}”{/if}
-							</p>
-							<pre class="mono state">{JSON.stringify(result.state, null, 1)}</pre>
-							{#if result.partial}<p class="quiet">Merged into what it already reports.</p>{/if}
-						{:else if result.kind === 'availability'}
-							<p>
-								<span class="mono">{result.device_id}</span>
-								{result.available ? 'online' : 'offline'}
-							</p>
-						{:else if result.kind === 'no_match'}
-							<p class="quiet">Nothing: no topic in the profile matches this one.</p>
-						{:else}
-							<p class="error">{result.error}</p>
-						{/if}
-					</div>
-				</section>
-			{/if}
-		</div>
-
-		<div class="split">
-			<span class="quiet">Saving checks it first, and applies it at once. Nothing restarts.</span>
-			<div class="row">
 				{#if !isNew}<button
 						type="button"
-						class="btn"
+						class="hc-btn"
 						disabled={!changed}
 						onclick={() => (text = saved)}>Discard changes</button
 					>{/if}
 				<button
 					type="button"
-					class="done"
+					class="hc-btn go"
 					disabled={busy || !!problem || (!changed && !isNew)}
 					onclick={save}>{busy ? 'Saving…' : 'Save'}</button
 				>
+			{/if}
+		{/snippet}
+		{#if failed}
+			<div class="hc-notice bad" role="alert">
+				<CircleAlert size={18} aria-hidden="true" /><span class="hc-notice-text">{failed}</span>
+				<a class="hc-btn small" href="/settings/mqtt">All ecosystems</a>
 			</div>
-		</div>
-	</div>
+		{:else if !loaded}
+			<p class="quiet" role="status">Loading…</p>
+		{:else}
+			{#if name && on}<EcoTabs {name} {file} current="profile" />{/if}
+			{#if isNew}
+				<label class="hc-field filename"
+					><span class="hc-label">File, in the profiles folder</span>
+					<input type="text" class="hc-input mono" bind:value={file} /></label
+				>
+			{/if}
+
+			{#if status?.differs_from_shipped && shippedText && !isNew}
+				<div class="hc-notice">
+					<TriangleAlert size={18} aria-hidden="true" />
+					<span class="hc-notice-text"
+						>Your copy differs from the one this homeCore ships
+						<span class="hc-small"
+							>Apart from the devices it names: homeCore’s may have been fixed since it was copied,
+							or it was changed here.</span
+						></span
+					>
+					<button type="button" class="hc-btn small" onclick={() => (comparing = !comparing)}
+						>{comparing ? 'Try it' : 'Compare'}</button
+					>
+					<button type="button" class="hc-btn small" disabled={busy} onclick={takeTheirs}
+						>Take homeCore’s, keeping your devices</button
+					>
+				</div>
+			{/if}
+			{#if problem}
+				<div class="hc-notice bad" role="alert">
+					<CircleAlert size={18} aria-hidden="true" />
+					<span class="hc-notice-text"
+						>It doesn’t load
+						<span class="mono why">{problem}</span></span
+					>
+				</div>
+			{/if}
+			{#if unchecked}
+				<div class="hc-notice" role="status">
+					<TriangleAlert size={18} aria-hidden="true" /><span class="hc-notice-text"
+						>It couldn’t be checked just now: {unchecked}</span
+					>
+				</div>
+			{/if}
+			{#if note}
+				<div class="hc-notice" role="status"><span class="hc-notice-text">{note}</span></div>
+			{/if}
+
+			<div class="work">
+				<div class="editor">
+					<pre class="gutter" aria-hidden="true">{Array.from(
+							{ length: lines },
+							(_, i) => i + 1
+						).join('\n')}</pre>
+					<textarea
+						bind:value={text}
+						spellcheck="false"
+						aria-label="The profile"
+						rows={Math.max(18, lines + 1)}></textarea>
+				</div>
+
+				{#if comparing && shippedText}
+					<section class="hc-panel side" aria-labelledby="theirs-h">
+						<div class="hc-panel-head"><h2 id="theirs-h" class="hc-eyebrow">homeCore’s</h2></div>
+						<pre class="hc-panel-body mono theirs">{shippedText}</pre>
+					</section>
+				{:else}
+					<section class="hc-panel side" aria-labelledby="try-h">
+						<div class="hc-panel-head">
+							<h2 id="try-h" class="hc-eyebrow">Try it on a message</h2>
+						</div>
+						<div class="hc-panel-body try">
+							{#if heard.length > 0}
+								<label class="hc-field"
+									><span class="hc-label">A topic it heard</span>
+									<select
+										class="hc-select"
+										value={topic}
+										onchange={(e) => useHeard(e.currentTarget.value)}
+									>
+										{#each heard as h (h.topic)}<option value={h.topic}>{h.topic}</option>{/each}
+										{#if !heard.some((h) => h.topic === topic)}<option value={topic}
+												>{topic || 'One of your own'}</option
+											>{/if}
+									</select>
+								</label>
+							{/if}
+							<label class="hc-field"
+								><span class="hc-label">A topic</span><input
+									type="text"
+									class="hc-input mono"
+									bind:value={topic}
+								/></label
+							>
+							<label class="hc-field"
+								><span class="hc-label">Its message</span><textarea
+									class="mono message"
+									rows="3"
+									bind:value={payload}></textarea></label
+							>
+							<div class="out" aria-live="polite">
+								<p class="hc-eyebrow">homeCore would make</p>
+								{#if problem}
+									<p class="quiet">Nothing until the profile loads.</p>
+								{:else if !result}
+									<p class="quiet">Checking…</p>
+								{:else if result.kind === 'state'}
+									<p>
+										<span class="mono">{result.device_id}</span>{#if result.device_type}, a {result.device_type.replace(
+												/_/g,
+												' '
+											)}{:else}, with no type (no controls){/if}{#if result.name}
+											called “{result.name}”{/if}
+									</p>
+									<pre class="mono state">{JSON.stringify(result.state, null, 1)}</pre>
+									{#if result.partial}<p class="quiet">Merged into what it already reports.</p>{/if}
+								{:else if result.kind === 'availability'}
+									<p>
+										<span class="mono">{result.device_id}</span>
+										<span
+											class="hc-state"
+											class:good={result.available}
+											class:bad={!result.available}>{result.available ? 'Online' : 'Offline'}</span
+										>
+									</p>
+								{:else if result.kind === 'no_match'}
+									<p class="quiet">Nothing: no topic in the profile matches this one.</p>
+								{:else}
+									<p class="error">{result.error}</p>
+								{/if}
+							</div>
+						</div>
+					</section>
+				{/if}
+			</div>
+
+			<div class="foot">
+				<span class="hc-small"
+					>Saving checks it first, and applies it at once. Nothing restarts.</span
+				>
+				{#if !isNew}<button type="button" class="hc-btn danger" onclick={remove}>Delete</button
+					>{/if}
+			</div>
+		{/if}
+	</SettingsPage>
 {/if}
 
 <style>
-	.page {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-3);
-		max-width: 1100px;
-	}
-	.lead {
+	.quiet {
 		margin: 0;
+		font-size: 13px;
 		color: var(--ink-muted);
 	}
-	.split {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: 8px 12px;
+	.hc-notice-text .hc-small,
+	.why {
+		display: block;
+		font-weight: 500;
 	}
-	.row {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 8px;
+	.why {
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+		color: var(--ink);
 	}
 	.filename {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		font-weight: 700;
-	}
-	.filename input {
-		min-height: 40px;
-		padding: 0 10px;
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
+		max-width: 420px;
 	}
 	.mono {
 		font-family: var(--font-num);
 		font-size: 13px;
 	}
-	.differs {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: 10px 16px;
-		padding: 12px 16px;
-		border-radius: var(--radius);
-		background: var(--lit-bg);
-		color: var(--lit-ink);
-		font-weight: 600;
-	}
-	.differs > span {
-		flex: 1 1 360px;
-	}
-	.theirs {
-		flex: 1 1 360px;
-		min-width: 0;
-		padding: 16px;
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--card-line);
-	}
-	.theirs h2 {
-		margin: 0 0 8px;
-		font-size: 17px;
-	}
-	.theirs pre {
-		margin: 0;
-		max-height: 640px;
-		overflow: auto;
-		white-space: pre;
-		line-height: 20px;
-	}
-	.problem {
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
-		padding: 12px 16px;
-		border-radius: var(--radius);
-		background: var(--alert-bg);
-		border: 1px solid var(--alert-line);
-		color: var(--alert);
-	}
-	.problem .mono {
-		white-space: pre-wrap;
-		color: var(--ink);
-	}
-	.note {
-		margin: 0;
-		padding: var(--space-2) var(--space-3);
-		border-radius: 10px;
-		background: var(--lit-bg);
-		color: var(--lit-ink);
-		font-weight: 600;
-	}
 	.work {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 16px;
+		gap: var(--space-4);
 		align-items: flex-start;
 	}
 	.editor {
 		flex: 999 1 480px;
 		min-width: 0;
 		display: flex;
-		border-radius: var(--radius);
-		background: #12161c;
+		border-radius: var(--r-l);
+		border: 1px solid var(--line);
+		background: var(--surface-2);
 		overflow: auto;
 	}
 	.editor:focus-within {
-		outline: 2px solid var(--accent);
-		outline-offset: 2px;
+		border-color: var(--accent);
 	}
 	.gutter {
 		margin: 0;
 		padding: 14px 10px 14px 14px;
-		color: #6b7480;
+		color: var(--ink-3);
 		text-align: right;
 		user-select: none;
 		font-family: var(--font-num);
@@ -517,7 +497,7 @@
 		outline: none;
 		resize: none;
 		background: transparent;
-		color: #e9edf2;
+		color: var(--ink);
 		font-family: var(--font-num);
 		font-size: 13px;
 		line-height: 20px;
@@ -525,90 +505,60 @@
 		overflow-x: auto;
 		overflow-y: hidden;
 	}
-	.try {
+	.side {
 		flex: 1 1 300px;
 		min-width: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 10px;
-		padding: 16px;
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--card-line);
 	}
-	.try h2 {
+	.theirs {
 		margin: 0;
-		font-size: 17px;
+		max-height: 640px;
+		overflow: auto;
+		white-space: pre;
+		line-height: 20px;
 	}
-	.try label {
+	.try {
 		display: flex;
 		flex-direction: column;
-		gap: 6px;
-		font-size: 13px;
-		font-weight: 700;
+		gap: var(--space-3);
 	}
-	.try input,
-	.try select,
-	.try textarea {
-		padding: 8px 10px;
-		border-radius: 10px;
-		border: 1px solid var(--line);
+	.message {
+		box-sizing: border-box;
+		width: 100%;
+		padding: 8px var(--space-3);
+		border-radius: var(--r-m);
+		border: 1px solid var(--line-strong);
 		background: var(--surface);
 		color: var(--ink);
-		font-weight: 400;
+		resize: vertical;
 	}
 	.out {
-		border-top: 1px solid var(--line);
-		padding-top: 10px;
+		border-top: 1px solid var(--card-line);
+		padding-top: var(--space-3);
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
-		font-size: 14px;
+		font-size: var(--text-body);
 	}
 	.out p {
 		margin: 0;
-	}
-	.over {
-		font-weight: 700;
+		overflow-wrap: anywhere;
 	}
 	.state {
 		margin: 0;
 		padding: 8px 10px;
-		border-radius: 8px;
-		background: var(--bg);
+		border-radius: var(--r-s);
+		background: var(--surface-2);
 		white-space: pre-wrap;
 		overflow-wrap: anywhere;
 	}
 	.error {
-		color: var(--alert);
+		color: var(--state-bad-ink);
 	}
-	.btn,
-	.done {
-		min-height: 40px;
-		padding: 0 16px;
-		border-radius: 10px;
-		font: inherit;
-		font-weight: 700;
-		font-size: 14px;
-		cursor: pointer;
-	}
-	.btn {
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-	}
-	.done {
-		border: 1px solid var(--accent);
-		background: var(--accent);
-		color: var(--accent-ink);
-	}
-	button:disabled {
-		opacity: 0.55;
-		cursor: default;
-	}
-	.quiet {
-		margin: 0;
-		font-size: 13px;
-		color: var(--ink-muted);
+	.foot {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-3);
 	}
 </style>

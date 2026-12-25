@@ -18,6 +18,19 @@
 	import { goto } from '$app/navigation';
 	import Search from '@lucide/svelte/icons/search';
 	import X from '@lucide/svelte/icons/x';
+	import Play from '@lucide/svelte/icons/play';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Lightbulb from '@lucide/svelte/icons/lightbulb';
+	import Power from '@lucide/svelte/icons/power';
+	import Speaker from '@lucide/svelte/icons/speaker';
+	import Sparkles from '@lucide/svelte/icons/sparkles';
+	import Thermometer from '@lucide/svelte/icons/thermometer';
+	import Blinds from '@lucide/svelte/icons/blinds';
+	import Lock from '@lucide/svelte/icons/lock';
+	import Fan from '@lucide/svelte/icons/fan';
+	import Cpu from '@lucide/svelte/icons/cpu';
+	import type { Component } from 'svelte';
+	import SettingsPage from '#lib/components/SettingsPage.svelte';
 	import { scenes } from '#lib/scenes.svelte.js';
 	import { devices } from '#lib/devices.svelte.js';
 	import { displayName, type CoreDevice } from '#lib/devices.js';
@@ -102,7 +115,51 @@
 	const title = $derived(
 		isNew ? (source ? `Copy of ${source.name}` : 'New scene') : (scene?.name ?? 'Scene')
 	);
-	$effect(() => heading.show(title, { href: '/settings/scenes', label: 'Scenes' }));
+	$effect(() => heading.show(null, { href: '/settings/scenes', label: 'Scenes' }));
+
+	// ---- how each device is drawn ----
+	const ICONS: Record<string, Component> = {
+		light: Lightbulb,
+		switch: Power,
+		plug: Power,
+		media: Speaker,
+		media_player: Speaker,
+		speaker: Speaker,
+		scene: Sparkles,
+		thermostat: Thermometer,
+		climate: Thermometer,
+		cover: Blinds,
+		shade: Blinds,
+		lock: Lock,
+		fan: Fan
+	};
+	const iconOf = (d: CoreDevice | undefined): Component => (d && ICONS[kindOf(d)]) || Cpu;
+	/** The color an entry sets, to draw beside its words: a color, else how warm its white is. */
+	function swatchOf(st: Record<string, unknown>): string | undefined {
+		if (st.on === false) return undefined;
+		for (const v of Object.values(st)) {
+			if (isXy(v)) return xyCss(v);
+		}
+		for (const [k, v] of Object.entries(st)) {
+			if (k === 'color_temp' && typeof v === 'number') {
+				// 2000 K reads amber, 6500 K a cool white.
+				const cool = Math.round(Math.min(1, Math.max(0, (v - 2000) / 4500)) * 100);
+				return `color-mix(in srgb, #cfe2ff ${cool}%, #ffb46b)`;
+			}
+			if (/colou?r|rgb/.test(k)) {
+				const rgb = rgbOf(v);
+				if (rgb) return hexOf(rgb);
+			}
+		}
+		return undefined;
+	}
+	/** A setting's name in words, when its device's schema doesn't list it. */
+	const inWords = (attr: string) => {
+		const w = attr.replace(/[_-]+/g, ' ').trim();
+		return w.charAt(0).toUpperCase() + w.slice(1);
+	};
+	const plainValue = (v: unknown) =>
+		v === true ? 'on' : v === false ? 'off' : typeof v === 'object' ? JSON.stringify(v) : String(v);
 
 	// ---- the devices to choose from, by room ----
 	let query = $state('');
@@ -240,6 +297,19 @@
 			? name.trim() !== '' || chosen.length > 0
 			: !!scene && (name.trim() !== scene.name || differ(states, scene.states ?? {}))
 	);
+	const facts = $derived(
+		[
+			chosen.length === 0
+				? 'No devices yet'
+				: chosen.length === 1
+					? 'Sets one device'
+					: `Sets ${chosen.length} devices`,
+			'anything not listed is left alone',
+			dirty ? 'not saved' : ''
+		]
+			.filter(Boolean)
+			.join(' · ')
+	);
 	async function save() {
 		const why = unfinished(states, (did) => devices.byId[did], displayName);
 		if (why) return void (note = why);
@@ -265,7 +335,7 @@
 		if (!scene) return;
 		const yes = await ask({
 			title: `Delete ${scene.name}?`,
-			body: 'Rules that run it will fail to.',
+			body: 'Automations that run it will fail to.',
 			go: 'Delete',
 			danger: true
 		});
@@ -277,390 +347,418 @@
 </script>
 
 {#if !session.can('scenes:write')}
-	<p class="quiet">Scenes are for people who may change the house.</p>
+	<p class="plain">Scenes are for people who may change the house.</p>
 {:else if isNew && from !== null && !source}
-	<p class="quiet">{scenes.list.length ? 'There is no such scene to copy.' : 'Loading…'}</p>
+	<p class="plain">{scenes.list.length ? 'There is no such scene to copy.' : 'Loading…'}</p>
 {:else if !isNew && !scene && loadedFor === null}
-	<p class="quiet">{scenes.list.length ? 'There is no such scene.' : 'Loading…'}</p>
+	<p class="plain">{scenes.list.length ? 'There is no such scene.' : 'Loading…'}</p>
 {:else}
-	<div class="top">
-		<input class="name" bind:value={name} placeholder="Movie night" aria-label="Scene name" />
-		<button type="button" class="ghost" disabled={chosen.length === 0} onclick={takeNow}
-			>Set to how they are now</button
-		>
-		<button type="button" class="ghost" disabled={chosen.length === 0 || busy} onclick={tryIt}
-			>Try it</button
-		>
-		<button
-			type="button"
-			class="go"
-			disabled={!dirty || name.trim() === '' || chosen.length === 0 || busy}
-			onclick={save}>Save scene</button
-		>
-	</div>
-	{#if note}<p class="note" role="status">{note}</p>{/if}
+	<SettingsPage title={name.trim() || title} {facts}>
+		{#snippet actions()}
+			<button type="button" class="hc-btn" disabled={chosen.length === 0 || busy} onclick={tryIt}
+				><Play size={15} aria-hidden="true" />Try it</button
+			>
+			<button
+				type="button"
+				class="hc-btn go"
+				disabled={!dirty || name.trim() === '' || chosen.length === 0 || busy}
+				onclick={save}>Save scene</button
+			>
+		{/snippet}
 
-	<div class="cols">
-		<section class="pool" aria-label="Add devices">
-			<label class="search">
-				<Search size={16} aria-hidden="true" />
-				<input
-					type="search"
-					bind:value={query}
-					placeholder="Add a device"
-					aria-label="Find a device to add"
-				/>
-			</label>
-			{#each shown as g (g.room)}
-				<h2>{g.room}</h2>
-				{#each g.list as c (c.d.device_id)}
-					<label class="pick">
-						<input type="checkbox" checked={!!states[c.d.device_id]} onchange={() => toggle(c.d)} />
-						<span class="pname">{c.name}</span>
-						<span class="kind">{kindLabel(kindOf(c.d))}</span>
+		{#if note}
+			<div class="hc-notice" role="status"><span class="hc-notice-text">{note}</span></div>
+		{/if}
+
+		<section class="hc-panel">
+			<div class="hc-panel-body top">
+				<label class="hc-field name">
+					<span class="hc-label">Name</span>
+					<input class="hc-input" bind:value={name} placeholder="Movie night" />
+				</label>
+				<button type="button" class="hc-btn" disabled={chosen.length === 0} onclick={takeNow}
+					>Set to how they are now</button
+				>
+			</div>
+		</section>
+
+		<div class="cols">
+			<section class="hc-panel pool" aria-label="Add devices">
+				<div class="hc-panel-head"><h2 class="hc-eyebrow">Add devices</h2></div>
+				<div class="hc-panel-body poolbody">
+					<label class="search">
+						<Search size={16} aria-hidden="true" />
+						<input
+							type="search"
+							bind:value={query}
+							placeholder="Find a device"
+							aria-label="Find a device to add"
+						/>
 					</label>
-				{/each}
-			{/each}
-		</section>
-
-		<section class="sets" aria-label="What the scene sets">
-			<p class="quiet">Running it sets each device below; anything not listed is left alone.</p>
-			{#if chosen.length === 0}
-				<p class="empty">Choose devices on the left.</p>
-			{/if}
-			{#each chosen as c (c.id)}
-				{@const st = states[c.id] ?? {}}
-				{@const all = c.d ? settingsOf(c.d, Infinity) : []}
-				{@const settings = shownSettings(all, st, !!more[c.id])}
-				{@const others = othersIn(st, all)}
-				{@const steps = isSteps(st)}
-				<div class="dev">
-					<div class="dhead">
-						<span class="dname">
-							<strong>{c.d ? displayName(c.d) : c.id}</strong>
-							{#if c.d && runsScene(c.d)}<span class="now"
-									>a scene from {pluginLabel(c.d.plugin_id ?? '')}</span
-								>
-							{:else if c.d}<span class="now">now {describeState(stateNow(c.d), all)}</span>{/if}
-						</span>
-						<button
-							type="button"
-							class="x"
-							aria-label={`Take ${c.d ? displayName(c.d) : c.id} out of the scene`}
-							onclick={() => takeOut(c.id)}><X size={16} /></button
-						>
-					</div>
-					{#if c.d && !runsScene(c.d) && commandsOf(c.d).length}
-						<div
-							class="seg how"
-							role="radiogroup"
-							aria-label={`How the scene sets ${displayName(c.d)}`}
-						>
-							<button
-								type="button"
-								role="radio"
-								aria-checked={!steps}
-								onclick={() => useSteps(c, false)}>Set it</button
-							>
-							<button
-								type="button"
-								role="radio"
-								aria-checked={steps}
-								onclick={() => useSteps(c, true)}>Steps, in order</button
-							>
-						</div>
-					{/if}
-					{#if !c.d}
-						<p class="quiet">This device is gone from homeCore.</p>
-					{:else if runsScene(c.d)}
-						<p class="quiet">Runs this scene, as its plugin has it set.</p>
-					{:else if steps}
-						{@const list = stepsOf(st)}
-						<p class="quiet">
-							Each is sent when the one before has gone, for a speaker to join a group before it
-							plays, say.
-						</p>
-						<ol class="steps">
-							{#each list as step, i (i)}
-								<li>
-									<div class="step">
-										<StateEdit
-											deviceId={c.id}
-											device={c.d}
-											value={step}
-											label={`Step ${i + 1}`}
-											onchange={(v) =>
-												setSteps(
-													c.id,
-													list.map((x, j) => (j === i ? v : x))
-												)}
-										/>
-									</div>
-									<div class="order">
-										<button
-											type="button"
-											class="x"
-											aria-label={`Move step ${i + 1} up`}
-											disabled={i === 0}
-											onclick={() => moveStep(c.id, i, -1)}><ChevronUp size={16} /></button
-										>
-										<button
-											type="button"
-											class="x"
-											aria-label={`Move step ${i + 1} down`}
-											disabled={i === list.length - 1}
-											onclick={() => moveStep(c.id, i, 1)}><ChevronDown size={16} /></button
-										>
-										<button
-											type="button"
-											class="x"
-											aria-label={`Remove step ${i + 1}`}
-											onclick={() =>
-												setSteps(
-													c.id,
-													list.filter((_, j) => j !== i)
-												)}><X size={16} /></button
-										>
-									</div>
-								</li>
-							{/each}
-						</ol>
-						{#if list.length === 0}<p class="empty">No steps yet: it does nothing.</p>{/if}
-						<button
-							type="button"
-							class="ghost add"
-							onclick={() => setSteps(c.id, [...list, undefined])}>+ Add a step</button
-						>
-					{:else}
-						<div class="controls">
-							{#each settings as s (s.attr)}
-								{#if s.kind === 'bool'}
-									{#if s.attr !== 'on'}<span class="blabel">{s.label}</span>{/if}
-									<div class="seg" role="radiogroup" aria-label={s.label}>
-										<button
-											type="button"
-											role="radio"
-											aria-checked={st[s.attr] === true}
-											onclick={() => put(c.id, s.attr, true)}>On</button
-										>
-										<button
-											type="button"
-											role="radio"
-											aria-checked={st[s.attr] === false}
-											onclick={() => put(c.id, s.attr, false)}>Off</button
-										>
-									</div>
-									{#if s.attr !== 'on' && s.attr in st}<button
-											type="button"
-											class="leave"
-											aria-label={`Leave ${s.label} as it is`}
-											onclick={() => drop(c.id, s.attr)}>Leave</button
-										>{/if}
-								{:else if s.kind === 'range'}
-									<!-- In the person's units, kept in the schema's: 70 °F set as 21.111 °C. -->
-									{@const r = shownRange(s, s.unit)}
-									<label class="range">
-										<span>{s.label}</span>
-										<input
-											type="range"
-											min={r.min}
-											max={r.max}
-											step={r.step}
-											value={toShown(Number(st[s.attr] ?? c.d.attributes[s.attr] ?? s.max), s.unit)}
-											disabled={st.on === false}
-											oninput={(e) =>
-												put(c.id, s.attr, fromShown(Number(e.currentTarget.value), s.unit))}
-										/>
-										<span class="val"
-											>{st.on === false || st[s.attr] === undefined
-												? '—'
-												: valueText(s, st[s.attr])}</span
-										>
-									</label>
-									{#if st[s.attr] !== undefined && st.on !== false}
-										<button
-											type="button"
-											class="link leave"
-											aria-label={`Leave ${s.label} as it is`}
-											onclick={() => drop(c.id, s.attr)}>Leave</button
-										>
-									{/if}
-								{:else if s.kind === 'colour'}
-									{@const v = st[s.attr]}
-									<div class="range colour">
-										<span>{s.label}</span>
-										<div class="swatches" role="group" aria-label={s.label}>
-											{#if isXy(v) && !swatchName(v)}
-												<button
-													type="button"
-													class="swatch"
-													style:background={xyCss(v)}
-													aria-label="As it was taken"
-													aria-pressed="true"
-													disabled={st.on === false}
-												></button>
-											{/if}
-											{#each SWATCHES as [label, css, xy] (label)}
-												<button
-													type="button"
-													class="swatch"
-													style:background={css}
-													aria-label={label}
-													aria-pressed={isXy(v) && near(v, xy)}
-													disabled={st.on === false}
-													onclick={() => put(c.id, s.attr, xy)}
-												></button>
-											{/each}
-										</div>
-										<span class="val"
-											>{st.on === false || v === undefined
-												? '—'
-												: (swatchName(v) ?? 'as taken')}</span
-										>
-									</div>
-									{#if v !== undefined && st.on !== false}
-										<button
-											type="button"
-											class="link leave"
-											aria-label={`Leave ${s.label} as it is`}
-											onclick={() => drop(c.id, s.attr)}>Leave</button
-										>
-									{/if}
-								{:else if s.kind === 'rgb'}
-									{@const v = st[s.attr] ?? c.d.attributes[s.attr]}
-									{@const rgb = rgbOf(v)}
-									<label class="range">
-										<span>{s.label}</span>
-										<input
-											type="color"
-											value={rgb ? hexOf(rgb) : '#ffffff'}
-											disabled={st.on === false}
-											onchange={(e) =>
-												put(
-													c.id,
-													s.attr,
-													rgbValue(e.currentTarget.value, Array.isArray(v) ? 'array' : 'object')
-												)}
-										/>
-										<span class="val"
-											>{st.on === false || st[s.attr] === undefined ? '—' : 'set'}</span
-										>
-									</label>
-									{#if st[s.attr] !== undefined && st.on !== false}
-										<button
-											type="button"
-											class="link leave"
-											aria-label={`Leave ${s.label} as it is`}
-											onclick={() => drop(c.id, s.attr)}>Leave</button
-										>
-									{/if}
-								{:else if s.kind === 'enum'}
-									<label class="range">
-										<span>{s.label}</span>
-										<select
-											value={String(st[s.attr] ?? '')}
-											disabled={st.on === false}
-											onchange={(e) =>
-												e.currentTarget.value === ''
-													? drop(c.id, s.attr)
-													: put(c.id, s.attr, e.currentTarget.value)}
-										>
-											<option value="">Leave as it is</option>
-											{#each s.options ?? [] as o (o.value)}<option value={o.value}
-													>{o.label}</option
-												>{/each}
-										</select>
-									</label>
-								{/if}
-							{/each}
-						</div>
-						{#each others as [attr, v] (attr)}
-							<p class="other">
-								Also sets <code>{attr}</code> to <code>{JSON.stringify(v)}</code>
-								<button type="button" class="link" onclick={() => drop(c.id, attr)}
-									>Stop setting it</button
-								>
-							</p>
+					{#each shown as g (g.room)}
+						<p class="hc-eyebrow room">{g.room}</p>
+						{#each g.list as c (c.d.device_id)}
+							<label class="pick">
+								<input
+									type="checkbox"
+									checked={!!states[c.d.device_id]}
+									onchange={() => toggle(c.d)}
+								/>
+								<span class="pname">{c.name}</span>
+								<span class="hc-small">{kindLabel(kindOf(c.d))}</span>
+							</label>
 						{/each}
-						{#if all.length > settings.length || more[c.id]}
+					{/each}
+					{#if shown.length === 0}<p class="hc-small">No device matches.</p>{/if}
+				</div>
+			</section>
+
+			<section class="sets" aria-label="What the scene sets">
+				{#if chosen.length === 0}
+					<div class="hc-panel">
+						<div class="hc-empty">
+							<strong>Nothing in the scene yet</strong>
+							Choose devices from the list. Running the scene sets each one; anything not listed is left
+							alone.
+						</div>
+					</div>
+				{/if}
+				{#each chosen as c (c.id)}
+					{@const st = states[c.id] ?? {}}
+					{@const all = c.d ? settingsOf(c.d, Infinity) : []}
+					{@const settings = shownSettings(all, st, !!more[c.id])}
+					{@const others = othersIn(st, all)}
+					{@const steps = isSteps(st)}
+					{@const Icon = iconOf(c.d)}
+					{@const sw = swatchOf(st)}
+					{@const dn = c.d ? displayName(c.d) : 'A device that is gone'}
+					<div class="hc-panel dev">
+						<div class="dhead">
+							<span class="hc-item-icon" aria-hidden="true"><Icon size={16} /></span>
+							<span class="dname">
+								<strong>{dn}</strong>
+								<span class="hc-small">
+									{#if !c.d}
+										It was <code>{c.id}</code>
+									{:else}
+										{roomOf(c.d, rooms.list)?.name ?? 'No room'} ·
+										{#if runsScene(c.d)}a scene from {pluginLabel(c.d.plugin_id ?? '')}{:else}now
+											{describeState(stateNow(c.d), all)}{/if}
+									{/if}
+								</span>
+							</span>
+							{#if c.d && !runsScene(c.d)}
+								<span class="sets-to">
+									{#if sw}<i class="dot" style:background={sw} aria-hidden="true"></i>{/if}
+									<span class="hc-state" class:on={st.on !== false} class:off={st.on === false}
+										>Set {describeState(st, all)}</span
+									>
+								</span>
+							{/if}
 							<button
 								type="button"
-								class="link"
-								aria-expanded={!!more[c.id]}
-								onclick={() => (more = { ...more, [c.id]: !more[c.id] })}
-								>{more[c.id]
-									? 'Fewer settings'
-									: `More settings (${all.length - settings.length})`}</button
+								class="hc-btn icon quiet"
+								aria-label={`Take ${dn} out of the scene`}
+								onclick={() => takeOut(c.id)}><X size={16} /></button
 							>
+						</div>
+						{#if c.d && !runsScene(c.d) && commandsOf(c.d).length}
+							<div
+								class="hc-seg how"
+								role="radiogroup"
+								aria-label={`How the scene sets ${displayName(c.d)}`}
+							>
+								<button
+									type="button"
+									role="radio"
+									aria-checked={!steps}
+									onclick={() => useSteps(c, false)}>Set it</button
+								>
+								<button
+									type="button"
+									role="radio"
+									aria-checked={steps}
+									onclick={() => useSteps(c, true)}>Steps, in order</button
+								>
+							</div>
 						{/if}
-					{/if}
+						{#if !c.d}
+							<p class="hc-small">
+								This device is gone from homeCore. Take it out, or bring it back.
+							</p>
+						{:else if runsScene(c.d)}
+							<p class="hc-small">Runs this scene, as its plugin has it set.</p>
+						{:else if steps}
+							{@const list = stepsOf(st)}
+							<p class="hc-small">
+								Each is sent when the one before has gone, for a speaker to join a group before it
+								plays, say.
+							</p>
+							<ol class="steps">
+								{#each list as step, i (i)}
+									<li>
+										<div class="step">
+											<StateEdit
+												deviceId={c.id}
+												device={c.d}
+												value={step}
+												label={`Step ${i + 1}`}
+												onchange={(v) =>
+													setSteps(
+														c.id,
+														list.map((x, j) => (j === i ? v : x))
+													)}
+											/>
+										</div>
+										<div class="order">
+											<button
+												type="button"
+												class="hc-btn icon quiet"
+												aria-label={`Move step ${i + 1} up`}
+												disabled={i === 0}
+												onclick={() => moveStep(c.id, i, -1)}><ChevronUp size={16} /></button
+											>
+											<button
+												type="button"
+												class="hc-btn icon quiet"
+												aria-label={`Move step ${i + 1} down`}
+												disabled={i === list.length - 1}
+												onclick={() => moveStep(c.id, i, 1)}><ChevronDown size={16} /></button
+											>
+											<button
+												type="button"
+												class="hc-btn icon quiet"
+												aria-label={`Remove step ${i + 1}`}
+												onclick={() =>
+													setSteps(
+														c.id,
+														list.filter((_, j) => j !== i)
+													)}><X size={16} /></button
+											>
+										</div>
+									</li>
+								{/each}
+							</ol>
+							{#if list.length === 0}<p class="hc-small">No steps yet: it does nothing.</p>{/if}
+							<button
+								type="button"
+								class="hc-btn small add"
+								onclick={() => setSteps(c.id, [...list, undefined])}
+								><Plus size={14} aria-hidden="true" />Add a step</button
+							>
+						{:else}
+							<div class="controls">
+								{#each settings as s (s.attr)}
+									{#if s.kind === 'bool'}
+										{#if s.attr !== 'on'}<span class="blabel">{s.label}</span>{/if}
+										<div class="hc-seg" role="radiogroup" aria-label={s.label}>
+											<button
+												type="button"
+												role="radio"
+												aria-checked={st[s.attr] === true}
+												onclick={() => put(c.id, s.attr, true)}>On</button
+											>
+											<button
+												type="button"
+												role="radio"
+												aria-checked={st[s.attr] === false}
+												onclick={() => put(c.id, s.attr, false)}>Off</button
+											>
+										</div>
+										{#if s.attr !== 'on' && s.attr in st}<button
+												type="button"
+												class="hc-btn small quiet leave"
+												aria-label={`Leave ${s.label} as it is`}
+												onclick={() => drop(c.id, s.attr)}>Leave</button
+											>{/if}
+									{:else if s.kind === 'range'}
+										<!-- In the person's units, kept in the schema's: 70 °F set as 21.111 °C. -->
+										{@const r = shownRange(s, s.unit)}
+										<label class="range">
+											<span>{s.label}</span>
+											<input
+												type="range"
+												min={r.min}
+												max={r.max}
+												step={r.step}
+												value={toShown(
+													Number(st[s.attr] ?? c.d.attributes[s.attr] ?? s.max),
+													s.unit
+												)}
+												disabled={st.on === false}
+												oninput={(e) =>
+													put(c.id, s.attr, fromShown(Number(e.currentTarget.value), s.unit))}
+											/>
+											<span class="val"
+												>{st.on === false
+													? 'Off'
+													: st[s.attr] === undefined
+														? 'Left'
+														: valueText(s, st[s.attr])}</span
+											>
+										</label>
+										{#if st[s.attr] !== undefined && st.on !== false}
+											<button
+												type="button"
+												class="hc-btn small quiet leave"
+												aria-label={`Leave ${s.label} as it is`}
+												onclick={() => drop(c.id, s.attr)}>Leave</button
+											>
+										{/if}
+									{:else if s.kind === 'colour'}
+										{@const v = st[s.attr]}
+										<div class="range colour">
+											<span>{s.label}</span>
+											<div class="swatches" role="group" aria-label={s.label}>
+												{#if isXy(v) && !swatchName(v)}
+													<button
+														type="button"
+														class="swatch"
+														style:background={xyCss(v)}
+														aria-label="As it was taken"
+														aria-pressed="true"
+														disabled={st.on === false}
+													></button>
+												{/if}
+												{#each SWATCHES as [label, css, xy] (label)}
+													<button
+														type="button"
+														class="swatch"
+														style:background={css}
+														aria-label={label}
+														aria-pressed={isXy(v) && near(v, xy)}
+														disabled={st.on === false}
+														onclick={() => put(c.id, s.attr, xy)}
+													></button>
+												{/each}
+											</div>
+											<span class="val"
+												>{st.on === false
+													? 'Off'
+													: v === undefined
+														? 'Left'
+														: (swatchName(v) ?? 'As taken')}</span
+											>
+										</div>
+										{#if v !== undefined && st.on !== false}
+											<button
+												type="button"
+												class="hc-btn small quiet leave"
+												aria-label={`Leave ${s.label} as it is`}
+												onclick={() => drop(c.id, s.attr)}>Leave</button
+											>
+										{/if}
+									{:else if s.kind === 'rgb'}
+										{@const v = st[s.attr] ?? c.d.attributes[s.attr]}
+										{@const rgb = rgbOf(v)}
+										<label class="range">
+											<span>{s.label}</span>
+											<input
+												type="color"
+												value={rgb ? hexOf(rgb) : '#ffffff'}
+												disabled={st.on === false}
+												onchange={(e) =>
+													put(
+														c.id,
+														s.attr,
+														rgbValue(e.currentTarget.value, Array.isArray(v) ? 'array' : 'object')
+													)}
+											/>
+											<span class="val"
+												>{st.on === false ? 'Off' : st[s.attr] === undefined ? 'Left' : 'Set'}</span
+											>
+										</label>
+										{#if st[s.attr] !== undefined && st.on !== false}
+											<button
+												type="button"
+												class="hc-btn small quiet leave"
+												aria-label={`Leave ${s.label} as it is`}
+												onclick={() => drop(c.id, s.attr)}>Leave</button
+											>
+										{/if}
+									{:else if s.kind === 'enum'}
+										<label class="range">
+											<span>{s.label}</span>
+											<select
+												class="hc-select"
+												value={String(st[s.attr] ?? '')}
+												disabled={st.on === false}
+												onchange={(e) =>
+													e.currentTarget.value === ''
+														? drop(c.id, s.attr)
+														: put(c.id, s.attr, e.currentTarget.value)}
+											>
+												<option value="">Leave as it is</option>
+												{#each s.options ?? [] as o (o.value)}<option value={o.value}
+														>{o.label}</option
+													>{/each}
+											</select>
+										</label>
+									{/if}
+								{/each}
+							</div>
+							{#each others as [attr, v] (attr)}
+								<p class="other">
+									Also sets {inWords(attr)} to {plainValue(v)}
+									<button type="button" class="hc-btn small quiet" onclick={() => drop(c.id, attr)}
+										>Stop setting it</button
+									>
+								</p>
+							{/each}
+							{#if all.length > settings.length || more[c.id]}
+								<button
+									type="button"
+									class="hc-btn small quiet morebtn"
+									aria-expanded={!!more[c.id]}
+									onclick={() => (more = { ...more, [c.id]: !more[c.id] })}
+									>{more[c.id]
+										? 'Fewer settings'
+										: `More settings (${all.length - settings.length})`}</button
+								>
+							{/if}
+						{/if}
+					</div>
+				{/each}
+			</section>
+		</div>
+		{#if scene}
+			<section class="hc-panel">
+				<div class="hc-panel-head"><h2 class="hc-eyebrow">Upkeep</h2></div>
+				<div class="hc-panel-body foot">
+					<span class="hc-small grow"
+						>Copy makes a new scene from this one, edits not yet saved included. Deleting it leaves
+						automations that run it with nothing to run.</span
+					>
+					<button type="button" class="hc-btn" disabled={busy} onclick={copy}>Copy</button>
+					<button type="button" class="hc-btn danger" onclick={remove}>Delete</button>
 				</div>
-			{/each}
-			{#if scene}
-				<div class="foot">
-					<button type="button" class="ghost" disabled={busy} onclick={copy}>Copy…</button>
-					<button type="button" class="danger" onclick={remove}>Delete…</button>
-				</div>
-			{/if}
-		</section>
-	</div>
+			</section>
+		{/if}
+	</SettingsPage>
 {/if}
 
 <style>
 	.top {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-2);
-		margin-bottom: var(--space-3);
+		align-items: flex-end;
+		gap: var(--space-3);
 	}
 	.name {
-		flex: 1 1 240px;
-		min-width: 0;
-		height: 46px;
-		padding: 0 12px;
-		border-radius: 12px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
-		font-size: 20px;
-		font-weight: 700;
-	}
-	.ghost,
-	.go,
-	.danger {
-		height: 40px;
-		padding: 0 16px;
-		border-radius: 20px;
-		font: inherit;
-		font-weight: 700;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-	}
-	.go {
-		border: none;
-		background: var(--accent);
-		color: var(--accent-ink);
-	}
-	.danger {
-		border-color: var(--alert-line);
-		background: none;
-		color: var(--alert);
-	}
-	button:disabled {
-		opacity: 0.5;
+		flex: 1 1 260px;
+		max-width: 480px;
 	}
 	.cols {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr);
+		display: flex;
+		flex-direction: column;
 		gap: var(--space-4);
-		align-items: start;
 	}
 	@media (min-width: 900px) {
 		.cols {
+			display: grid;
 			grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
+			align-items: start;
+			gap: var(--space-5);
 		}
 		.pool {
 			position: sticky;
@@ -669,30 +767,30 @@
 			overflow: auto;
 		}
 	}
-	.pool,
+	.poolbody {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
+	}
 	.sets {
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
-		padding: var(--space-3) var(--space-4);
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--card-line);
-	}
-	.sets {
-		gap: var(--space-2);
+		gap: var(--space-3);
+		min-width: 0;
 	}
 	.search {
 		display: flex;
 		align-items: center;
-		gap: 6px;
-		height: 38px;
-		padding: 0 10px;
-		margin-bottom: 6px;
-		border-radius: 19px;
+		gap: var(--space-2);
+		height: var(--control);
+		padding: 0 var(--space-3);
+		border-radius: var(--r-m);
 		border: 1px solid var(--line);
-		background: var(--bg);
+		background: var(--surface);
 		color: var(--ink-muted);
+	}
+	.search:focus-within {
+		border-color: var(--accent);
 	}
 	.search input {
 		flex: 1;
@@ -702,71 +800,58 @@
 		outline: none;
 		color: var(--ink);
 		font: inherit;
+		font-size: 13px;
 	}
-	h2 {
-		margin: var(--space-2) 0 2px;
-		font-size: 12px;
-		font-weight: 700;
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
-		color: var(--ink-muted);
+	.room {
+		margin-top: var(--space-2);
 	}
 	.pick {
 		display: flex;
 		align-items: center;
-		gap: 8px;
-		min-height: 34px;
-		font-size: 14px;
+		gap: var(--space-2);
+		min-height: var(--control-s);
+	}
+	.pick input {
+		accent-color: var(--accent);
 	}
 	.pname {
 		flex: 1;
 		min-width: 0;
-	}
-	.kind,
-	.now,
-	.quiet {
-		color: var(--ink-muted);
-		font-size: 12px;
-	}
-	.quiet {
-		margin: 0;
-		font-size: 13px;
-	}
-	.empty {
-		margin: 0;
-		padding: var(--space-4);
-		border-radius: 12px;
-		border: 1px dashed var(--line);
-		color: var(--ink-muted);
+		font-size: var(--text-body);
 	}
 	.dev {
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-2);
-		padding: var(--space-3);
-		border-radius: 12px;
-		border: 1px solid var(--line);
+		gap: var(--space-3);
+		padding: var(--space-4);
+	}
+	.dev p {
+		margin: 0;
 	}
 	.dhead {
 		display: flex;
-		align-items: flex-start;
-		gap: var(--space-2);
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-3);
 	}
 	.dname {
-		flex: 1;
+		flex: 1 1 180px;
 		display: flex;
 		flex-direction: column;
+		min-width: 0;
 	}
-	.x {
-		display: flex;
+	.sets-to {
+		display: inline-flex;
 		align-items: center;
-		justify-content: center;
-		width: 32px;
-		height: 32px;
-		border-radius: 16px;
-		border: none;
-		background: none;
-		color: var(--ink-muted);
+		gap: var(--space-2);
+		min-width: 0;
+	}
+	.dot {
+		flex: none;
+		width: 18px;
+		height: 18px;
+		border-radius: 50%;
+		border: 1px solid var(--line-strong);
 	}
 	.controls {
 		display: flex;
@@ -774,52 +859,33 @@
 		align-items: center;
 		gap: var(--space-3);
 	}
-	.seg {
-		display: inline-flex;
-		padding: 3px;
-		border-radius: 12px;
-		background: var(--surface-2);
-	}
-	.seg button {
-		height: 32px;
-		padding: 0 14px;
-		border: none;
-		border-radius: 9px;
-		background: transparent;
-		color: var(--ink-muted);
-		font: inherit;
-		font-weight: 600;
-	}
-	.seg button[aria-checked='true'] {
-		background: var(--surface);
-		color: var(--ink);
-		box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
-	}
 	.range {
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
 		flex: 1 1 240px;
+		min-width: 0;
 		font-size: 13px;
 		color: var(--ink-muted);
 	}
 	.range input {
 		flex: 1;
+		min-width: 0;
 		accent-color: var(--accent);
 	}
 	.range input[type='color'] {
 		flex: 0 0 48px;
-		height: 32px;
+		height: var(--control-s);
 		padding: 0;
 		border: 1px solid var(--line);
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		background: none;
 	}
 	.swatches {
 		flex: 1;
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	.swatch {
 		width: 28px;
@@ -843,40 +909,20 @@
 		font-family: var(--font-num);
 		color: var(--ink);
 	}
-	select {
-		height: 34px;
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		background: var(--bg);
-		color: var(--ink);
-		font: inherit;
-	}
 	.blabel {
 		font-size: 13px;
 		color: var(--ink-muted);
 	}
-	.link {
-		align-self: flex-start;
-		border: none;
-		background: none;
-		padding: 0;
-		color: var(--accent);
-		font: inherit;
-		font-size: 13px;
-		font-weight: 600;
-	}
-	.leave {
-		align-self: center;
-	}
-	.how {
+	.how,
+	.add,
+	.morebtn {
 		align-self: flex-start;
 	}
 	.other {
-		margin: 0;
 		display: flex;
 		flex-wrap: wrap;
-		align-items: baseline;
-		gap: 6px;
+		align-items: center;
+		gap: var(--space-2);
 		font-size: 13px;
 		color: var(--ink-muted);
 	}
@@ -890,14 +936,15 @@
 	}
 	.steps li {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: flex-end;
 		gap: var(--space-2);
 		padding: var(--space-2);
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		background: var(--surface-2);
 	}
 	.step {
-		flex: 1;
+		flex: 1 1 220px;
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-2);
@@ -906,25 +953,18 @@
 	.order {
 		display: flex;
 	}
-	.x:disabled {
-		opacity: 0.35;
-	}
-	.add {
-		align-self: flex-start;
-	}
 	.foot {
 		display: flex;
-		gap: var(--space-2);
 		flex-wrap: wrap;
-		padding-top: var(--space-3);
-		border-top: 1px solid var(--line);
+		align-items: center;
+		gap: var(--space-3);
 	}
-	.note {
-		margin: 0 0 var(--space-3);
-		padding: var(--space-2) var(--space-3);
-		border-radius: 10px;
-		background: var(--lit-bg);
-		color: var(--lit-ink);
-		font-weight: 600;
+	.grow {
+		flex: 1 1 240px;
+	}
+	.plain {
+		margin: 0;
+		color: var(--ink-muted);
+		font-size: 13px;
 	}
 </style>

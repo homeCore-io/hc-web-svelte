@@ -7,6 +7,9 @@
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Search from '@lucide/svelte/icons/search';
 	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
+	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+	import Info from '@lucide/svelte/icons/info';
+	import SettingsPage from '#lib/components/SettingsPage.svelte';
 	import { SETTINGS_ICONS as ICONS } from '#lib/settingsIcons.js';
 	import { session } from '#lib/me.svelte.js';
 	import { devices } from '#lib/devices.svelte.js';
@@ -46,6 +49,7 @@
 	let status = $state<Status | null>(null);
 	let people = $state<{ role: string }[] | null>(null);
 	let running = $state<number | null>(null);
+	let pluginsAll = $state<number | null>(null);
 	let displays = $state<number | null>(null);
 	let modes = $state<{ name: string; on: boolean }[] | null>(null);
 	let descriptor = $state<Descriptor | null>(null);
@@ -61,9 +65,10 @@
 		if (!session.isAdmin) return;
 		void get<Status>('/system/status').then((s) => (status = s));
 		void get<{ role: string }[]>('/auth/users').then((u) => (people = u));
-		void get<PluginRecord[]>('/plugins').then(
-			(p) => (running = p ? p.filter(isRunning).length : null)
-		);
+		void get<PluginRecord[]>('/plugins').then((p) => {
+			running = p ? p.filter(isRunning).length : null;
+			pluginsAll = p ? p.length : null;
+		});
 		void get<{ revoked: boolean }[]>('/displays').then(
 			(d) => (displays = d ? d.filter((x) => !x.revoked).length : null)
 		);
@@ -101,7 +106,7 @@
 			? modes.map((m) => `${m.name} ${m.on ? 'on' : 'off'}`).join(' · ')
 			: undefined,
 		automations: status
-			? `${plural(status.rules_total, 'rule')} · ${status.rules_enabled} on`
+			? `${plural(status.rules_total, 'automation')} · ${status.rules_enabled} on`
 			: undefined,
 		alerts: alerts.list.length ? `${plural(alerts.list.length, 'alert')} now` : undefined,
 		displays:
@@ -140,7 +145,7 @@
 					? `The last backup was ${daysAgo(status.last_backup_at)}`
 					: 'No backup is recorded',
 				detail:
-					'One file with the house’s state, rules, settings and calendars. Keep it somewhere else.',
+					'One file with the house’s state, automations, settings and calendars. Keep it somewhere else.',
 				href: '/settings/data',
 				action: 'Back up now',
 				bad: true
@@ -155,6 +160,75 @@
 			});
 		return out;
 	});
+
+	// ---- what needs a look, as figures ----
+	const offline = $derived(deviceList.filter((d) => !d.available).length);
+	const counts = $derived<Record<string, number>>({
+		devices: offline,
+		alerts: alerts.list.length
+	});
+	interface Stat {
+		label: string;
+		value: string;
+		detail: string;
+		href: string;
+		bad?: boolean;
+	}
+	const stats = $derived.by((): Stat[] => {
+		const out: Stat[] = [];
+		const may = (slug: string) => {
+			const item = SETTINGS.find((i) => i.slug === slug);
+			return item !== undefined && allowed(item);
+		};
+		if (devices.loaded && may('devices'))
+			out.push({
+				label: 'Devices',
+				value: String(deviceList.length),
+				detail: offline ? `${offline} offline` : 'None offline',
+				href: offline ? '/settings/devices?show=offline' : '/settings/devices',
+				bad: offline > 0
+			});
+		out.push({
+			label: 'Alerts',
+			value: String(alerts.list.length),
+			detail: alerts.list.length ? 'Need a look' : 'None now',
+			href: '/alerts',
+			bad: alerts.list.length > 0
+		});
+		if (status && may('automations')) {
+			const off = status.rules_total - status.rules_enabled;
+			out.push({
+				label: 'Automations',
+				value: String(status.rules_total),
+				detail: off ? `${off} turned off` : 'All on',
+				href: '/settings/automations'
+			});
+		}
+		if (running !== null && may('plugins'))
+			out.push({
+				label: 'Plugins',
+				value: pluginsAll !== null ? `${running} of ${pluginsAll}` : String(running),
+				detail: 'running',
+				href: '/settings/plugins',
+				bad: pluginsAll !== null && running < pluginsAll
+			});
+		if (status && may('data')) {
+			const due = backupDue(status.last_backup_at);
+			out.push({
+				label: 'Last backup',
+				value: status.last_backup_at ? daysAgo(status.last_backup_at) : 'None recorded',
+				detail: due ? 'Back up now' : 'Up to date',
+				href: '/settings/data',
+				bad: due
+			});
+		}
+		return out;
+	});
+	const facts = $derived(
+		status
+			? `homeCore ${status.version} · up ${uptime(status.uptime_seconds)}`
+			: 'The house and the system that runs it'
+	);
 
 	// ---- search ----
 	let query = $state('');
@@ -190,7 +264,7 @@
 {#if !session.can('content:write') && !session.isAdmin}
 	<p class="quiet">Settings are for people who may change the house.</p>
 {:else}
-	<div class="page">
+	<SettingsPage title="Settings" {facts}>
 		<label class="search">
 			<Search size={18} aria-hidden="true" />
 			<input
@@ -201,39 +275,54 @@
 			/>
 		</label>
 
-		{#if attention.length > 0 && query === ''}
-			<section class="attention" aria-label="Needs attention">
-				{#each attention as a (a.title)}
-					<div class="notice" class:bad={a.bad}>
-						<span class="text">
-							<strong>{a.title}</strong>
-							<span>{a.detail}</span>
-						</span>
-						{#if a.href}<a class="act" href={a.href}>{a.action}</a>{/if}
-					</div>
-				{/each}
-			</section>
+		{#if query === ''}
+			{#if stats.length > 1}
+				<div class="hc-stats">
+					{#each stats as t (t.label)}
+						<a class="hc-stat" class:bad={t.bad} href={t.href}>
+							<span class="hc-eyebrow">{t.label}</span>
+							<span class="hc-stat-value">{t.value}</span>
+							<span class="hc-small">{t.detail}</span>
+						</a>
+					{/each}
+				</div>
+			{/if}
+			{#each attention as a (a.title)}
+				<div class="hc-notice" class:bad={a.bad}>
+					{#if a.bad}<TriangleAlert size={18} aria-hidden="true" />{:else}<Info
+							size={18}
+							aria-hidden="true"
+						/>{/if}
+					<span class="hc-notice-text">
+						{a.title}
+						<span class="hc-small">{a.detail}</span>
+					</span>
+					{#if a.href}<a class="hc-btn small" href={a.href}>{a.action}</a>{/if}
+				</div>
+			{/each}
 		{/if}
 
 		<div class="groups">
 			{#each groups as g (g.id)}
 				{#if g.items.length > 0}
-					<section>
-						<h2>{g.title}</h2>
-						<ul>
+					<section class="hc-panel">
+						<div class="hc-panel-head"><h2 class="hc-eyebrow">{g.title}</h2></div>
+						<ul class="hc-list">
 							{#each g.items as item (item.slug)}
 								{@const Icon = ICONS[item.slug]}
+								{@const n = counts[item.slug] ?? 0}
 								<li>
-									<a href={`/settings/${item.slug}`}>
-										<span class="icon"
-											>{#if Icon}<Icon size={18} strokeWidth={1.8} aria-hidden="true" />{/if}</span
+									<a class="hc-item" href={`/settings/${item.slug}`}>
+										<span class="hc-item-icon"
+											>{#if Icon}<Icon size={17} strokeWidth={1.9} aria-hidden="true" />{/if}</span
 										>
-										<span class="text">
-											<span class="label">{item.label}</span>
-											<span class="detail" class:warn={warn[item.slug]}>
+										<span class="hc-item-body">
+											{item.label}
+											<span class="hc-small" class:warn={warn[item.slug]}>
 												{shownStatus(item)}
 											</span>
 										</span>
+										{#if n > 0}<span class="hc-state bad">{n}</span>{/if}
 										<ChevronRight size={18} aria-hidden="true" />
 									</a>
 								</li>
@@ -245,22 +334,27 @@
 		</div>
 		{#if query !== '' && groups.every((g) => g.items.length === 0) && configHits.length === 0}
 			<!-- Said once, not under each group. -->
-			<p class="quiet">Nothing in Settings matches “{query}”.</p>
+			<section class="hc-panel">
+				<div class="hc-empty">
+					<strong>Nothing in Settings matches “{query}”</strong>
+					Try a shorter word, or the name of what you want to change.
+				</div>
+			</section>
 		{/if}
 
 		{#if configHits.length > 0}
-			<section>
-				<h2>In homecore.toml</h2>
-				<ul>
+			<section class="hc-panel">
+				<div class="hc-panel-head"><h2 class="hc-eyebrow">In Configuration</h2></div>
+				<ul class="hc-list">
 					{#each configHits as s (s.id)}
 						<li>
-							<a href={`/settings/configuration?s=${encodeURIComponent(s.id)}`}>
-								<span class="icon"
-									><SlidersHorizontal size={18} strokeWidth={1.8} aria-hidden="true" /></span
+							<a class="hc-item" href={`/settings/configuration?s=${encodeURIComponent(s.id)}`}>
+								<span class="hc-item-icon"
+									><SlidersHorizontal size={17} strokeWidth={1.9} aria-hidden="true" /></span
 								>
-								<span class="text">
-									<span class="label">{s.title}</span>
-									<span class="detail">{s.help ?? 'Configuration'}</span>
+								<span class="hc-item-body">
+									{s.title}
+									<span class="hc-small">{s.help ?? 'Configuration'}</span>
 								</span>
 								<ChevronRight size={18} aria-hidden="true" />
 							</a>
@@ -269,27 +363,24 @@
 				</ul>
 			</section>
 		{/if}
-	</div>
+	</SettingsPage>
 {/if}
 
 <style>
-	.page {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-4);
-		max-width: 1100px;
-	}
 	.search {
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
-		max-width: 1100px;
-		height: 44px;
+		max-width: 520px;
+		height: var(--control);
 		padding: 0 var(--space-3);
-		border-radius: 22px;
+		border-radius: var(--r-m);
 		background: var(--surface);
 		border: 1px solid var(--line);
 		color: var(--ink-muted);
+	}
+	.search:focus-within {
+		border-color: var(--accent);
 	}
 	.search input {
 		flex: 1;
@@ -299,125 +390,49 @@
 		outline: none;
 		color: var(--ink);
 		font: inherit;
-	}
-	.attention {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-2);
-	}
-	.notice {
-		display: flex;
-		align-items: center;
-		gap: var(--space-3);
-		padding: var(--space-3) var(--space-4);
-		border-radius: var(--radius);
-		background: var(--lit-bg);
-		color: var(--lit-ink);
-		border: 1px solid var(--lit-card-line);
-	}
-	.notice.bad {
-		background: var(--alert-bg);
-		color: var(--alert);
-		border-color: var(--alert-line);
-	}
-	.notice .text {
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-		flex: 1;
-		line-height: 1.4;
-	}
-	.notice .text span {
-		color: var(--ink);
-		font-size: 13px;
-	}
-	.act {
-		height: 36px;
-		padding: 0 14px;
-		display: flex;
-		align-items: center;
-		border-radius: 18px;
-		background: var(--surface);
-		color: var(--ink);
-		font-weight: 700;
-		text-decoration: none;
+		font-size: var(--text-body);
 	}
 	.groups {
 		display: grid;
-		grid-template-columns: minmax(0, 1fr);
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
 		gap: var(--space-4);
 		align-items: start;
 	}
-	@media (min-width: 1000px) {
-		.groups {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-			gap: var(--space-5);
-		}
+	.hc-list li {
+		border-top: 1px solid var(--card-line);
 	}
-	h2 {
-		margin: 0 0 var(--space-2);
-		font-size: 13px;
-		font-weight: 700;
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
-		color: var(--ink-muted);
+	.hc-list li:first-child {
+		border-top: 0;
 	}
-	ul {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--card-line);
-		overflow: hidden;
-	}
-	li + li {
-		border-top: 1px solid var(--line);
-	}
-	a {
-		display: flex;
-		align-items: center;
-		gap: var(--space-3);
-		min-height: 60px;
-		padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
-		text-decoration: none;
+	a.hc-item {
+		flex-wrap: nowrap;
+		border-top: 0;
 		color: var(--ink);
+		text-decoration: none;
 	}
-	a > :global(svg) {
-		color: var(--ink-muted);
+	a.hc-item:hover {
+		background: color-mix(in srgb, var(--ink) 4%, transparent);
+	}
+	a.hc-item > :global(svg:last-child) {
 		flex: none;
+		color: var(--ink-3);
 	}
-	.icon {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: 34px;
-		height: 34px;
-		border-radius: 10px;
-		background: var(--surface-2);
-		flex: none;
-	}
-	.text {
+	.hc-item-body {
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
-		flex: 1;
-		min-width: 0;
 	}
-	.label {
-		font-size: 15px;
-		font-weight: 600;
+	.hc-item-body .hc-small {
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
-	.detail,
+	.warn {
+		color: var(--state-bad-ink);
+	}
+	a.hc-stat {
+		color: var(--ink);
+		text-decoration: none;
+	}
 	.quiet {
 		color: var(--ink-muted);
-		font-size: 13px;
-	}
-	.detail.warn {
-		color: var(--alert);
-		font-weight: 600;
-	}
-	.quiet {
-		margin: 0;
 	}
 </style>

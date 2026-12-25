@@ -14,6 +14,11 @@
 	import ArrowUp from '@lucide/svelte/icons/arrow-up';
 	import ArrowDown from '@lucide/svelte/icons/arrow-down';
 	import X from '@lucide/svelte/icons/x';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Monitor from '@lucide/svelte/icons/monitor';
+	import ChevronDown from '@lucide/svelte/icons/chevron-down';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import SettingsPage from '#lib/components/SettingsPage.svelte';
 	import { session } from '#lib/me.svelte.js';
 	import { ask } from '#lib/confirm.svelte.js';
 	import { rooms } from '#lib/rooms.svelte.js';
@@ -61,6 +66,7 @@
 
 	// ---- a new display ----
 	let name = $state('');
+	let adding = $state(false);
 	let made = $state<{ name: string; token: string } | null>(null);
 	// '' not tried, 'yes' copied, 'no' the browser wouldn't.
 	let copied = $state<'' | 'yes' | 'no'>('');
@@ -78,6 +84,7 @@
 		}
 		made = { name, token: body.token };
 		name = '';
+		adding = false;
 		trouble = null;
 		await reload();
 	}
@@ -158,440 +165,505 @@
 		void save(id ? { ...rest, look: id } : rest);
 	}
 
-	const ago = (at: string | null) => {
-		if (!at) return 'not set up yet';
-		const mins = Math.round((Date.now() - Date.parse(at)) / 60_000);
-		return mins < 2 ? 'in use now' : `seen ${agoOf(at)}`;
-	};
+	const inUse = (at: string | null) =>
+		at !== null && Math.round((Date.now() - Date.parse(at)) / 60_000) < 2;
+	const ago = (at: string | null) =>
+		!at ? 'Not set up yet' : inUse(at) ? 'In use now' : `Seen ${agoOf(at)}`;
+	const facts = $derived(
+		`Screens for the house that show only the pages you choose${
+			list ? ` · ${list.length === 1 ? 'one display' : `${list.length} displays`}` : ''
+		}${list?.some((d) => inUse(d.last_used_at)) ? ` · ${list.filter((d) => inUse(d.last_used_at)).length} in use now` : ''}`
+	);
+	const REST: { value: Rest['show']; label: string }[] = [
+		{ value: 'frame', label: 'A picture frame' },
+		{ value: 'clock', label: 'A clock' },
+		{ value: 'dark', label: 'Nothing: dark' }
+	];
+	const AFTER = [
+		{ value: 0, label: 'Never' },
+		...[2, 5, 15, 30].map((m) => ({ value: m, label: `${m} min` }))
+	];
+	const EVERY: [number, string][] = [
+		[10, '10 seconds'],
+		[30, '30 seconds'],
+		[60, 'A minute'],
+		[300, '5 minutes']
+	];
 </script>
+
+{#snippet newForm()}
+	<form class="new" onsubmit={create}>
+		<input
+			class="hc-input"
+			bind:value={name}
+			placeholder="A name, like Hall tablet"
+			aria-label="New display's name"
+		/>
+		<button type="submit" class="hc-btn go" disabled={name.trim() === ''}>Make a display</button>
+		<button type="button" class="hc-btn quiet" onclick={() => ((adding = false), (name = ''))}
+			>Cancel</button
+		>
+	</form>
+{/snippet}
 
 {#if !session.isAdmin}
 	<p class="quiet">{notAdmin('Displays are for admins.', 'manage displays')}</p>
 {:else}
-	<div class="stack">
-		<p class="quiet">
-			A display is a screen for the house, like a kitchen panel or a hall tablet. It shows only the
-			pages you choose, isn't anybody's account, and can never change settings. Anyone with a PIN
-			can unlock it for a few minutes (set a PIN on Me).
-		</p>
+	<SettingsPage title="Displays" {facts}>
+		{#snippet actions()}
+			<!-- Not offered when homeCore wouldn't list them: it would refuse a new one too. -->
+			{#if !unlisted}
+				<button type="button" class="hc-btn go" onclick={() => (adding = true)}
+					><Plus size={16} aria-hidden="true" />New display</button
+				>
+			{/if}
+		{/snippet}
 
-		<!-- Not offered when homeCore wouldn't list them: it would refuse a new one too. -->
-		{#if !unlisted}
-			<form class="new" onsubmit={create}>
-				<input
-					bind:value={name}
-					placeholder="A name, like Hall tablet"
-					aria-label="New display's name"
-				/>
-				<button type="submit" disabled={name.trim() === ''}>Make a display</button>
-			</form>
+		{#if trouble}
+			<div class="hc-notice bad" role="alert"><span class="hc-notice-text">{trouble}</span></div>
+		{/if}
+
+		{#if adding && !unlisted}
+			<section class="hc-panel">
+				<div class="hc-panel-head">
+					<h2 class="hc-section-title">New display</h2>
+					<span class="hc-small">Its key is shown once, to type on the tablet</span>
+				</div>
+				<div class="hc-panel-body">{@render newForm()}</div>
+			</section>
 		{/if}
 
 		{#if made}
-			<div class="key" role="status">
-				<p><strong>{made.name}</strong> is ready. On the tablet, open</p>
-				<code>{location.origin}/display</code>
-				<p>and enter this key. It is shown only now.</p>
-				<code class="token">{made.token}</code>
-				<div class="row">
-					<button onclick={async () => (copied = (await copyText(made!.token)) ? 'yes' : 'no')}
-						>{copied === 'yes' ? 'Copied' : 'Copy the key'}</button
-					>
-					<button class="plain" onclick={() => ((made = null), (copied = ''))}>Done</button>
+			<section class="hc-panel key" role="status">
+				<div class="hc-panel-head">
+					<h2 class="hc-section-title">{made.name} is ready</h2>
+					<span class="hc-state tag good">Made</span>
 				</div>
-				{#if copied === 'no'}<p role="alert">
-						The browser wouldn’t copy it. Select the key above and copy it by hand.
-					</p>{/if}
-			</div>
+				<div class="hc-panel-body steps">
+					<p>On the tablet, open</p>
+					<code>{location.origin}/display</code>
+					<p>and enter this key. It is shown only now.</p>
+					<code class="token">{made.token}</code>
+					<div class="row">
+						<button
+							type="button"
+							class="hc-btn"
+							onclick={async () => (copied = (await copyText(made!.token)) ? 'yes' : 'no')}
+							>{copied === 'yes' ? 'Copied' : 'Copy the key'}</button
+						>
+						<button
+							type="button"
+							class="hc-btn quiet"
+							onclick={() => ((made = null), (copied = ''))}>Done</button
+						>
+					</div>
+					{#if copied === 'no'}<p role="alert">
+							The browser wouldn’t copy it. Select the key above and copy it by hand.
+						</p>{/if}
+				</div>
+			</section>
 		{/if}
 
 		{#if list === null}
-			<p class="quiet" role={unlisted ? 'alert' : 'status'}>{unlisted ?? 'Loading displays…'}</p>
+			{#if unlisted}
+				<div class="hc-notice" role="alert"><span class="hc-notice-text">{unlisted}</span></div>
+			{:else}
+				<p class="quiet" role="status">Loading displays…</p>
+			{/if}
 		{:else if list.length === 0}
-			<p class="quiet">No displays yet.</p>
+			<section class="hc-panel">
+				<div class="hc-empty">
+					<strong>No displays yet</strong>
+					A display is a screen for the house, like a kitchen panel or a hall tablet. It isn't anybody's
+					account and can never change settings.
+					{#if !adding}
+						<button type="button" class="hc-btn go" onclick={() => (adding = true)}
+							><Plus size={16} aria-hidden="true" />New display</button
+						>
+					{/if}
+				</div>
+			</section>
 		{:else}
-			<ul>
-				{#each list as d (d.id)}
-					<li>
-						<div class="line">
-							<button class="name" aria-expanded={open === d.id} onclick={() => edit(d)}>
-								<strong>{d.name}</strong>
-								<span>{ago(d.last_used_at)}</span>
-							</button>
-							<button class="del" onclick={() => remove(d)}>Delete…</button>
-						</div>
-						{#if open === d.id}
-							<div class="edit">
-								{#if core.since('0.1.81')}
-									<form
-										class="rename"
-										onsubmit={(e) => {
-											e.preventDefault();
-											void rename(d);
-										}}
+			<section class="hc-panel">
+				<ul class="hc-list">
+					{#each list as d (d.id)}
+						<li class="display">
+							<div class="hc-item">
+								<span class="hc-item-icon"><Monitor size={17} aria-hidden="true" /></span>
+								<button
+									type="button"
+									class="hc-item-body name"
+									aria-expanded={open === d.id}
+									onclick={() => edit(d)}
+								>
+									{d.name}
+									<span class="hc-small"
+										>{open === d.id
+											? `${chosen.length === 1 ? 'One page' : `${chosen.length} pages`}: ${chosen
+													.map((t) => t.label)
+													.join(', ')}`
+											: 'Its pages, look and what it shows at rest'}</span
 									>
-										<input bind:value={newName} aria-label={`${d.name}'s name`} />
-										<button
-											type="submit"
-											disabled={newName.trim() === '' || newName.trim() === d.name}>Rename</button
+								</button>
+								<span
+									class="hc-state"
+									class:good={inUse(d.last_used_at)}
+									class:off={!inUse(d.last_used_at)}>{ago(d.last_used_at)}</span
+								>
+								<button type="button" class="hc-btn small" onclick={() => edit(d)}
+									>{#if open === d.id}<ChevronDown
+											size={15}
+											aria-hidden="true"
+										/>Close{:else}<ChevronRight size={15} aria-hidden="true" />Set up{/if}</button
+								>
+								<button type="button" class="hc-btn small danger" onclick={() => remove(d)}
+									>Delete</button
+								>
+							</div>
+							{#if open === d.id}
+								<div class="edit">
+									{#if core.since('0.1.81')}
+										<form
+											class="rename"
+											onsubmit={(e) => {
+												e.preventDefault();
+												void rename(d);
+											}}
 										>
-									</form>
-								{/if}
-								<h3 class="section-label">Its pages, in order</h3>
-								<ol>
-									{#each chosen as t, i (t.key)}
-										<li>
-											<span>{t.label}{i === 0 ? ' · first' : ''}</span>
+											<label class="hc-field">
+												<span class="hc-label">Name</span>
+												<input
+													class="hc-input"
+													bind:value={newName}
+													aria-label={`${d.name}'s name`}
+												/>
+											</label>
 											<button
-												aria-label={`Move ${t.label} up`}
-												disabled={i === 0}
-												onclick={() =>
-													setPages(
-														nudgeFavourite(
-															chosen.map((c) => c.key),
-															t.key,
-															-1
-														)
-													)}><ArrowUp size={16} /></button
+												type="submit"
+												class="hc-btn"
+												disabled={newName.trim() === '' || newName.trim() === d.name}>Rename</button
 											>
-											<button
-												aria-label={`Move ${t.label} down`}
-												disabled={i === chosen.length - 1}
-												onclick={() =>
-													setPages(
-														nudgeFavourite(
-															chosen.map((c) => c.key),
-															t.key,
-															1
-														)
-													)}><ArrowDown size={16} /></button
-											>
-											<button
-												aria-label={`Take ${t.label} off`}
-												disabled={chosen.length === 1}
-												onclick={() =>
-													setPages(chosen.map((c) => c.key).filter((k) => k !== t.key))}
-												><X size={16} /></button
-											>
-										</li>
-									{/each}
-								</ol>
-								<label class="add">
-									<span>Add</span>
-									<select
-										value=""
-										onchange={(e) => {
-											const v = e.currentTarget.value;
-											if (v) void setPages([...chosen.map((c) => c.key), v]);
-											e.currentTarget.value = '';
-										}}
-									>
-										<option value="" disabled>Choose a page…</option>
-										{#each choices.filter((c) => !chosen.some((t) => t.key === c.key)) as c (c.key)}
-											<option value={c.key}>{c.label}</option>
-										{/each}
-									</select>
-								</label>
+										</form>
+									{/if}
 
-								<h3 class="section-label">As a kiosk</h3>
-								<label class="add">
-									<span>Look</span>
-									<select value={doc.look ?? ''} onchange={(e) => setLook(e.currentTarget.value)}>
-										<option value="">The house’s ({houseLook.name})</option>
-										{#each looks as l (l.id)}
-											<option value={l.id}>{l.name}</option>
-										{/each}
-									</select>
-								</label>
-								<label class="check"
-									><input
-										type="checkbox"
-										checked={doc.kiosk?.awake !== false}
-										onchange={(e) => setKiosk({ awake: e.currentTarget.checked })}
-									/> Keep the screen on</label
-								>
-								<label class="check"
-									><input
-										type="checkbox"
-										checked={doc.kiosk?.night === true}
-										onchange={(e) => setKiosk({ night: e.currentTarget.checked })}
-									/> Dark while Night Mode is on</label
-								>
-								<label class="check"
-									><input
-										type="checkbox"
-										checked={!!doc.kiosk?.reload}
-										onchange={(e) => setKiosk({ reload: e.currentTarget.checked ? '04:00' : null })}
-									/> Reload every day at</label
-								>
-								{#if doc.kiosk?.reload}
-									<TimeField
-										value={doc.kiosk.reload}
-										label="Reload at"
-										optional
-										onchange={(v) => setKiosk({ reload: v || null })}
-									/>
-								{/if}
-								<h3 class="section-label">At rest</h3>
-								<label class="add">
-									<span>When nobody’s touched it for</span>
-									<select
-										value={String(r.after)}
-										onchange={(e) => setRest({ after: Number(e.currentTarget.value) })}
-									>
-										<option value="0">Never: it stays on its page</option>
-										{#each [2, 5, 15, 30] as m (m)}<option value={String(m)}>{m} minutes</option
-											>{/each}
-									</select>
-								</label>
-								{#if r.after > 0}
-									<label class="add">
-										<span>It shows</span>
+									<div class="part">
+										<p class="hc-eyebrow">Its pages, in order</p>
+										<ol class="pages">
+											{#each chosen as t, i (t.key)}
+												<li>
+													<span class="pg"
+														>{t.label}{#if i === 0}<span class="hc-state tag info">First</span
+															>{/if}</span
+													>
+													<button
+														type="button"
+														class="hc-btn icon quiet"
+														aria-label={`Move ${t.label} up`}
+														disabled={i === 0}
+														onclick={() =>
+															setPages(
+																nudgeFavourite(
+																	chosen.map((c) => c.key),
+																	t.key,
+																	-1
+																)
+															)}><ArrowUp size={16} /></button
+													>
+													<button
+														type="button"
+														class="hc-btn icon quiet"
+														aria-label={`Move ${t.label} down`}
+														disabled={i === chosen.length - 1}
+														onclick={() =>
+															setPages(
+																nudgeFavourite(
+																	chosen.map((c) => c.key),
+																	t.key,
+																	1
+																)
+															)}><ArrowDown size={16} /></button
+													>
+													<button
+														type="button"
+														class="hc-btn icon quiet"
+														aria-label={`Take ${t.label} off`}
+														disabled={chosen.length === 1}
+														onclick={() =>
+															setPages(chosen.map((c) => c.key).filter((k) => k !== t.key))}
+														><X size={16} /></button
+													>
+												</li>
+											{/each}
+										</ol>
 										<select
-											value={r.show}
-											onchange={(e) => setRest({ show: e.currentTarget.value as Rest['show'] })}
+											class="hc-select"
+											aria-label="Add a page"
+											value=""
+											onchange={(e) => {
+												const v = e.currentTarget.value;
+												if (v) void setPages([...chosen.map((c) => c.key), v]);
+												e.currentTarget.value = '';
+											}}
 										>
-											<option value="frame">A picture frame</option>
-											<option value="clock">A clock</option>
-											<option value="dark">Nothing: dark</option>
+											<option value="" disabled>Add a page…</option>
+											{#each choices.filter((c) => !chosen.some((t) => t.key === c.key)) as c (c.key)}
+												<option value={c.key}>{c.label}</option>
+											{/each}
 										</select>
-									</label>
-									{#if r.show === 'frame'}
-										<label class="add">
-											<span>Pictures from</span>
+									</div>
+
+									<div class="part">
+										<p class="hc-eyebrow">As a kiosk</p>
+										<label class="hc-field">
+											<span class="hc-label">Look</span>
 											<select
-												value={r.album}
-												onchange={(e) => setRest({ album: e.currentTarget.value })}
+												class="hc-select"
+												value={doc.look ?? ''}
+												onchange={(e) => setLook(e.currentTarget.value)}
 											>
-												<option value="">All the household’s</option>
-												{#each [...new Set( [...pictures.albums, ...(r.album ? [r.album] : [])] )] as a (a)}
-													<option value={a}>The {a} album</option>
-												{/each}
-											</select>
-										</label>
-										<label class="add">
-											<span>Each picture for</span>
-											<select
-												value={String(r.every)}
-												onchange={(e) => setRest({ every: Number(e.currentTarget.value) })}
-											>
-												{#each [[10, '10 seconds'], [30, '30 seconds'], [60, 'a minute'], [300, '5 minutes']] as [s, l] (s)}
-													<option value={String(s)}>{l}</option>
+												<option value="">The house’s ({houseLook.name})</option>
+												{#each looks as l (l.id)}
+													<option value={l.id}>{l.name}</option>
 												{/each}
 											</select>
 										</label>
 										<label class="check"
 											><input
 												type="checkbox"
-												checked={r.time}
-												onchange={(e) => setRest({ time: e.currentTarget.checked })}
-											/> The time over it</label
+												class="hc-switch"
+												checked={doc.kiosk?.awake !== false}
+												onchange={(e) => setKiosk({ awake: e.currentTarget.checked })}
+											/> Keep the screen on</label
 										>
-										<p class="quiet">
-											Only everyone’s pictures: anyone walking by sees it. A video plays once,
-											silent, then it moves on. Settings › Pictures puts pictures in albums.
-										</p>
-									{/if}
-								{/if}
-							</div>
-						{/if}
-					</li>
-				{/each}
-			</ul>
+										<label class="check"
+											><input
+												type="checkbox"
+												class="hc-switch"
+												checked={doc.kiosk?.night === true}
+												onchange={(e) => setKiosk({ night: e.currentTarget.checked })}
+											/> Dark while Night Mode is on</label
+										>
+										<div class="check">
+											<label class="check"
+												><input
+													type="checkbox"
+													class="hc-switch"
+													checked={!!doc.kiosk?.reload}
+													onchange={(e) =>
+														setKiosk({ reload: e.currentTarget.checked ? '04:00' : null })}
+												/> Reload every day at</label
+											>
+											{#if doc.kiosk?.reload}
+												<TimeField
+													value={doc.kiosk.reload}
+													label="Reload at"
+													optional
+													onchange={(v) => setKiosk({ reload: v || null })}
+												/>
+											{/if}
+										</div>
+									</div>
+
+									<div class="part">
+										<p class="hc-eyebrow">At rest</p>
+										<div class="hc-field">
+											<span class="hc-label">When nobody’s touched it for</span>
+											<div class="hc-seg" role="group" aria-label="When nobody’s touched it for">
+												{#each AFTER as o (o.value)}
+													<button
+														type="button"
+														aria-pressed={r.after === o.value}
+														onclick={() => setRest({ after: o.value })}>{o.label}</button
+													>
+												{/each}
+											</div>
+											{#if r.after === 0}<span class="hc-small">It stays on its page.</span>{/if}
+										</div>
+										{#if r.after > 0}
+											<div class="hc-field">
+												<span class="hc-label">It shows</span>
+												<div class="hc-seg" role="group" aria-label="It shows">
+													{#each REST as o (o.value)}
+														<button
+															type="button"
+															aria-pressed={r.show === o.value}
+															onclick={() => setRest({ show: o.value })}>{o.label}</button
+														>
+													{/each}
+												</div>
+											</div>
+											{#if r.show === 'frame'}
+												<label class="hc-field">
+													<span class="hc-label">Pictures from</span>
+													<select
+														class="hc-select"
+														value={r.album}
+														onchange={(e) => setRest({ album: e.currentTarget.value })}
+													>
+														<option value="">All the household’s</option>
+														{#each [...new Set( [...pictures.albums, ...(r.album ? [r.album] : [])] )] as a (a)}
+															<option value={a}>The {a} album</option>
+														{/each}
+													</select>
+												</label>
+												<div class="hc-field">
+													<span class="hc-label">Each picture for</span>
+													<div class="hc-seg" role="group" aria-label="Each picture for">
+														{#each EVERY as [secs, l] (secs)}
+															<button
+																type="button"
+																aria-pressed={r.every === secs}
+																onclick={() => setRest({ every: secs })}>{l}</button
+															>
+														{/each}
+													</div>
+												</div>
+												<label class="check"
+													><input
+														type="checkbox"
+														class="hc-switch"
+														checked={r.time}
+														onchange={(e) => setRest({ time: e.currentTarget.checked })}
+													/> The time over it</label
+												>
+												<p class="hc-small">
+													Only everyone’s pictures: anyone walking by sees it. A video plays once,
+													silent, then it moves on. <a href="/settings/pictures">Pictures</a> puts pictures
+													in albums.
+												</p>
+											{/if}
+										{/if}
+									</div>
+								</div>
+							{/if}
+						</li>
+					{/each}
+				</ul>
+			</section>
+			<p class="hc-small foot">
+				Anyone with a PIN can unlock a display for a few minutes (set a PIN on Me).
+			</p>
 		{/if}
-		{#if trouble}<p class="trouble" role="alert">{trouble}</p>{/if}
-	</div>
+	</SettingsPage>
 {/if}
 
 <style>
-	.stack {
-		max-width: 640px;
+	.new,
+	.rename {
 		display: flex;
-		flex-direction: column;
-		gap: var(--space-4);
-		margin-top: var(--space-2);
-	}
-	.quiet {
-		margin: 0;
-		color: var(--ink-muted);
-		font-size: 13px;
-	}
-	.new {
-		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
 		gap: var(--space-2);
 	}
-	.new input,
-	select {
-		flex: 1;
-		min-width: 0;
-		min-height: var(--target);
-		padding: 0 12px;
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		background: var(--surface);
+	.new .hc-input {
+		flex: 1 1 220px;
+		max-width: 360px;
 	}
-	button {
-		min-height: 40px;
-		padding: 0 16px;
-		border-radius: 20px;
-		border: none;
-		background: var(--accent);
-		color: var(--accent-ink);
-		font-weight: 600;
-	}
-	button:disabled {
-		opacity: 0.4;
-	}
-	.plain {
-		background: var(--surface-2);
-		color: var(--ink);
-	}
-	.key {
-		display: flex;
-		flex-direction: column;
-		gap: 8px;
-		padding: 14px;
-		border-radius: var(--radius);
-		background: var(--lit-bg);
-		color: var(--lit-ink);
-	}
-	.key p {
-		margin: 0;
-	}
-	code {
-		font-family: var(--font-num);
-		font-size: 13px;
-		word-break: break-all;
-		padding: 8px 10px;
-		border-radius: 8px;
-		background: var(--surface);
-		color: var(--ink);
-	}
-	.row {
-		display: flex;
-		gap: 8px;
-	}
-	ul,
-	ol {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
-	}
-	ul > li {
-		border-radius: 12px;
-		background: var(--surface);
-		border: 1px solid var(--card-line);
-	}
-	.line {
-		display: flex;
-		align-items: center;
-	}
-	.name {
-		flex: 1;
+	.steps {
 		display: flex;
 		flex-direction: column;
 		align-items: flex-start;
-		gap: 2px;
-		min-height: 56px;
-		padding: 8px 14px;
-		border-radius: 12px;
-		background: none;
-		color: var(--ink);
-		text-align: left;
+		gap: var(--space-2);
 	}
-	.name span {
+	.steps p {
+		margin: 0;
+	}
+	code {
+		padding: 6px var(--space-3);
+		border-radius: var(--r-s);
+		background: var(--surface-2);
+		font-family: var(--font-num);
 		font-size: 13px;
-		font-weight: 400;
-		color: var(--ink-muted);
+		overflow-wrap: anywhere;
 	}
-	ol button {
-		min-height: 0;
-		width: 36px;
-		height: 36px;
-		padding: 0;
-		border-radius: 8px;
-		background: none;
-		color: var(--ink-muted);
-		display: flex;
-		align-items: center;
-		justify-content: center;
-	}
-	/* Delete… in words, like everywhere else — not a bare ✕. */
-	.line .del {
-		align-self: center;
-		width: auto;
-		min-height: 34px;
-		margin-right: 8px;
-		padding: 0 14px;
-		border-radius: 17px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--alert);
+	.token {
+		font-size: var(--text-row);
 		font-weight: 600;
 	}
-	.edit {
+	.row {
+		display: flex;
+		gap: var(--space-2);
+	}
+	.display {
+		border-top: 1px solid var(--card-line);
+	}
+	.display:first-child {
+		border-top: 0;
+	}
+	.display > .hc-item {
+		border-top: 0;
+	}
+	.name {
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
-		padding: 4px 14px 14px;
-	}
-	.rename {
-		display: flex;
-		gap: 8px;
-	}
-	.rename input {
-		flex: 1;
-		min-width: 0;
-		max-width: 320px;
-		height: 38px;
-		padding: 0 12px;
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		background: var(--bg);
+		padding: 0;
+		border: 0;
+		background: none;
 		color: var(--ink);
 		font: inherit;
+		font-weight: 600;
+		text-align: left;
+		cursor: pointer;
 	}
-	.rename button {
-		height: 38px;
-		padding: 0 14px;
-		border-radius: 19px;
-		border: none;
-		background: var(--accent);
-		color: var(--accent-ink);
-		font: inherit;
-		font-weight: 700;
+	.edit {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+		gap: var(--space-5);
+		padding: var(--space-4);
+		border-top: 1px solid var(--card-line);
+		background: color-mix(in srgb, var(--surface-2) 40%, transparent);
 	}
-	.rename button:disabled {
-		opacity: 0.5;
+	.rename {
+		grid-column: 1 / -1;
 	}
-	h3 {
-		margin: 8px 0 0;
+	.part {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: var(--space-3);
+		min-width: 0;
 	}
-	ol li {
+	.part .hc-select {
+		max-width: 100%;
+	}
+	.pages {
+		align-self: stretch;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.pages li {
 		display: flex;
 		align-items: center;
 		gap: 2px;
-		padding: 0 4px 0 12px;
-		min-height: 44px;
-		border-radius: 10px;
-		background: var(--sheet);
-		border: 1px solid var(--line);
+		min-height: var(--row);
+		border-top: 1px solid var(--card-line);
 	}
-	ol li span {
+	.pages li:first-child {
+		border-top: 0;
+	}
+	.pg {
 		flex: 1;
-		font-weight: 600;
-	}
-	.add,
-	.check {
 		display: flex;
 		align-items: center;
-		gap: 10px;
+		gap: var(--space-2);
+		min-width: 0;
+		font-size: var(--text-body);
+		font-weight: 600;
 	}
-	.trouble {
+	.check {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2);
+		font-size: var(--text-body);
+	}
+	.foot,
+	.quiet {
 		margin: 0;
-		color: var(--alert);
+	}
+	.quiet {
+		color: var(--ink-muted);
+		font-size: 13px;
 	}
 </style>

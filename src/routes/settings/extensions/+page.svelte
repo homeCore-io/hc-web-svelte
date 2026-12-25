@@ -11,6 +11,10 @@
 	import ExtensionPreview from '#lib/components/ExtensionPreview.svelte';
 	import { pluginUis } from '#lib/pluginUi/uis.svelte.js';
 	import { isRiveSlot } from '#lib/rive/source.js';
+	import Shapes from '@lucide/svelte/icons/shapes';
+	import Store from '@lucide/svelte/icons/store';
+	import SettingsPage from '#lib/components/SettingsPage.svelte';
+	import { pluginLabel } from '#lib/inventory.js';
 
 	const mayChange = $derived(session.isAdmin || session.can('plugins:write'));
 	onMount(() => {
@@ -38,9 +42,23 @@
 			.map((s) => ({
 				id: s.id,
 				name: s.slot.label ?? s.slot.element,
-				plugin: s.pluginId.replace(/^plugin\./, ''),
+				plugin: pluginLabel(s.pluginId),
 				draws: draws(s.slot.draws ?? [])
 			}))
+	);
+
+	const facts = $derived(
+		[
+			'Drawings and cards the looks can choose; they never command anything',
+			extensions.loaded
+				? extensions.list.length === 1
+					? 'one installed'
+					: `${extensions.list.length || 'none'} installed`
+				: '',
+			fromPlugins.length ? `${fromPlugins.length} from plugins` : ''
+		]
+			.filter(Boolean)
+			.join(' · ')
 	);
 
 	let busy = $state<string | null>(null);
@@ -61,35 +79,42 @@
 	}
 </script>
 
-<div class="page">
-	<div class="tools">
-		<span class="sum">
-			Drawings and cards the looks can choose. They never command anything; a look picks them in its
-			Drawings.
-		</span>
-		{#if mayChange}<a class="go" href="/settings/plugins/add?kind=extensions">Catalog</a>{/if}
-	</div>
+<SettingsPage title="Extensions" {facts}>
+	{#snippet actions()}
+		{#if mayChange}<a class="hc-btn go" href="/settings/plugins/add?kind=extensions"
+				><Store size={16} aria-hidden="true" />Open the Catalog</a
+			>{/if}
+	{/snippet}
 
 	{#if note}<p class="note" role="status">{note}</p>{/if}
 
-	<section>
-		<h2>Installed</h2>
+	<section class="hc-panel">
+		<div class="hc-panel-head">
+			<h2 class="hc-eyebrow">Installed</h2>
+			{#if extensions.loaded}<span class="hc-small">{extensions.list.length}</span>{/if}
+		</div>
 		{#if !extensions.loaded}
-			<p class="quiet">Loading…</p>
+			<p class="hc-small pad">Loading…</p>
 		{:else if extensions.list.length === 0}
-			<p class="quiet">
-				None yet. The Catalog has some; an admin can also add one from a file there.
-			</p>
+			<div class="hc-empty">
+				<strong>No extensions yet</strong>
+				The Catalog has some; an admin can also add one from a file there. A look picks them in its Drawings.
+				{#if mayChange}<a class="hc-btn" href="/settings/plugins/add?kind=extensions"
+						>Open the Catalog</a
+					>{/if}
+			</div>
 		{:else}
-			<ul class="list">
+			<ul class="hc-list">
 				{#each extensions.list as x (x.id)}
-					<li>
+					<li class="hc-item">
 						{#if x.preview}
 							<ExtensionPreview src={fileUrl(x, x.preview)} name={x.preview} label={x.name} small />
+						{:else}
+							<span class="hc-item-icon" aria-hidden="true"><Shapes size={17} /></span>
 						{/if}
-						<span class="text">
-							<strong>{x.name}</strong>
-							<span class="sub"
+						<span class="hc-item-body">
+							{x.name}
+							<span class="hc-small"
 								>{draws(x.elements.map((e) => e.draws))} · {x.version} · {x.installed
 									? FROM[x.installed.from]
 									: 'Copied in by hand'}</span
@@ -98,7 +123,7 @@
 						{#if mayChange}
 							<button
 								type="button"
-								class="plain"
+								class="hc-btn small"
 								disabled={busy === x.id}
 								onclick={() => drop(x.id, x.name)}>{busy === x.id ? 'Removing…' : 'Remove'}</button
 							>
@@ -109,105 +134,47 @@
 		{/if}
 	</section>
 
-	<section>
-		<h2>Brought by plugins</h2>
+	<section class="hc-panel">
+		<div class="hc-panel-head">
+			<h2 class="hc-eyebrow">Brought by plugins</h2>
+			<span class="hc-small">These come and go with their plugin, and update with it</span>
+		</div>
 		{#if fromPlugins.length === 0}
-			<p class="quiet">None of the plugins brings one.</p>
+			<div class="hc-empty">
+				<strong>None of the plugins brings one</strong>
+				A plugin that draws its own devices lists its drawings here.
+			</div>
 		{:else}
-			<ul class="list">
+			<ul class="hc-list">
 				{#each fromPlugins as p (p.id)}
-					<li>
-						<span class="text">
-							<strong>{p.name}</strong>
-							<span class="sub">{p.draws} · with {p.plugin}</span>
+					<li class="hc-item">
+						<span class="hc-item-icon" aria-hidden="true"><Shapes size={17} /></span>
+						<span class="hc-item-body">
+							{p.name}
+							<span class="hc-small">{p.draws} · with {p.plugin}</span>
 						</span>
 					</li>
 				{/each}
 			</ul>
-			<p class="quiet">These come and go with their plugin, and update with it.</p>
 		{/if}
 	</section>
-</div>
+</SettingsPage>
 
 <style>
-	.page {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-4);
-	}
-	.tools {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-2) var(--space-3);
-	}
-	.sum {
-		flex: 1;
-		min-width: 0;
-		color: var(--ink-muted);
-	}
-	h2 {
-		margin: 0 0 var(--space-2);
-		font-size: 12px;
-		font-weight: 700;
-		text-transform: uppercase;
-		letter-spacing: 0.04em;
-		color: var(--ink-muted);
-	}
-	.list {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--card-line);
-	}
-	.list li {
-		display: flex;
-		align-items: center;
-		gap: var(--space-3);
-		padding: 10px var(--space-4);
-	}
-	.list li + li {
-		border-top: 1px solid var(--line);
-	}
-	.text {
-		flex: 1;
-		min-width: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-	}
-	.sub {
-		color: var(--ink-muted);
-		font-size: 13px;
-	}
-	.plain,
-	.go {
-		height: 36px;
-		padding: 0 14px;
-		border-radius: 18px;
-		display: inline-flex;
-		align-items: center;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
-		font-weight: 700;
-		font-size: 13px;
-		text-decoration: none;
-		cursor: pointer;
-	}
-	.go {
-		border: none;
-		background: var(--accent);
-		color: var(--accent-ink);
-	}
-	.quiet {
-		color: var(--ink-muted);
-		margin: 0;
-	}
 	.note {
 		margin: 0;
+		padding: var(--space-2) var(--space-3);
+		border-radius: var(--r-m);
+		border: 1px solid var(--line);
+		background: var(--surface);
+		font-size: 13px;
+	}
+	.pad {
+		margin: 0;
+		padding: var(--space-4);
+	}
+	.hc-item-body {
+		display: flex;
+		flex-direction: column;
 	}
 </style>

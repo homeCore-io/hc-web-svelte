@@ -9,13 +9,12 @@
 	import { goto } from '$app/navigation';
 	import { session } from '#lib/me.svelte.js';
 	import { heading } from '#lib/heading.svelte.js';
-	import { wide } from '#lib/wide.svelte.js';
+	import UserRound from '@lucide/svelte/icons/user-round';
+	import SettingsPage from '#lib/components/SettingsPage.svelte';
 	import { MAIN_ROLES, ROLE_WORDS, ordered, roleName, type RoleInfo } from '#lib/people.js';
 	import { addPerson, loadRoles } from '#lib/peopleAdmin.js';
 
-	$effect(() =>
-		heading.show('Add a person', { href: '/settings/people', label: 'People and access' })
-	);
+	$effect(() => heading.show(null, { href: '/settings/people', label: 'People and access' }));
 
 	let roles = $state<RoleInfo[]>([]);
 	let role = $state('');
@@ -57,65 +56,102 @@
 		{notAdmin('People and access are for the house’s admins.', 'manage people')}
 	</p>
 {:else}
-	<form class="split" class:one={!wide.current} onsubmit={add}>
-		<fieldset class="roles">
-			<legend>What should they be able to do?</legend>
-			{#each shown as r (r.role)}
-				<label class="choice" class:on={role === r.role}>
-					<input type="radio" name="role" value={r.role} bind:group={role} />
-					<span class="text">
-						<strong
-							>{roleName(r.role)}
-							{#if r.role === 'household_member'}<span class="hint">suggested for family</span
-								>{/if}</strong
+	<SettingsPage
+		title="Add a person"
+		facts="What they should be able to do first, then the name they sign in with and a first password"
+	>
+		<form class="split" onsubmit={add}>
+			<section class="hc-panel">
+				<div class="hc-panel-head">
+					<h2 class="hc-eyebrow" id="roles-h">What should they be able to do?</h2>
+				</div>
+				<div class="hc-panel-body roles" role="radiogroup" aria-labelledby="roles-h">
+					{#each shown as r (r.role)}
+						<button
+							type="button"
+							class="hc-choice"
+							class:on={role === r.role}
+							role="radio"
+							aria-checked={role === r.role}
+							onclick={() => (role = r.role)}
 						>
-						<span class="sub">{ROLE_WORDS[r.role]?.what ?? r.scopes.join(', ')}</span>
-					</span>
-				</label>
-			{/each}
-			{#if rest.length && shown.length < roles.length}
-				<button type="button" class="more" onclick={() => (more = true)}
-					>More roles: {rest.map((r) => roleName(r.role).toLowerCase()).join(', ')}</button
-				>
-			{/if}
-		</fieldset>
+							<strong
+								>{roleName(r.role)}
+								{#if r.role === 'household_member'}<span class="hc-state tag on"
+										>Suggested for family</span
+									>{/if}</strong
+							>
+							<span class="hc-small">{ROLE_WORDS[r.role]?.what ?? r.scopes.join(', ')}</span>
+						</button>
+					{/each}
+					{#if rest.length && shown.length < roles.length}
+						<button type="button" class="hc-btn small quiet more" onclick={() => (more = true)}
+							>More roles: {rest.map((r) => roleName(r.role).toLowerCase()).join(', ')}</button
+						>
+					{/if}
+				</div>
+			</section>
 
-		<section class="card">
-			<label class="field">
-				<span>Name they sign in with</span>
-				<input
-					bind:value={username}
-					autocomplete="off"
-					autocapitalize="none"
-					spellcheck="false"
-					required
-				/>
-			</label>
-			<label class="field">
-				<span>First password</span>
-				<input type="password" bind:value={password} autocomplete="new-password" required />
-				<!-- Said as it's typed, not after homeCore refuses it (#91). -->
-				<span class="sub" class:short={password.length > 0 && password.length < 8}
-					>At least 8 characters{password.length > 0 && password.length < 8
-						? ` (${8 - password.length} more)`
-						: ''}. Give it to them in person; they can change it on Me.</span
-				>
-			</label>
-			<div class="aside">
-				<strong>PIN for displays</strong>
-				<span class="sub"
-					>They set their own on Me. A PIN is theirs alone, and only they should know it.</span
-				>
-			</div>
-			{#if note}<p class="note bad" role="alert">{note}</p>{/if}
-			<button
-				class="go"
-				type="submit"
-				disabled={busy || !role || !username.trim() || password.length < 8}
-				>{busy ? 'Adding…' : `Add as ${roleName(role || 'user').toLowerCase()}`}</button
-			>
-		</section>
-	</form>
+			<section class="hc-panel">
+				<div class="hc-panel-head who">
+					<span class="hc-item-icon"><UserRound size={18} aria-hidden="true" /></span>
+					<span class="whotext">
+						<strong>{username.trim() || 'The new person'}</strong>
+						{#if role}<span
+								class="hc-state tag"
+								class:on={role === 'admin'}
+								class:info={role !== 'admin'}>{roleName(role)}</span
+							>{/if}
+					</span>
+				</div>
+				<div class="hc-panel-body fields">
+					<label class="hc-field">
+						<span class="hc-label">Name they sign in with</span>
+						<input
+							class="hc-input"
+							bind:value={username}
+							autocomplete="off"
+							autocapitalize="none"
+							spellcheck="false"
+							required
+						/>
+					</label>
+					<label class="hc-field">
+						<span class="hc-label">First password</span>
+						<input
+							class="hc-input"
+							class:bad={password.length > 0 && password.length < 8}
+							type="password"
+							bind:value={password}
+							autocomplete="new-password"
+							required
+						/>
+						<!-- Said as it's typed, not after homeCore refuses it (#91). -->
+						<span class="hc-small" class:short={password.length > 0 && password.length < 8}
+							>At least 8 characters{password.length > 0 && password.length < 8
+								? ` (${8 - password.length} more)`
+								: ''}. Give it to them in person; they can change it on Me.</span
+						>
+					</label>
+					<div class="aside">
+						<strong>PIN for displays</strong>
+						<span class="hc-small"
+							>They set their own on Me. A PIN is theirs alone, and only they should know it.</span
+						>
+					</div>
+					{#if note}
+						<div class="hc-notice bad" role="alert"><span class="hc-notice-text">{note}</span></div>
+					{/if}
+					<button
+						class="hc-btn go large"
+						type="submit"
+						disabled={busy || !role || !username.trim() || password.length < 8}
+						>{busy ? 'Adding…' : `Add as ${roleName(role || 'user').toLowerCase()}`}</button
+					>
+				</div>
+			</section>
+		</form>
+	</SettingsPage>
 {/if}
 
 <style>
@@ -125,126 +161,54 @@
 		gap: var(--space-5);
 		align-items: start;
 	}
-	.split.one {
-		grid-template-columns: minmax(0, 1fr);
+	@media (max-width: 900px) {
+		.split {
+			grid-template-columns: minmax(0, 1fr);
+		}
 	}
-	fieldset {
-		margin: 0;
-		padding: 0;
-		border: none;
+	.roles {
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-2);
-		min-width: 0;
 	}
-	legend {
-		padding: 0 4px var(--space-2);
-		font-size: 12px;
-		font-weight: 600;
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-		color: var(--ink-muted);
-	}
-	.choice {
-		display: flex;
-		align-items: flex-start;
-		gap: 12px;
-		padding: 12px 16px;
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--card-line);
+	.roles .hc-choice {
 		cursor: pointer;
 	}
-	.choice.on {
-		border-color: var(--accent);
-		box-shadow: inset 0 0 0 1px var(--accent);
-	}
-	.choice input {
-		margin: 3px 0 0;
-		accent-color: var(--accent);
-		width: 18px;
-		height: 18px;
-		flex: none;
-	}
-	.text {
+	.roles strong {
 		display: flex;
-		flex-direction: column;
-		gap: 3px;
-	}
-	.hint {
-		margin-left: 6px;
-		font-size: 12px;
-		font-weight: 600;
-		color: var(--accent);
-	}
-	.sub {
-		font-size: 13px;
-		color: var(--ink-muted);
-		line-height: 1.45;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2);
 	}
 	.more {
 		align-self: flex-start;
-		border: none;
-		background: none;
-		padding: 4px;
-		color: var(--ink-muted);
-		font-weight: 600;
+		white-space: normal;
 		text-align: left;
 	}
-	.card {
+	.who {
+		justify-content: flex-start;
+	}
+	.whotext {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2);
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	.fields {
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-3);
-		padding: var(--space-4);
-		border-radius: 16px;
-		background: var(--surface);
-		border: 1px solid var(--card-line);
-	}
-	.field {
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
-	}
-	.field > span:first-child {
-		font-weight: 600;
-	}
-	.field input {
-		min-height: var(--target);
-		box-sizing: border-box;
-		padding: 0 12px;
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		background: var(--sheet);
 	}
 	.aside {
 		display: flex;
 		flex-direction: column;
 		gap: 4px;
-		padding: 12px 14px;
-		border-radius: 12px;
+		padding: var(--space-3);
+		border-radius: var(--r-m);
 		background: var(--surface-2);
-	}
-	.go {
-		min-height: 46px;
-		border-radius: 23px;
-		border: none;
-		background: var(--accent);
-		color: var(--accent-ink);
-		font-weight: 700;
-		font-size: 15px;
-	}
-	.go:disabled {
-		opacity: 0.5;
-	}
-	.note {
-		margin: 0;
-		padding: var(--space-2) var(--space-3);
-		border-radius: 10px;
-		background: var(--alert-bg);
-		font-weight: 600;
-	}
-	.bad {
-		color: var(--alert);
+		font-size: var(--text-body);
 	}
 	.quiet {
 		margin: 0;
@@ -252,6 +216,6 @@
 		font-size: 13px;
 	}
 	.short {
-		color: var(--alert);
+		color: var(--state-bad-ink);
 	}
 </style>

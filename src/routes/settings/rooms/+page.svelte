@@ -23,6 +23,7 @@
 	import { kindOf } from '#lib/card.js';
 	import { addChange, homeRoomOrder, nudge, ref } from '#lib/layers.js';
 	import { createRoom, deleteRoom, mergeRoom, renameRoom } from '#lib/admin.js';
+	import SettingsPage from '#lib/components/SettingsPage.svelte';
 	import ListDetail from '#lib/components/admin/ListDetail.svelte';
 	import RoomIcon, { ROOM_ICONS, type RoomIconName } from '#lib/components/RoomIcon.svelte';
 	import PicturePicker from '#lib/components/PicturePicker.svelte';
@@ -42,11 +43,25 @@
 			replace: wide.current,
 			reset: !wide.current
 		});
+	// On a phone the chosen room is the page: its name is the title, Rooms the way back.
+	const alone = $derived(!wide.current && asked !== null && room !== undefined);
 	$effect(() =>
-		!wide.current && asked !== null && room
-			? heading.show(room.name, { href: '/settings/rooms', label: 'Rooms' })
-			: undefined
+		alone ? heading.show(null, { href: '/settings/rooms', label: 'Rooms' }) : undefined
 	);
+	const title = $derived(alone ? (room?.name ?? 'Room') : 'Rooms');
+	const empty = $derived(rooms.list.filter((r) => countOf(r.id) === 0).length);
+	const facts = $derived(
+		alone
+			? undefined
+			: `The house's rooms: names, icons, photos and their place on Home · ${
+					rooms.list.length === 1 ? 'one room' : `${rooms.list.length} rooms`
+				}${empty > 0 ? ` · ${empty} with nothing in ${empty === 1 ? 'it' : 'them'}` : ''}`
+	);
+	let adding = $state(false);
+	let nameInput = $state<HTMLInputElement>();
+	$effect(() => {
+		if (adding) nameInput?.focus();
+	});
 	$effect(() => {
 		// Fresh state for each room.
 		void room?.id;
@@ -120,6 +135,7 @@
 		const err = await createRoom(name);
 		newNote = err ?? `${name} is ready. Put devices in it from Devices.`;
 		if (err === null) {
+			adding = false;
 			newName = '';
 			const made = rooms.list.find((r) => r.name === name);
 			if (made) void open(made.id);
@@ -139,6 +155,18 @@
 	}
 
 	// ---- delete ----
+	// ---- what's in it, at a glance ----
+	const inRoom = $derived(room ? (members.get(room.id) ?? []) : []);
+	const offline = $derived(inRoom.filter((d) => !d.available).length);
+	const kinds = $derived.by(() => {
+		const by = new Map<string, number>();
+		for (const d of inRoom) {
+			const k = kindLabel(kindOf(d));
+			by.set(k, (by.get(k) ?? 0) + 1);
+		}
+		return [...by.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+	});
+
 	async function remove() {
 		if (!room) return;
 		const n = countOf(room.id);
@@ -167,354 +195,353 @@
 {#if !session.can('areas:write') && !session.can('content:write')}
 	<p class="quiet">Settings are for people who may change the house.</p>
 {:else}
-	<ListDetail chosen={asked !== null && room !== undefined} label="Rooms">
-		{#snippet list()}
-			<form class="new" onsubmit={add}>
-				<input bind:value={newName} placeholder="New room, as you’d say it" aria-label="New room" />
-				<button type="submit" disabled={newName.trim() === ''} aria-label="Add room"
-					><Plus size={18} aria-hidden="true" /></button
+	<SettingsPage {title} {facts}>
+		{#snippet actions()}
+			{#if !alone}
+				<button type="button" class="hc-btn go" onclick={() => (adding = true)}
+					><Plus size={16} aria-hidden="true" />New room</button
 				>
-			</form>
-			{#if newNote}<p class="note" role="status">{newNote}</p>{/if}
-			<ul class="rooms">
-				{#each sorted as r (r.id)}
-					<li>
-						<a
-							href={`?r=${encodeURIComponent(r.id)}`}
-							aria-current={room?.id === r.id ? 'page' : undefined}
-							onclick={(e) => {
-								e.preventDefault();
-								void open(r.id);
-							}}
-						>
-							<RoomIcon name={household.iconOf(r.id)} size={18} />
-							<span class="name">{r.name}</span>
-							<span class="count">{countOf(r.id)}</span>
-						</a>
-					</li>
-				{/each}
-			</ul>
-		{/snippet}
-		{#snippet detail()}
-			{#if room}
-				<section class="card">
-					<div class="head">
-						<button
-							type="button"
-							class="icon"
-							aria-label={`Icon for ${room.name}`}
-							aria-expanded={picking}
-							onclick={() => (picking = !picking)}
-							><RoomIcon name={household.iconOf(room.id)} size={22} /></button
-						>
-						<input
-							class="title"
-							value={draft ?? room.name}
-							aria-label="Room name"
-							oninput={(e) => (draft = e.currentTarget.value)}
-							onblur={rename}
-							onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-						/>
-						<button type="button" class="ghost" onclick={() => ((merging = true), (into = ''))}
-							>Merge into another room…</button
-						>
-						<button type="button" class="danger" onclick={remove}>Delete…</button>
-					</div>
-					{#if note}<p class="note" role="status">{note}</p>{/if}
-					{#if picking}
-						<div class="icons" role="radiogroup" aria-label={`Icon for ${room.name}`}>
-							{#each Object.entries(ROOM_ICONS) as [key, v] (key)}
-								<button
-									type="button"
-									role="radio"
-									aria-checked={(household.iconOf(room.id) ?? 'house') === key}
-									aria-label={v.label}
-									title={v.label}
-									onclick={() => setIcon(key as RoomIconName)}><RoomIcon name={key} /></button
-								>
-							{/each}
-						</div>
-					{/if}
-
-					<div class="photo-row">
-						{#if photo}<img
-								src={sized(photo.src, isVideo(photo.src) ? 'poster' : 'tile')}
-								alt=""
-							/>{/if}
-						<div class="photo-words">
-							<strong>Photo</strong>
-							<span class="quiet"
-								>{photo
-									? 'Behind its header and its box on Home, for everyone.'
-									: 'None: the look draws it. A photo goes behind its header and its box on Home.'}</span
-							>
-						</div>
-						<button type="button" class="ghost" onclick={() => (choosingPhoto = true)}
-							>{photo ? 'Change…' : 'Choose a photo…'}</button
-						>
-					</div>
-					{#if choosingPhoto}
-						<PicturePicker
-							title={`A photo for ${room.name}`}
-							value={photo ? { url: photo.src, focus: photo.focus, dim: photo.dim } : undefined}
-							shared
-							over
-							pick={(p) => setPhoto(p)}
-							clear={() => setPhoto(null)}
-							close={() => (choosingPhoto = false)}
-						/>
-					{/if}
-
-					{#if merging}
-						<div class="merge" role="group" aria-label="Merge">
-							<label>
-								<strong>Merge {room.name} into</strong>
-								<select bind:value={into}>
-									<option value="" disabled>Choose a room…</option>
-									{#each sorted.filter((r) => r.id !== room.id) as r (r.id)}
-										<option value={r.id}>{r.name}</option>
-									{/each}
-								</select>
-							</label>
-							{#if target}
-								<ul>
-									<li>
-										Its {countOf(room.id) === 1
-											? 'device moves'
-											: `${countOf(room.id)} devices move`} to
-										{target.name}, which then has {countOf(room.id) + countOf(target.id)}.
-									</li>
-									<li>
-										A plugin that still says “{room.slug}” puts its devices in {target.name} from now
-										on, instead of making {room.name} again.
-									</li>
-									<li>
-										Anything that pointed at {room.name} (its place on Home, a display’s page, someone’s
-										phone bar) points at {target.name} instead.
-									</li>
-								</ul>
-							{/if}
-							<div class="buttons">
-								<button type="button" class="ghost" onclick={() => (merging = false)}>Cancel</button
-								>
-								<button type="button" class="go" disabled={!target} onclick={merge}
-									>{target ? `Merge into ${target.name}` : 'Merge'}</button
-								>
-							</div>
-						</div>
-					{/if}
-
-					<p class="facts">
-						<span>Short name <code>{room.slug}</code></span>
-						<span
-							>Also known as: {room.aliases.length ? room.aliases.join(', ') : 'nothing else'}</span
-						>
-						<span
-							>{room.namedBy === 'bridge'
-								? 'Named by a plugin'
-								: room.namedBy === 'guessed'
-									? 'Named by homeCore from a plugin’s short name'
-									: 'Named by a person'}</span
-						>
-					</p>
-
-					{#if place >= 0}
-						<div class="order">
-							<span>On Home, {place + 1} of {refs.length}</span>
-							<button
-								type="button"
-								aria-label="Earlier on Home"
-								disabled={place === 0}
-								onclick={() => move(-1)}><ArrowUp size={16} /></button
-							>
-							<button
-								type="button"
-								aria-label="Later on Home"
-								disabled={place === refs.length - 1}
-								onclick={() => move(1)}><ArrowDown size={16} /></button
-							>
-						</div>
-					{:else if countOf(room.id) === 0}
-						<p class="quiet">Not on Home: nothing is in it yet.</p>
-					{:else}
-						<p class="quiet">Hidden on Home. Show it again from Home’s Edit.</p>
-					{/if}
-
-					<h3>{countOf(room.id) === 1 ? 'One device' : `${countOf(room.id)} devices`}</h3>
-					<ul class="devices">
-						{#each (members.get(room.id) ?? []).toSorted( (a, b) => displayName(a).localeCompare(displayName(b)) ) as d (d.device_id)}
-							<li>
-								<a
-									href={`/settings/devices/${encodeURIComponent(d.device_id)}?from=${encodeURIComponent(`room:${room.id}`)}`}
-									>{displayName(d)}</a
-								>
-								<span class="muted">{kindLabel(kindOf(d))}</span>
-							</li>
-						{/each}
-					</ul>
-				</section>
 			{/if}
 		{/snippet}
-	</ListDetail>
+		<ListDetail chosen={asked !== null && room !== undefined} label="Rooms">
+			{#snippet list()}
+				{#if adding}
+					<form class="new" onsubmit={add}>
+						<input
+							class="hc-input"
+							bind:this={nameInput}
+							bind:value={newName}
+							placeholder="New room, as you’d say it"
+							aria-label="New room"
+						/>
+						<button type="submit" class="hc-btn go small" disabled={newName.trim() === ''}
+							>Add</button
+						>
+						<button type="button" class="hc-btn quiet small" onclick={() => (adding = false)}
+							>Cancel</button
+						>
+					</form>
+				{/if}
+				{#if newNote}<p class="hc-small note" role="status">{newNote}</p>{/if}
+				{#if sorted.length === 0}
+					<div class="hc-panel">
+						<div class="hc-empty">
+							<strong>No rooms yet</strong>
+							Rooms group devices the way the house is laid out. Plugins bring their own; add yours here.
+							<button type="button" class="hc-btn go" onclick={() => (adding = true)}
+								><Plus size={16} aria-hidden="true" />New room</button
+							>
+						</div>
+					</div>
+				{/if}
+				<ul class="rooms">
+					{#each sorted as r (r.id)}
+						{@const n = countOf(r.id)}
+						<li>
+							<a
+								class="hc-pick"
+								href={`?r=${encodeURIComponent(r.id)}`}
+								aria-current={room?.id === r.id ? 'page' : undefined}
+								onclick={(e) => {
+									e.preventDefault();
+									void open(r.id);
+								}}
+							>
+								<span class="hc-item-icon"
+									><RoomIcon name={household.iconOf(r.id)} size={18} /></span
+								>
+								<span class="text"
+									><strong>{r.name}</strong><span class="hc-small"
+										>{n === 0 ? 'Nothing in it' : n === 1 ? 'One device' : `${n} devices`}</span
+									></span
+								>
+							</a>
+						</li>
+					{/each}
+				</ul>
+			{/snippet}
+			{#snippet detail()}
+				{#if room}
+					<section class="hc-panel">
+						<div class="hc-panel-head head">
+							<button
+								type="button"
+								class="hc-btn icon"
+								aria-label={`Icon for ${room.name}`}
+								aria-expanded={picking}
+								onclick={() => (picking = !picking)}
+								><RoomIcon name={household.iconOf(room.id)} size={20} /></button
+							>
+							<div class="who">
+								<input
+									class="title"
+									value={draft ?? room.name}
+									aria-label="Room name"
+									oninput={(e) => (draft = e.currentTarget.value)}
+									onblur={rename}
+									onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+								/>
+								<p class="hc-small">
+									{room.namedBy === 'bridge'
+										? 'Named by a plugin'
+										: room.namedBy === 'guessed'
+											? 'Named by homeCore from a plugin’s short name'
+											: 'Named by a person'}
+								</p>
+							</div>
+							<span class="hc-state tag" class:good={place >= 0} class:off={place < 0}
+								>{place >= 0 ? 'On Home' : 'Not on Home'}</span
+							>
+						</div>
+						<div class="hc-panel-body body">
+							{#if note}<p class="hc-small" role="status">{note}</p>{/if}
+							{#if picking}
+								<div class="icons" role="radiogroup" aria-label={`Icon for ${room.name}`}>
+									{#each Object.entries(ROOM_ICONS) as [key, v] (key)}
+										<button
+											type="button"
+											role="radio"
+											aria-checked={(household.iconOf(room.id) ?? 'house') === key}
+											aria-label={v.label}
+											title={v.label}
+											onclick={() => setIcon(key as RoomIconName)}><RoomIcon name={key} /></button
+										>
+									{/each}
+								</div>
+							{/if}
+
+							<div class="hc-stats">
+								<div class="hc-stat">
+									<span class="hc-eyebrow">Devices</span>
+									<span class="hc-stat-value">{inRoom.length}</span>
+									<span class="hc-small"
+										>{kinds.length === 0
+											? 'Nothing in it yet'
+											: kinds
+													.slice(0, 3)
+													.map(([k, n]) => `${n} ${k.toLowerCase()}`)
+													.join(', ')}</span
+									>
+								</div>
+								<div class="hc-stat">
+									<span class="hc-eyebrow">Offline</span>
+									<span class="hc-stat-value">{offline}</span>
+									<span class="hc-state" class:good={offline === 0} class:bad={offline > 0}
+										>{offline === 0 ? 'All answering' : 'Need a look'}</span
+									>
+								</div>
+								<div class="hc-stat">
+									<span class="hc-eyebrow">Place on Home</span>
+									{#if place >= 0}
+										<span class="hc-stat-value">{place + 1} of {refs.length}</span>
+										<span class="order">
+											<button
+												type="button"
+												class="hc-btn icon small"
+												aria-label="Earlier on Home"
+												disabled={place === 0}
+												onclick={() => move(-1)}><ArrowUp size={16} /></button
+											>
+											<button
+												type="button"
+												class="hc-btn icon small"
+												aria-label="Later on Home"
+												disabled={place === refs.length - 1}
+												onclick={() => move(1)}><ArrowDown size={16} /></button
+											>
+										</span>
+									{:else}
+										<span class="hc-stat-value">None</span>
+										<span class="hc-small"
+											>{inRoom.length === 0
+												? 'Nothing is in it yet.'
+												: 'Hidden. Show it again from Home’s Edit.'}</span
+										>
+									{/if}
+								</div>
+							</div>
+
+							<div class="photo-row">
+								{#if photo}<img
+										src={sized(photo.src, isVideo(photo.src) ? 'poster' : 'tile')}
+										alt=""
+									/>{/if}
+								<div class="photo-words">
+									<strong>Photo</strong>
+									<span class="hc-small"
+										>{photo
+											? 'Behind its header and its box on Home, for everyone.'
+											: 'None: the look draws it. A photo goes behind its header and its box on Home.'}</span
+									>
+								</div>
+								<button type="button" class="hc-btn" onclick={() => (choosingPhoto = true)}
+									>{photo ? 'Change' : 'Choose a photo'}</button
+								>
+							</div>
+							{#if choosingPhoto}
+								<PicturePicker
+									title={`A photo for ${room.name}`}
+									value={photo ? { url: photo.src, focus: photo.focus, dim: photo.dim } : undefined}
+									shared
+									over
+									pick={(p) => setPhoto(p)}
+									clear={() => setPhoto(null)}
+									close={() => (choosingPhoto = false)}
+								/>
+							{/if}
+
+							<dl class="hc-kv">
+								<dt>Short name</dt>
+								<dd><code>{room.slug}</code></dd>
+								<dt>Also known as</dt>
+								<dd>{room.aliases.length ? room.aliases.join(', ') : 'Nothing else'}</dd>
+							</dl>
+
+							{#if merging}
+								<div class="merge" role="group" aria-label="Merge">
+									<label class="hc-field">
+										<span class="hc-label">Merge {room.name} into</span>
+										<select class="hc-select" bind:value={into}>
+											<option value="" disabled>Choose a room…</option>
+											{#each sorted.filter((r) => r.id !== room.id) as r (r.id)}
+												<option value={r.id}>{r.name}</option>
+											{/each}
+										</select>
+									</label>
+									{#if target}
+										<ul>
+											<li>
+												Its {countOf(room.id) === 1
+													? 'device moves'
+													: `${countOf(room.id)} devices move`} to
+												{target.name}, which then has {countOf(room.id) + countOf(target.id)}.
+											</li>
+											<li>
+												A plugin that still says “{room.slug}” puts its devices in {target.name} from
+												now on, instead of making {room.name} again.
+											</li>
+											<li>
+												Anything that pointed at {room.name} (its place on Home, a display’s page, someone’s
+												phone bar) points at {target.name} instead.
+											</li>
+										</ul>
+									{/if}
+									<div class="buttons">
+										<button type="button" class="hc-btn quiet" onclick={() => (merging = false)}
+											>Cancel</button
+										>
+										<button type="button" class="hc-btn go" disabled={!target} onclick={merge}
+											>{target ? `Merge into ${target.name}` : 'Merge'}</button
+										>
+									</div>
+								</div>
+							{/if}
+						</div>
+
+						<div class="hc-panel-head">
+							<p class="hc-eyebrow uses">
+								{inRoom.length === 0
+									? 'No devices'
+									: inRoom.length === 1
+										? 'One device'
+										: `${inRoom.length} devices`}
+							</p>
+						</div>
+						{#if inRoom.length === 0}
+							<p class="hc-small pad">Put devices in it from Devices.</p>
+						{:else}
+							<ul class="hc-list">
+								{#each inRoom.toSorted( (a, b) => displayName(a).localeCompare(displayName(b)) ) as d (d.device_id)}
+									<li class="hc-item">
+										<a
+											class="hc-item-body"
+											href={`/settings/devices/${encodeURIComponent(d.device_id)}?from=${encodeURIComponent(`room:${room.id}`)}`}
+											>{displayName(d)}</a
+										>
+										<span class="hc-small">{kindLabel(kindOf(d))}</span>
+										{#if !d.available}<span class="hc-state bad">Offline</span>{/if}
+									</li>
+								{/each}
+							</ul>
+						{/if}
+						<div class="foot">
+							<button type="button" class="hc-btn" onclick={() => ((merging = true), (into = ''))}
+								>Merge into another room</button
+							>
+							<button type="button" class="hc-btn danger" onclick={remove}>Delete</button>
+						</div>
+					</section>
+				{/if}
+			{/snippet}
+		</ListDetail>
+	</SettingsPage>
 {/if}
 
 <style>
 	.new {
 		display: flex;
+		flex-wrap: wrap;
 		gap: var(--space-2);
 		margin-bottom: var(--space-2);
 	}
-	.new input,
-	select {
-		flex: 1;
-		min-width: 0;
-		height: 40px;
-		padding: 0 12px;
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
+	.new input {
+		flex: 1 1 140px;
 	}
-	.new button {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: 40px;
-		height: 40px;
-		border-radius: 20px;
-		border: none;
-		background: var(--accent);
-		color: var(--accent-ink);
-	}
-	.new button:disabled {
-		opacity: 0.5;
+	.note {
+		margin: 0 0 var(--space-2);
 	}
 	.rooms {
 		list-style: none;
 		margin: 0;
 		padding: 0;
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--card-line);
-		overflow: hidden;
-	}
-	.rooms li + li {
-		border-top: 1px solid var(--line);
-	}
-	.rooms a {
-		display: flex;
-		align-items: center;
-		gap: var(--space-2);
-		min-height: 46px;
-		padding: 0 var(--space-3);
-		color: var(--ink);
-		text-decoration: none;
-	}
-	.rooms a[aria-current='page'] {
-		background: var(--nav-on);
-		font-weight: 700;
-	}
-	.name {
-		flex: 1;
-	}
-	.count {
-		color: var(--ink-muted);
-		font-family: var(--font-num);
-		font-size: 13px;
-	}
-	.card {
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-3);
-		padding: var(--space-4) var(--space-5);
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--card-line);
+		gap: 2px;
+	}
+	.text {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		min-width: 0;
 	}
 	.head {
-		display: flex;
 		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-2);
+		gap: var(--space-3);
 	}
-	.icon {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: 44px;
-		height: 44px;
-		border-radius: 12px;
-		border: 1px solid var(--line);
-		background: var(--surface-2);
-		color: var(--ink);
-	}
-	.title {
+	.who {
 		flex: 1 1 200px;
 		min-width: 0;
-		height: 44px;
-		padding: 0 10px;
-		border-radius: 10px;
+	}
+	.who p,
+	.pad,
+	.uses {
+		margin: 0;
+	}
+	.pad {
+		padding: 0 var(--space-4) var(--space-4);
+	}
+	.title {
+		width: 100%;
+		min-width: 0;
+		padding: 2px 6px;
+		margin-left: -6px;
 		border: 1px solid transparent;
+		border-radius: var(--r-s);
 		background: none;
 		color: var(--ink);
 		font: inherit;
-		font-size: 22px;
+		font-size: var(--text-section);
 		font-weight: 700;
 	}
 	.title:hover,
 	.title:focus {
-		border-color: var(--line);
-		background: var(--bg);
-	}
-	.ghost,
-	.danger,
-	.go {
-		height: 38px;
-		padding: 0 14px;
-		border-radius: 19px;
-		font: inherit;
-		font-weight: 700;
-		font-size: 14px;
-		border: 1px solid var(--line);
+		border-color: var(--line-strong);
 		background: var(--surface);
-		color: var(--ink);
 	}
-	.danger {
-		border-color: var(--alert-line);
-		background: none;
-		color: var(--alert);
-	}
-	.go {
-		border: none;
-		background: var(--accent);
-		color: var(--accent-ink);
-	}
-	.go:disabled {
-		opacity: 0.5;
-	}
-	.photo-row {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-	}
-	.photo-row img {
-		width: 88px;
-		height: 56px;
-		object-fit: cover;
-		border-radius: 10px;
-		flex: none;
-	}
-	.photo-words {
+	.body {
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
-		flex: 1;
-		min-width: 0;
-	}
-	.photo-words .quiet {
-		color: var(--ink-muted);
-		font-size: 13px;
+		gap: var(--space-4);
 	}
 	.icons {
 		display: flex;
@@ -527,111 +554,76 @@
 		justify-content: center;
 		width: 40px;
 		height: 40px;
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		border: 1px solid var(--line);
 		background: var(--surface);
 		color: var(--ink);
+		cursor: pointer;
 	}
 	.icons button[aria-checked='true'] {
 		border-color: var(--accent);
-		background: var(--nav-on);
+		box-shadow: 0 0 0 1px var(--accent);
+	}
+	.order {
+		display: flex;
+		gap: var(--space-2);
+	}
+	.photo-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-3);
+		padding-top: var(--space-4);
+		border-top: 1px solid var(--card-line);
+	}
+	.photo-row img {
+		width: 96px;
+		height: 60px;
+		border-radius: var(--r-s);
+		object-fit: cover;
+	}
+	.photo-words {
+		display: flex;
+		flex-direction: column;
+		flex: 1 1 200px;
+		min-width: 0;
 	}
 	.merge {
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-2);
+		gap: var(--space-3);
 		padding: var(--space-4);
-		border-radius: 12px;
-		background: var(--lit-bg);
-		color: var(--lit-ink);
-		border: 1px solid var(--lit-card-line);
-	}
-	.merge label {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-2);
+		border-radius: var(--r-m);
+		background: var(--surface-2);
 	}
 	.merge ul {
 		margin: 0;
-		padding-left: 1.2em;
-		color: var(--ink);
-		line-height: 1.55;
+		padding-left: 18px;
+		font-size: 13px;
+		color: var(--ink-2);
 	}
 	.buttons {
 		display: flex;
+		flex-wrap: wrap;
 		justify-content: flex-end;
 		gap: var(--space-2);
 	}
-	.facts {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 4px var(--space-4);
-		margin: 0;
-		color: var(--ink-muted);
-		font-size: 13px;
-	}
-	code {
-		font-family: var(--font-num);
-	}
-	.order {
-		display: flex;
-		align-items: center;
-		gap: var(--space-2);
-		font-size: 14px;
-	}
-	.order span {
-		flex: 1;
-	}
-	.order button {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: 34px;
-		height: 34px;
-		border-radius: 17px;
-		border: 1px solid var(--line);
-		background: var(--surface);
+	.hc-item a {
 		color: var(--ink);
-	}
-	.order button:disabled {
-		opacity: 0.4;
-	}
-	h3 {
-		margin: var(--space-2) 0 0;
-		font-size: 15px;
-	}
-	.devices {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-	}
-	.devices li {
-		display: flex;
-		justify-content: space-between;
-		gap: var(--space-3);
-		padding: 8px 0;
-		border-top: 1px solid var(--line);
-	}
-	.devices a {
-		color: var(--ink);
-		font-weight: 600;
 		text-decoration: none;
 	}
-	.muted,
+	.hc-item a:hover {
+		text-decoration: underline;
+	}
+	.foot {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		gap: var(--space-2);
+		padding: var(--space-3) var(--space-4);
+		border-top: 1px solid var(--card-line);
+	}
 	.quiet {
 		color: var(--ink-muted);
-		font-size: 13px;
-	}
-	.quiet {
-		margin: 0;
-	}
-	.note {
-		margin: 0;
-		padding: var(--space-2) var(--space-3);
-		border-radius: 10px;
-		background: var(--lit-bg);
-		color: var(--lit-ink);
-		font-weight: 600;
 	}
 </style>

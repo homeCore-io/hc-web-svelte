@@ -11,6 +11,12 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import Plus from '@lucide/svelte/icons/plus';
+	import Smartphone from '@lucide/svelte/icons/smartphone';
+	import Mail from '@lucide/svelte/icons/mail';
+	import Send from '@lucide/svelte/icons/send';
+	import Bell from '@lucide/svelte/icons/bell';
+	import type { Component } from 'svelte';
+	import SettingsPage from '#lib/components/SettingsPage.svelte';
 	import { session } from '#lib/me.svelte.js';
 	import { heading } from '#lib/heading.svelte.js';
 	import { wide } from '#lib/wide.svelte.js';
@@ -102,14 +108,34 @@
 			? `New ${PROVIDERS[askedNew as Provider]?.label ?? ''} channel`
 			: (current?.name ?? null)
 	);
+	// On a phone the chosen channel is the page: its name is the title.
+	const alone = $derived(!wide.current && chosen);
 	$effect(() =>
-		!wide.current && chosen
-			? heading.show(adding ? 'Add a channel' : title, {
-					href: '/settings/notifications',
-					label: 'Notifications'
-				})
+		alone
+			? heading.show(null, { href: '/settings/notifications', label: 'Notifications' })
 			: undefined
 	);
+	const pageTitle = $derived(
+		!alone ? 'Notifications' : adding ? 'Add a channel' : (title ?? 'Channel')
+	);
+	const facts = $derived(
+		alone
+			? undefined
+			: `Where homeCore can send a message${
+					channels
+						? ` · ${channels.length === 1 ? 'one channel' : `${channels.length} channels`}`
+						: ''
+				}`
+	);
+	/** A picture for each service; a bell for one this app doesn't know. */
+	const ICONS: Record<string, Component> = { pushover: Smartphone, email: Mail, telegram: Send };
+	const iconOf = (t: string): Component => ICONS[t] ?? Bell;
+	/** How many things send to a channel, for its row. */
+	const sendersOf = (name: string) =>
+		rulesSendingTo(rules, name).length +
+		alertRuleList.filter((r) => r.notify === name || r.notify === 'all').length +
+		(alertsChannel === name || alertsChannel === 'all' ? 1 : 0) +
+		(batteryChannel === name || batteryChannel === 'all' ? 1 : 0);
 
 	// ---- saving ----
 	const others = $derived((channels ?? []).filter((c) => askedNew !== null || c !== current));
@@ -237,143 +263,218 @@
 
 {#if !session.isAdmin}
 	<p class="quiet">{notAdmin('Notifications are for admins.', 'manage notifications')}</p>
-{:else if channels === null}
-	{#if trouble}<p class="trouble" role="alert">{trouble}</p>{:else}<p class="quiet">
-			Loading…
-		</p>{/if}
 {:else}
-	{#if trouble}<p class="trouble" role="alert">{trouble}</p>{/if}
-	{#if saved}
-		<div class="saved" role="status">
-			<span
-				><strong>Saved to homecore.toml.</strong> homeCore reads channels when it starts: restart it to
-				use the change.</span
-			>
-			<button type="button" class="ghost" onclick={restartNow}>Restart homeCore…</button>
-		</div>
-	{/if}
-	<ListDetail {chosen} label="Channels">
-		{#snippet list()}
-			<p class="quiet intro">
-				Where homeCore can send a message. Automations name a channel; <code>all</code> sends to every
-				one.
-			</p>
-			{#if channels!.length > 0}
-				<ul class="channels">
-					{#each channels! as c (c.name)}
-						{@const p = isProvider(c.type) ? PROVIDERS[c.type] : null}
-						<li>
-							<a
-								href={`?c=${encodeURIComponent(c.name)}`}
-								aria-current={current === c && askedNew === null && !adding ? 'page' : undefined}
-								onclick={(e) => {
-									e.preventDefault();
-									void open(`?c=${encodeURIComponent(c.name)}`);
-								}}
-							>
-								<span class="mark" aria-hidden="true">{p?.mark ?? '?'}</span>
-								<span class="text">
-									<span class="name">{c.name}</span>
-									<span class="sub">{p?.label ?? c.type} · {summary(c)}</span>
-								</span>
-							</a>
-						</li>
-					{/each}
-				</ul>
-			{:else}
-				<p class="empty">No channels yet. Add one so automations can reach your phone.</p>
-			{/if}
-			<button type="button" class="add" onclick={() => open('?add')}
-				><Plus size={16} aria-hidden="true" />Add a channel</button
-			>
-			{#if channels!.length > 1}
-				<button type="button" class="ghost all" disabled={testing} onclick={testAll}
-					>Test every channel</button
-				>
-				{#if testedAll}
-					<p class="tested" class:bad={!testedAll.ok} role="status">
-						<strong>{testedAll.ok ? 'Sent.' : 'Not everywhere.'}</strong>
-						{testedAll.text}
-					</p>
+	<SettingsPage title={pageTitle} {facts}>
+		{#snippet actions()}
+			{#if !alone && channels !== null}
+				{#if channels.length > 1}
+					<button type="button" class="hc-btn" disabled={testing} onclick={testAll}
+						>Test every channel</button
+					>
 				{/if}
+				<button type="button" class="hc-btn go" onclick={() => open('?add')}
+					><Plus size={16} aria-hidden="true" />Add a channel</button
+				>
 			{/if}
 		{/snippet}
-		{#snippet detail()}
-			{#if adding}
-				<section class="card">
-					{#if wide.current}<h2>Add a channel</h2>{/if}
-					<p class="quiet">Which service should it send through?</p>
-					<div class="providers">
-						{#each Object.entries(PROVIDERS) as [id, p] (id)}
-							<button type="button" onclick={() => open(`?new=${id}`)}>
-								<span class="mark" aria-hidden="true">{p.mark}</span>{p.label}
-							</button>
-						{/each}
-					</div>
-				</section>
-			{:else if type !== undefined && !isProvider(type)}
-				<section class="card">
-					<h2>{current?.name}</h2>
-					<p class="quiet">
-						A “{type}” channel this app doesn’t know how to edit. Change it in homecore.toml.
-					</p>
-				</section>
-			{:else if type !== undefined}
-				<section class="card">
-					<div class="head">
-						{#if wide.current}<h2>{title}</h2>{/if}
-						{#if current && askedNew === null}
-							<button
-								type="button"
-								class="ghost"
-								disabled={testing || form.dirty}
-								title={form.dirty ? 'Save first: a test uses the saved channel' : undefined}
-								onclick={test}>{testing ? 'Sending…' : 'Send a test'}</button
-							>
-						{/if}
-					</div>
-					{#if current && askedNew === null}
-						<input
-							class="test-text"
-							bind:value={testText}
-							placeholder="What the test says (optional)"
-							aria-label="What the test says"
-						/>
-					{/if}
-					{#if tested}
-						<p class="tested" class:bad={!tested.ok} role="status">
-							<strong>{tested.ok ? 'Sent.' : 'Didn’t send.'}</strong>
-							{tested.text}
+		{#if trouble}
+			<div class="hc-notice bad" role="alert"><span class="hc-notice-text">{trouble}</span></div>
+		{/if}
+		{#if channels === null}
+			{#if !trouble}<p class="quiet">Loading…</p>{/if}
+		{:else}
+			{#if saved}
+				<div class="hc-notice" role="status">
+					<span class="hc-notice-text"
+						><strong>Saved to homecore.toml.</strong> homeCore reads channels when it starts: restart
+						it to use the change.</span
+					>
+					<button type="button" class="hc-btn small" onclick={restartNow}>Restart homeCore</button>
+				</div>
+			{/if}
+			{#if testedAll && !alone}
+				<div class="hc-notice" class:bad={!testedAll.ok} role="status">
+					<span class="hc-notice-text"
+						><strong>{testedAll.ok ? 'Sent.' : 'Not everywhere.'}</strong>
+						{testedAll.text}</span
+					>
+				</div>
+			{/if}
+			<ListDetail {chosen} label="Channels">
+				{#snippet list()}
+					{#if channels!.length > 0}
+						<ul class="channels">
+							{#each channels! as c (c.name)}
+								{@const p = isProvider(c.type) ? PROVIDERS[c.type] : null}
+								{@const Icon = iconOf(c.type)}
+								{@const n = sendersOf(c.name)}
+								<li>
+									<a
+										class="hc-pick"
+										href={`?c=${encodeURIComponent(c.name)}`}
+										aria-current={current === c && askedNew === null && !adding
+											? 'page'
+											: undefined}
+										onclick={(e) => {
+											e.preventDefault();
+											void open(`?c=${encodeURIComponent(c.name)}`);
+										}}
+									>
+										<span class="hc-item-icon" aria-hidden="true"
+											><Icon size={17} strokeWidth={1.9} /></span
+										>
+										<span class="text">
+											<strong>{c.name}</strong>
+											<span class="hc-small">{p?.label ?? c.type} · {summary(c)}</span>
+										</span>
+										<span class="hc-state" class:info={n > 0} class:off={n === 0}
+											>{n === 0 ? 'Unused' : n === 1 ? 'One sender' : `${n} senders`}</span
+										>
+									</a>
+								</li>
+							{/each}
+						</ul>
+						<p class="hc-small hint">
+							Automations name a channel; <code>all</code> sends to every one.
 						</p>
+					{:else}
+						<div class="hc-panel">
+							<div class="hc-empty">
+								<strong>No channels yet</strong>
+								Add one so automations and alerts can reach your phone.
+								<button type="button" class="hc-btn go" onclick={() => open('?add')}
+									><Plus size={16} aria-hidden="true" />Add a channel</button
+								>
+							</div>
+						</div>
 					{/if}
-					<SectionForm {form} section={form.descriptor.sections[0]!} showKeys={false} />
-					{#if badName && form.draft.name !== undefined}
-						<p class="problem" role="alert">{badName}</p>
-					{/if}
-					{#if current && askedNew === null}
-						<div class="used">
-							<h3>Sent here by</h3>
-							{#if using.length === 0 && alsoUsing.length === 0}
-								<p class="quiet">Nothing names this channel yet.</p>
-							{:else}
-								<ul>
-									{#each using as r (r.id)}<li>{r.name}</li>{/each}
-									{#each alsoUsing as w (w.what)}<li>{w.what}</li>{/each}
-								</ul>
+				{/snippet}
+				{#snippet detail()}
+					{#if adding}
+						<section class="hc-panel">
+							<div class="hc-panel-head">
+								<div class="who">
+									{#if wide.current}<h2 class="hc-section-title">Add a channel</h2>{/if}
+									<p class="hc-small">Which service should it send through?</p>
+								</div>
+							</div>
+							<div class="hc-panel-body providers">
+								{#each Object.entries(PROVIDERS) as [id, p] (id)}
+									{@const Icon = iconOf(id)}
+									<button type="button" class="hc-choice" onclick={() => open(`?new=${id}`)}>
+										<span class="hc-item-icon" aria-hidden="true"
+											><Icon size={17} strokeWidth={1.9} /></span
+										>
+										<strong>{p.label}</strong>
+									</button>
+								{/each}
+							</div>
+						</section>
+					{:else if type !== undefined && !isProvider(type)}
+						<section class="hc-panel">
+							<div class="hc-panel-head">
+								<h2 class="hc-section-title">{current?.name}</h2>
+							</div>
+							<div class="hc-empty">
+								<strong>Edited in homecore.toml</strong>
+								A “{type}” channel this app doesn’t know how to edit.
+							</div>
+						</section>
+					{:else if type !== undefined}
+						{@const Icon = iconOf(type)}
+						<section class="hc-panel">
+							<div class="hc-panel-head head">
+								<span class="hc-item-icon" aria-hidden="true"
+									><Icon size={17} strokeWidth={1.9} /></span
+								>
+								<div class="who">
+									{#if wide.current}<h2 class="hc-section-title">{title}</h2>{/if}
+									<p class="hc-small">
+										{PROVIDERS[type].label}{current && askedNew === null
+											? ` · ${summary(current)}`
+											: ''}
+									</p>
+								</div>
+								{#if tested}
+									<span class="hc-state tag" class:good={tested.ok} class:bad={!tested.ok}
+										>{tested.ok ? 'Test sent' : 'Test failed'}</span
+									>
+								{/if}
+							</div>
+							<div class="hc-panel-body body">
+								{#if current && askedNew === null}
+									<div class="test">
+										<input
+											class="hc-input"
+											bind:value={testText}
+											placeholder="What the test says (optional)"
+											aria-label="What the test says"
+										/>
+										<button
+											type="button"
+											class="hc-btn"
+											disabled={testing || form.dirty}
+											title={form.dirty ? 'Save first: a test uses the saved channel' : undefined}
+											onclick={test}>{testing ? 'Sending…' : 'Send a test'}</button
+										>
+									</div>
+								{/if}
+								{#if tested}
+									<div class="hc-notice" class:bad={!tested.ok} role="status">
+										<span class="hc-notice-text"
+											><strong>{tested.ok ? 'Sent.' : 'Didn’t send.'}</strong>
+											{tested.text}</span
+										>
+									</div>
+								{/if}
+								<SectionForm {form} section={form.descriptor.sections[0]!} showKeys={false} />
+								{#if badName && form.draft.name !== undefined}
+									<p class="problem" role="alert">{badName}</p>
+								{/if}
+							</div>
+							{#if current && askedNew === null}
+								<div class="hc-panel-head">
+									<p class="hc-eyebrow uses">
+										{using.length + alsoUsing.length === 0
+											? 'Nothing sends here yet'
+											: 'Sent here by'}
+									</p>
+								</div>
+								{#if using.length + alsoUsing.length > 0}
+									<ul class="hc-list">
+										{#each using as r (r.id)}
+											<li class="hc-item">
+												<a
+													class="hc-item-body"
+													href={`/settings/automations/${encodeURIComponent(r.id)}`}>{r.name}</a
+												>
+												<span class="hc-small">Automation</span>
+											</li>
+										{/each}
+										{#each alsoUsing as w (w.what)}
+											<li class="hc-item">
+												<span class="hc-item-body">{w.what}</span>
+												<span class="hc-small">Alert</span>
+											</li>
+										{/each}
+									</ul>
+								{/if}
+								<div class="foot">
+									<button type="button" class="hc-btn danger" onclick={remove}
+										>Delete this channel</button
+									>
+									<span class="hc-small"
+										>Saved to the <code>[[notify.channels]]</code> list in homecore.toml.</span
+									>
+								</div>
 							{/if}
-						</div>
-						<div class="foot">
-							<button type="button" class="danger" onclick={remove}>Delete this channel…</button>
-							<span class="quiet"
-								>Saved to the <code>[[notify.channels]]</code> list in homecore.toml.</span
-							>
-						</div>
+						</section>
 					{/if}
-				</section>
-			{/if}
-		{/snippet}
-	</ListDetail>
-	{#if form.dirty || askedNew !== null}
+				{/snippet}
+			</ListDetail>
+		{/if}
+	</SettingsPage>
+	{#if channels !== null && (form.dirty || askedNew !== null)}
 		<SaveBar
 			count={Math.max(form.changes.length, 1)}
 			summary={saveSummary}
@@ -387,219 +488,87 @@
 {/if}
 
 <style>
-	.intro {
-		margin-bottom: var(--space-3);
-	}
 	.channels {
 		list-style: none;
 		margin: 0;
 		padding: 0;
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-2);
-	}
-	.channels a {
-		display: flex;
-		align-items: center;
-		gap: var(--space-3);
-		min-height: 60px;
-		padding: var(--space-2) var(--space-3);
-		border-radius: var(--radius);
-		border: 1px solid var(--line);
-		color: var(--ink);
-		text-decoration: none;
-	}
-	.channels a[aria-current='page'] {
-		background: var(--surface);
-		border-color: var(--accent);
-	}
-	.mark {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: 36px;
-		height: 36px;
-		border-radius: 10px;
-		background: var(--surface-2);
-		font-weight: 700;
-		font-size: 13px;
-		flex: none;
+		gap: 2px;
 	}
 	.text {
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
+		flex: 1;
 		min-width: 0;
 	}
-	.name {
-		font-weight: 700;
-		font-family: var(--font-num);
+	.text .hc-small {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
-	.sub {
-		color: var(--ink-muted);
-		font-size: 13px;
-	}
-	.empty {
-		margin: 0;
-		padding: var(--space-4);
-		border-radius: var(--radius);
-		border: 1px dashed var(--line);
-		color: var(--ink-muted);
-	}
-	.add {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		margin-top: var(--space-3);
-		height: 40px;
-		padding: 0 16px;
-		border-radius: 20px;
-		border: none;
-		background: var(--accent);
-		color: var(--accent-ink);
-		font: inherit;
-		font-weight: 700;
-	}
-	.card {
-		padding: var(--space-4) var(--space-5);
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--card-line);
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-2);
+	.hint {
+		margin: var(--space-3) var(--space-3) 0;
 	}
 	.head {
-		display: flex;
-		align-items: center;
+		flex-wrap: wrap;
 		gap: var(--space-3);
 	}
-	h2 {
-		flex: 1;
-		margin: 0;
-		font-size: 20px;
-		font-family: var(--font-num);
+	.who {
+		flex: 1 1 200px;
+		min-width: 0;
 	}
-	h3 {
-		margin: 0 0 6px;
-		font-size: 15px;
+	.who p,
+	.uses {
+		margin: 0;
+	}
+	.body {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-4);
 	}
 	.providers {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+		gap: var(--space-3);
+	}
+	.providers .hc-choice {
+		flex-direction: row;
+		align-items: center;
+		cursor: pointer;
+	}
+	.providers .hc-choice:hover {
+		border-color: var(--line-strong);
+	}
+	.test {
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-2);
 	}
-	.providers button {
-		display: flex;
-		align-items: center;
-		gap: var(--space-2);
-		height: 56px;
-		padding: 0 18px 0 10px;
-		border-radius: var(--radius);
-		border: 1px solid var(--line);
-		background: var(--surface);
+	.test input {
+		flex: 1 1 200px;
+	}
+	.problem {
+		margin: 0;
+		font-size: 13px;
+		color: var(--state-bad-ink);
+	}
+	.hc-item a {
 		color: var(--ink);
-		font: inherit;
-		font-weight: 700;
+		text-decoration: none;
 	}
-	.tested {
-		margin: 0;
-		padding: var(--space-3);
-		border-radius: 10px;
-		background: var(--lit-bg);
-		color: var(--lit-ink);
-		line-height: 1.45;
-	}
-	.tested.bad {
-		background: var(--alert-bg);
-		color: var(--alert);
-	}
-	.used {
-		padding-top: var(--space-3);
-		border-top: 1px solid var(--line);
-	}
-	.used ul {
-		margin: 0;
-		padding-left: 1.2em;
-		line-height: 1.6;
+	.hc-item a:hover {
+		text-decoration: underline;
 	}
 	.foot {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-3);
-		padding-top: var(--space-3);
-		border-top: 1px solid var(--line);
-	}
-	.ghost,
-	.danger {
-		height: 40px;
-		padding: 0 16px;
-		border-radius: 20px;
-		font: inherit;
-		font-weight: 700;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-	}
-	.ghost:disabled {
-		opacity: 0.5;
-	}
-	.danger {
-		border-color: var(--alert-line);
-		background: none;
-		color: var(--alert);
+		padding: var(--space-3) var(--space-4);
+		border-top: 1px solid var(--card-line);
 	}
 	.quiet {
-		margin: 0;
 		color: var(--ink-muted);
-		font-size: 13px;
-		line-height: 1.5;
-	}
-	code {
-		font-family: var(--font-num);
-	}
-	.problem {
-		margin: 0;
-		color: var(--alert);
-		font-weight: 600;
-		font-size: 13px;
-	}
-	.trouble {
-		margin: 0 0 var(--space-3);
-		padding: var(--space-3) var(--space-4);
-		border-radius: var(--radius);
-		background: var(--alert-bg);
-		border: 1px solid var(--alert-line);
-		color: var(--alert);
-		font-weight: 600;
-	}
-	.saved {
-		display: flex;
-		align-items: center;
-		flex-wrap: wrap;
-		gap: var(--space-3);
-		margin-bottom: var(--space-4);
-		padding: var(--space-3) var(--space-4);
-		border-radius: var(--radius);
-		background: var(--lit-bg);
-		color: var(--lit-ink);
-		border: 1px solid var(--lit-card-line);
-	}
-	.saved span {
-		flex: 1 1 260px;
-	}
-	.all {
-		align-self: flex-start;
-		margin-top: var(--space-2);
-	}
-	.test-text {
-		height: 38px;
-		padding: 0 12px;
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		background: var(--bg);
-		color: var(--ink);
-		font: inherit;
 	}
 </style>

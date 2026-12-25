@@ -6,6 +6,9 @@
 <script lang="ts">
 	import { notAdmin } from '#lib/refusals.js';
 	import Avatar from '#lib/components/Avatar.svelte';
+	import KeyRound from '@lucide/svelte/icons/key-round';
+	import CircleAlert from '@lucide/svelte/icons/circle-alert';
+	import SettingsPage from '#lib/components/SettingsPage.svelte';
 	import { fullDateOf } from '#lib/when.js';
 	import { onMount } from 'svelte';
 	import { onReturn } from '#lib/refresh.js';
@@ -58,7 +61,7 @@
 	const person = $derived(people?.find((p) => p.id === id));
 	const isMe = $derived(person?.id === session.me?.id);
 	$effect(() =>
-		heading.show(person?.username ?? 'Person', {
+		heading.show(null, {
 			href: '/settings/people',
 			label: 'People and access'
 		})
@@ -93,6 +96,9 @@
 			: `${person.username} is now ${roleName(role).toLowerCase()}. It applies when they next sign in.`;
 		await load();
 	}
+
+	const title = $derived(person ? `${person.username}${isMe ? ' (you)' : ''}` : 'Person');
+	const facts = $derived(person ? `Since ${fullDateOf(person.created_at)}` : undefined);
 
 	// ---- password ----
 	let settingPassword = $state(false);
@@ -138,7 +144,7 @@
 		if (!person) return;
 		const ok = await ask({
 			title: `Delete ${person.username}?`,
-			body: 'They can’t sign in any more. Rules, scenes and pages they made stay.',
+			body: 'They can’t sign in any more. Automations, scenes and pages they made stay.',
 			lost: [
 				'Their own Home, phone bar and preferences',
 				...(theirs.length
@@ -159,259 +165,253 @@
 	<p class="quiet">
 		{notAdmin('People and access are for the house’s admins.', 'manage people')}
 	</p>
-{:else if failed}
-	<p class="note bad" role="alert">{failed}</p>
-{:else if people === null}
-	<p class="quiet">Loading…</p>
-{:else if !person}
-	<p class="quiet">There’s nobody with that account. <a href="/settings/people">Everyone</a></p>
 {:else}
-	<header class="who">
-		<Avatar person={person.id} name={person.username} size={48} />
-		<span class="whotext">
-			<strong>{person.username}{isMe ? ' (you)' : ''}</strong>
-			<span class="sub">Since {fullDateOf(person.created_at)}</span>
-		</span>
-	</header>
-	{#if page.url.searchParams.get('added')}
-		<p class="lit" role="status">
-			Added. Give {person.username} their password in person. They can change it, and set a PIN, on Me.
-		</p>
-	{/if}
-
-	<div class="grid">
-		<section class="card">
-			<h2>Role</h2>
-			<select bind:value={role} aria-label="Role">
-				{#each roles as r (r.role)}<option value={r.role}>{roleName(r.role)}</option>{/each}
-			</select>
-			<span class="sub">{ROLE_WORDS[role]?.what ?? ''}</span>
-			{#if changed && !keeps}
-				<p class="lit">
-					{person.username} is the house’s only admin, so stays one. Make someone else an admin first.
-				</p>
-			{:else if changed}
-				<p class="sub">
-					{newCore
-						? `${isMe ? 'Your' : `${person.username}’s`} sessions end when you save, so the new role applies at once.`
-						: 'It applies when they next sign in.'}
-				</p>
-				<button class="go" onclick={saveRole}>Save</button>
-			{/if}
-			{#if roleNote}<p class="sub" role="status">{roleNote}</p>{/if}
-		</section>
-
-		<section class="card">
-			<h2>Password</h2>
-			{#if isMe}
-				<span class="sub">Change your own on <a href="/me#password">Me</a>.</span>
-			{:else if settingPassword}
-				<form class="inline" onsubmit={savePassword}>
-					<input
-						type="password"
-						bind:value={password}
-						autocomplete="new-password"
-						aria-label="New password"
-						placeholder="New password"
-						required
-					/>
-					<button class="go" type="submit">Set</button>
-					<button type="button" class="plain" onclick={() => (settingPassword = false)}
-						>Cancel</button
-					>
-				</form>
-			{:else}
-				<span class="sub"
-					>Set a new one if {person.username} has forgotten theirs. They’re signed out everywhere, phones
-					and computers.</span
-				>
-				<button class="plain" onclick={() => (settingPassword = true)}>Set a new password…</button>
-			{/if}
-			{#if passwordNote}<p class="sub" role="status">{passwordNote}</p>{/if}
-		</section>
-
-		<section class="card">
-			<h2>PIN for displays</h2>
-			{#if person.has_pin === undefined}
-				<span class="sub"
-					>{person.username} sets their own on Me. This homeCore doesn’t say whether one is set.</span
-				>
-			{:else if person.has_pin}
-				<span class="sub"
-					>{isMe ? 'You have a PIN' : `${person.username} has a PIN`}. If it’s forgotten, remove it
-					here so {isMe ? 'you' : 'they'} can choose another on Me.</span
-				>
-				<button class="plain" onclick={forgetPin}>Remove PIN</button>
-			{:else}
-				<span class="sub"
-					>No PIN. {isMe ? 'You set yours' : `${person.username} sets their own`} on Me.</span
-				>
-			{/if}
-			{#if pinNote}<p class="sub" role="status">{pinNote}</p>{/if}
-		</section>
-
-		<section class="card">
-			<h2>Keys {isMe ? 'you' : 'they'} made</h2>
-			{#if theirs.length === 0}
-				<span class="sub">None.</span>
-			{:else}
-				<ul class="keys">
-					{#each theirs as k (k.id)}
-						<li><strong>{k.label}</strong> <span class="sub">Can {keyWords(k.scopes)}</span></li>
-					{/each}
-				</ul>
-				<a class="plain" href="/settings/people/keys">API keys</a>
-			{/if}
-		</section>
-
-		{#if !isMe}
-			<section class="card danger">
-				<span class="whotext"
-					><strong class="bad">Remove {person.username}</strong>
-					<span class="sub"
-						>They can’t sign in any more; their own Home is deleted. Rules, scenes and pages they
-						made stay.</span
-					></span
-				>
-				{#if lastAdmin(people, person)}
-					<span class="sub">The house’s only admin can’t be removed.</span>
-				{:else}
-					<button class="plain bad" onclick={remove}>Delete…</button>
-				{/if}
-				{#if removeNote}<p class="note bad" role="alert">{removeNote}</p>{/if}
+	<SettingsPage {title} {facts} width="reading">
+		{#if failed}
+			<div class="hc-notice bad" role="alert">
+				<CircleAlert size={18} aria-hidden="true" /><span class="hc-notice-text">{failed}</span>
+			</div>
+		{:else if people === null}
+			<p class="quiet" role="status">Loading…</p>
+		{:else if !person}
+			<section class="hc-panel">
+				<div class="hc-empty">
+					<strong>Nobody has that account</strong>
+					They may have been removed.
+					<a class="hc-btn" href="/settings/people">Everyone</a>
+				</div>
 			</section>
+		{:else}
+			<header class="who">
+				<Avatar person={person.id} name={person.username} size={72} />
+				<span class="whotext">
+					<span
+						class="hc-state tag"
+						class:on={person.role === 'admin'}
+						class:info={person.role !== 'admin'}>{roleName(person.role)}</span
+					>
+					<span class="hc-small">{ROLE_WORDS[person.role]?.what ?? ''}</span>
+				</span>
+			</header>
+			{#if page.url.searchParams.get('added')}
+				<div class="hc-notice" role="status">
+					<span class="hc-notice-text"
+						>Added. Give {person.username} their password in person. They can change it, and set a PIN,
+						on Me.</span
+					>
+				</div>
+			{/if}
+
+			<section class="hc-panel">
+				<div class="hc-panel-head"><h2 class="hc-eyebrow">Role</h2></div>
+				<div class="hc-panel-body stack">
+					<div class="roles" role="radiogroup" aria-label="Role">
+						{#each roles as r (r.role)}
+							<button
+								type="button"
+								class="hc-choice"
+								class:on={role === r.role}
+								role="radio"
+								aria-checked={role === r.role}
+								onclick={() => (role = r.role)}
+							>
+								<strong>{roleName(r.role)}</strong>
+								<span class="hc-small">{ROLE_WORDS[r.role]?.what ?? ''}</span>
+							</button>
+						{/each}
+					</div>
+					{#if changed && !keeps}
+						<div class="hc-notice">
+							<span class="hc-notice-text"
+								>{person.username} is the house’s only admin, so stays one. Make someone else an admin
+								first.</span
+							>
+						</div>
+					{:else if changed}
+						<div class="row">
+							<span class="hc-small"
+								>{newCore
+									? `${isMe ? 'Your' : `${person.username}’s`} sessions end when you save, so the new role applies at once.`
+									: 'It applies when they next sign in.'}</span
+							>
+							<button type="button" class="hc-btn quiet" onclick={() => (role = person.role)}
+								>Cancel</button
+							>
+							<button type="button" class="hc-btn go" onclick={saveRole}>Save</button>
+						</div>
+					{/if}
+					{#if roleNote}<p class="hc-small" role="status">{roleNote}</p>{/if}
+				</div>
+			</section>
+
+			<section class="hc-panel">
+				<div class="hc-panel-head"><h2 class="hc-eyebrow">Password</h2></div>
+				<div class="hc-panel-body stack">
+					{#if isMe}
+						<span class="hc-small">Change your own on <a href="/me#password">Me</a>.</span>
+					{:else if settingPassword}
+						<form class="row" onsubmit={savePassword}>
+							<input
+								class="hc-input grow"
+								type="password"
+								bind:value={password}
+								autocomplete="new-password"
+								aria-label="New password"
+								placeholder="New password"
+								required
+							/>
+							<button class="hc-btn go" type="submit">Set</button>
+							<button type="button" class="hc-btn quiet" onclick={() => (settingPassword = false)}
+								>Cancel</button
+							>
+						</form>
+					{:else}
+						<div class="row">
+							<span class="hc-small grow"
+								>Set a new one if {person.username} has forgotten theirs. They’re signed out everywhere,
+								phones and computers.</span
+							>
+							<button type="button" class="hc-btn" onclick={() => (settingPassword = true)}
+								>Set a new password</button
+							>
+						</div>
+					{/if}
+					{#if passwordNote}<p class="hc-small" role="status">{passwordNote}</p>{/if}
+				</div>
+			</section>
+
+			<section class="hc-panel">
+				<div class="hc-panel-head">
+					<h2 class="hc-eyebrow">PIN for displays</h2>
+					{#if person.has_pin !== undefined}
+						<span class="hc-state" class:good={person.has_pin} class:off={!person.has_pin}
+							>{person.has_pin ? 'Set' : 'Not set'}</span
+						>
+					{/if}
+				</div>
+				<div class="hc-panel-body stack">
+					{#if person.has_pin === undefined}
+						<span class="hc-small"
+							>{person.username} sets their own on Me. This homeCore doesn’t say whether one is set.</span
+						>
+					{:else if person.has_pin}
+						<div class="row">
+							<span class="hc-small grow"
+								>If it’s forgotten, remove it here so {isMe ? 'you' : 'they'} can choose another on Me.</span
+							>
+							<button type="button" class="hc-btn" onclick={forgetPin}>Remove PIN</button>
+						</div>
+					{:else}
+						<span class="hc-small"
+							>{isMe ? 'You set yours' : `${person.username} sets their own`} on Me.</span
+						>
+					{/if}
+					{#if pinNote}<p class="hc-small" role="status">{pinNote}</p>{/if}
+				</div>
+			</section>
+
+			<section class="hc-panel">
+				<div class="hc-panel-head">
+					<h2 class="hc-eyebrow">Keys {isMe ? 'you' : 'they'} made</h2>
+					{#if theirs.length > 0}<a class="hc-btn small quiet" href="/settings/people/keys"
+							>API keys</a
+						>{/if}
+				</div>
+				{#if theirs.length === 0}
+					<p class="hc-small pad">None in use.</p>
+				{:else}
+					<ul class="hc-list">
+						{#each theirs as k (k.id)}
+							<li class="hc-item">
+								<span class="hc-item-icon"><KeyRound size={16} aria-hidden="true" /></span>
+								<span class="hc-item-body"
+									>{k.label}<span class="hc-small">Can {keyWords(k.scopes)}</span></span
+								>
+							</li>
+						{/each}
+					</ul>
+				{/if}
+			</section>
+
+			{#if !isMe}
+				<section class="hc-panel">
+					<div class="hc-panel-head"><h2 class="hc-eyebrow">Remove</h2></div>
+					<div class="hc-panel-body stack">
+						<div class="row">
+							<span class="hc-small grow"
+								>{lastAdmin(people, person)
+									? 'The house’s only admin can’t be removed.'
+									: `${person.username} can’t sign in any more and their own Home is deleted. Automations, scenes and pages they made stay.`}</span
+							>
+							{#if !lastAdmin(people, person)}
+								<button type="button" class="hc-btn danger" onclick={remove}
+									>Delete {person.username}</button
+								>
+							{/if}
+						</div>
+						{#if removeNote}
+							<div class="hc-notice bad" role="alert">
+								<span class="hc-notice-text">{removeNote}</span>
+							</div>
+						{/if}
+					</div>
+				</section>
+			{/if}
 		{/if}
-	</div>
+	</SettingsPage>
 {/if}
 
 <style>
+	.quiet {
+		margin: 0;
+		font-size: 13px;
+		color: var(--ink-muted);
+	}
 	.who {
 		display: flex;
 		align-items: center;
-		gap: 14px;
-		margin-bottom: var(--space-4);
+		gap: var(--space-4);
 	}
 	.whotext {
-		flex: 1;
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-	}
-	.whotext strong {
-		font-size: 17px;
-	}
-	.grid {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
-		gap: var(--space-4);
-		align-items: start;
-	}
-	.card {
 		display: flex;
 		flex-direction: column;
 		align-items: flex-start;
 		gap: var(--space-2);
-		padding: var(--space-4);
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--card-line);
+		min-width: 0;
 	}
-	.card.danger {
-		grid-column: 1 / -1;
-		flex-direction: row;
-		flex-wrap: wrap;
-		align-items: center;
-		border-color: var(--alert-line);
-	}
-	h2 {
-		margin: 0;
-		font-size: 16px;
-		font-weight: 700;
-	}
-	select,
-	.inline input {
-		min-height: var(--target);
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		background: var(--sheet);
-		padding: 0 10px;
-		font-weight: 600;
-	}
-	select {
-		align-self: stretch;
-	}
-	.inline {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 8px;
-		align-self: stretch;
-	}
-	.inline input {
-		flex: 1 1 180px;
-		font-weight: 400;
-	}
-	.sub {
-		color: var(--ink-muted);
-		font-size: 13.5px;
-		line-height: 1.45;
-		margin: 0;
-	}
-	.lit {
-		margin: 0 0 var(--space-4);
-		padding: 10px 12px;
-		border-radius: 10px;
-		background: var(--lit-bg);
-		color: var(--lit-ink);
-		line-height: 1.45;
-	}
-	.card .lit {
-		margin: 0;
-	}
-	.go,
-	.plain {
-		min-height: 40px;
-		padding: 0 16px;
-		border-radius: 20px;
-		display: inline-flex;
-		align-items: center;
-		font-weight: 700;
-		text-decoration: none;
-	}
-	.go {
-		border: none;
-		background: var(--accent);
-		color: var(--accent-ink);
-	}
-	.plain {
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-	}
-	.plain.bad {
-		border-color: var(--alert-line);
-		background: none;
-	}
-	.bad {
-		color: var(--alert);
-	}
-	.keys {
-		list-style: none;
-		margin: 0;
-		padding: 0;
+	.stack {
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
+		gap: var(--space-3);
 	}
-	.note {
+	.stack p {
 		margin: 0;
-		padding: var(--space-2) var(--space-3);
-		border-radius: 10px;
-		background: var(--alert-bg);
-		font-weight: 600;
 	}
-	.quiet {
+	.roles {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+		gap: var(--space-3);
+	}
+	.roles .hc-choice {
+		cursor: pointer;
+	}
+	.row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: flex-end;
+		gap: var(--space-2) var(--space-3);
+	}
+	.grow {
+		flex: 1 1 240px;
+		min-width: 0;
+	}
+	.pad {
 		margin: 0;
-		color: var(--ink-muted);
-		font-size: 13px;
+		padding: var(--space-3) var(--space-4);
+	}
+	.hc-item-body {
+		display: flex;
+		flex-direction: column;
 	}
 </style>

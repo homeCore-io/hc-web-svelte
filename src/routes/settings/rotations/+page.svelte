@@ -1,5 +1,5 @@
 <!--
-	Rotations: shared lists of presets, playlists and favorites that rules play
+	Rotations: shared lists of presets, playlists and favorites that automations play
 	one at a time, so what plays changes on its own. Each shows what plays now
 	and next, and any choice its device no longer offers; Play and Skip try it.
 -->
@@ -7,7 +7,8 @@
 	import Plus from '@lucide/svelte/icons/plus';
 	import Play from '@lucide/svelte/icons/play';
 	import SkipForward from '@lucide/svelte/icons/skip-forward';
-	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import Shuffle from '@lucide/svelte/icons/shuffle';
+	import SettingsPage from '#lib/components/SettingsPage.svelte';
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
 	import { rotations } from '#lib/rotations.svelte.js';
 	import { summary } from '#lib/rotations.js';
@@ -16,7 +17,7 @@
 	import { session } from '#lib/me.svelte.js';
 	import { heading } from '#lib/heading.svelte.js';
 
-	$effect(() => heading.show('Rotations', { href: '/settings', label: 'Settings' }));
+	$effect(() => heading.show(null, { href: '/settings', label: 'Settings' }));
 	$effect(() => {
 		if (session.can('automations:read')) void rotations.load();
 	});
@@ -29,8 +30,22 @@
 
 	const deviceName = (id: string) => {
 		const d = devices.byId[id];
-		return d ? displayName(d) : id;
+		return d ? displayName(d) : 'A device that is gone';
 	};
+	const facts = $derived(
+		[
+			'Presets, playlists and favorites an automation plays one at a time',
+			rotations.loaded && !rotations.failed
+				? rotations.list.length === 1
+					? 'one rotation'
+					: `${rotations.list.length} rotations`
+				: ''
+		]
+			.filter(Boolean)
+			.join(' · ')
+	);
+	/** Dots for a rotation's choices: at most this many, the rest said as a number. */
+	const DOTS = 12;
 
 	async function play(id: string) {
 		busy = id;
@@ -50,49 +65,63 @@
 </script>
 
 {#if !session.can('automations:read')}
-	<p class="quiet">Rotations are for those who may see automations.</p>
+	<p class="plain">Rotations are for those who may see automations.</p>
 {:else}
-	<div class="page">
-		<div class="top">
-			<p class="lead">
-				Presets, playlists and favorites a rule plays one at a time: a new one each time, each hour,
-				each day, or on a schedule of its own.
-			</p>
+	<SettingsPage title="Rotations" {facts}>
+		{#snippet actions()}
 			{#if mayEdit}
-				<a class="new" href="/settings/rotations/new"
+				<a class="hc-btn go" href="/settings/rotations/new"
 					><Plus size={16} aria-hidden="true" />New rotation</a
 				>
 			{/if}
-		</div>
+		{/snippet}
 
-		{#if note}<p class="note" role="status">{note}</p>{/if}
+		{#if note}
+			<div class="hc-notice" role="status"><span class="hc-notice-text">{note}</span></div>
+		{/if}
 
 		{#if !rotations.loaded}
-			<p class="quiet">Loading rotations…</p>
+			<p class="plain">Loading rotations…</p>
 		{:else if rotations.failed}
-			<p class="quiet">{rotations.failed}</p>
+			<div class="hc-notice bad" role="alert">
+				<span class="hc-notice-text">{rotations.failed}</span>
+			</div>
 		{:else if rotations.list.length === 0}
-			<p class="empty">
-				No rotations yet. Make one for a WLED's presets or a speaker's playlists and favorites, then
-				have a rule play from it — at sunset, when someone walks in — with the step
-				<b>Play from a rotation</b>.
-			</p>
+			<section class="hc-panel">
+				<div class="hc-empty">
+					<strong>No rotations yet</strong>
+					Make one for a WLED's presets or a speaker's playlists and favorites, then have an automation
+					play from it (at sunset, when someone walks in) with the step Play from a rotation.
+					{#if mayEdit}
+						<a class="hc-btn go" href="/settings/rotations/new"
+							><Plus size={16} aria-hidden="true" />New rotation</a
+						>
+					{/if}
+				</div>
+			</section>
 		{:else}
-			<ul class="list">
-				{#each rotations.list as r (r.id)}
-					{@const now = r.now}
-					<li>
-						<a href={`/settings/rotations/${r.id}`} class="open">
-							<span class="text">
-								<span class="nm">{r.name}</span>
-								<span class="sub">{deviceName(r.device_id)} · {summary(r)}</span>
-								{#if now?.current_name || now?.next_name}
-									<span class="sub">
-										{#if now?.current_name}Now <b>{now.current_name}</b>{/if}
-										{#if now?.current_name && now?.next_name}<span aria-hidden="true">·</span>{/if}
-										{#if now?.next_name}Next {now.next_name}{/if}
-									</span>
-								{/if}
+			<section class="hc-panel">
+				<ul class="hc-list">
+					{#each rotations.list as r (r.id)}
+						{@const now = r.now}
+						{@const gone = !devices.byId[r.device_id] && devices.loaded}
+						<li class="hc-item">
+							<span class="hc-item-icon" aria-hidden="true"><Shuffle size={16} /></span>
+							<a href={`/settings/rotations/${r.id}`} class="hc-item-body open">
+								<span>{r.name}</span>
+								<span class="hc-small">{deviceName(r.device_id)} · {summary(r)}</span>
+								<span class="dots" aria-hidden="true">
+									{#each r.choices.slice(0, DOTS) as _, i (i)}
+										<i
+											class:now={now?.current === i}
+											class:next={now?.next === i && now?.current !== i}
+											class:gone={now?.missing.includes(i)}
+										></i>
+									{/each}
+									{#if r.choices.length > DOTS}<span class="hc-small"
+											>and {r.choices.length - DOTS} more</span
+										>{/if}
+								</span>
 								{#if now?.missing_names.length}
 									<span class="warn"
 										><CircleAlert size={14} aria-hidden="true" />
@@ -100,156 +129,108 @@
 										{now.missing_names.length === 1 ? 'is' : 'are'} gone from the device; skipped</span
 									>
 								{/if}
+							</a>
+							<span class="state">
+								{#if gone}
+									<span class="hc-state bad">Device gone</span>
+								{:else if now?.current_name}
+									<span class="hc-state on">Now {now.current_name}</span>
+								{:else}
+									<span class="hc-state off">Not played yet</span>
+								{/if}
+								{#if now?.next_name}<span class="hc-small">Next {now.next_name}</span>{/if}
 							</span>
-							<ChevronRight size={18} aria-hidden="true" />
-						</a>
-						{#if mayPlay}
-							<button
-								type="button"
-								class="icon"
-								aria-label={`Play ${r.name} now`}
-								title="Play now"
-								disabled={busy === r.id}
-								onclick={() => play(r.id)}><Play size={18} /></button
-							>
-							<button
-								type="button"
-								class="icon"
-								aria-label={`Skip to the next in ${r.name}`}
-								title="Skip to the next"
-								disabled={busy === r.id}
-								onclick={() => skip(r.id)}><SkipForward size={18} /></button
-							>
-						{/if}
-					</li>
-				{/each}
-			</ul>
+							{#if mayPlay}
+								<span class="acts">
+									<button
+										type="button"
+										class="hc-btn small"
+										aria-label={`Play ${r.name} now`}
+										disabled={busy === r.id}
+										onclick={() => play(r.id)}><Play size={14} aria-hidden="true" />Play</button
+									>
+									<button
+										type="button"
+										class="hc-btn small quiet"
+										aria-label={`Skip to the next in ${r.name}`}
+										disabled={busy === r.id}
+										onclick={() => skip(r.id)}
+										><SkipForward size={14} aria-hidden="true" />Skip</button
+									>
+								</span>
+							{/if}
+						</li>
+					{/each}
+				</ul>
+			</section>
 		{/if}
-	</div>
+	</SettingsPage>
 {/if}
 
 <style>
-	.page {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-3);
-		max-width: 860px;
-	}
-	.top {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-2) var(--space-3);
-	}
-	.lead {
-		margin: 0;
-		flex: 1 1 320px;
-		color: var(--ink-muted);
-	}
-	.new {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		height: 40px;
-		padding: 0 16px;
-		border-radius: 20px;
-		background: var(--accent);
-		color: var(--accent-ink);
-		font-weight: 700;
-		text-decoration: none;
-	}
-	.note {
-		margin: 0;
-		padding: var(--space-2) var(--space-3);
-		border-radius: 10px;
-		background: var(--lit-bg);
-		color: var(--lit-ink);
-		font-weight: 600;
-	}
-	.quiet {
-		margin: 0;
-		color: var(--ink-muted);
-		font-size: 13px;
-	}
-	.empty {
-		margin: 0;
-		padding: var(--space-4);
-		border-radius: var(--radius);
-		border: 1px dashed var(--line);
-		color: var(--ink-muted);
-		line-height: 1.5;
-	}
-	.list {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--card-line);
-		overflow: hidden;
-	}
-	.list li {
-		display: flex;
-		align-items: center;
-		gap: 4px;
-		padding-right: var(--space-2);
-	}
-	.list li + li {
-		border-top: 1px solid var(--line);
-	}
 	.open {
-		flex: 1;
-		min-width: 0;
-		display: flex;
-		align-items: center;
-		gap: var(--space-2);
-		min-height: 64px;
-		padding: 8px var(--space-2) 8px var(--space-4);
-		color: var(--ink);
-		text-decoration: none;
-	}
-	.open :global(svg) {
-		flex: none;
-		color: var(--ink-muted);
-	}
-	.text {
 		display: flex;
 		flex-direction: column;
 		gap: 2px;
-		flex: 1;
-		min-width: 0;
-	}
-	.nm {
-		font-weight: 600;
-	}
-	.sub {
-		color: var(--ink-muted);
-		font-size: 13px;
-	}
-	.sub b {
 		color: var(--ink);
-		font-weight: 600;
+		text-decoration: none;
+	}
+	.open:hover > span:first-child {
+		text-decoration: underline;
+	}
+	.dots {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 4px;
+		margin-top: 4px;
+	}
+	.dots i {
+		width: 14px;
+		height: 6px;
+		border-radius: var(--r-pill);
+		background: var(--line-strong);
+	}
+	.dots i.next {
+		background: var(--state-on-bg);
+		box-shadow: inset 0 0 0 1px var(--state-on);
+	}
+	.dots i.now {
+		background: var(--state-on);
+	}
+	.dots i.gone {
+		background: var(--state-bad);
+	}
+	.state {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-end;
+		gap: 2px;
+		min-width: 0;
+		max-width: 260px;
+	}
+	.acts {
+		display: flex;
+		gap: var(--space-2);
 	}
 	.warn {
 		display: inline-flex;
 		align-items: center;
 		gap: 4px;
-		color: var(--alert);
+		color: var(--state-bad-ink);
+		font-size: var(--text-small);
+		font-weight: 500;
+	}
+	.plain {
+		margin: 0;
+		color: var(--ink-muted);
 		font-size: 13px;
 	}
-	.icon {
-		flex: none;
-		display: grid;
-		place-items: center;
-		width: 44px;
-		height: 44px;
-		border-radius: 22px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-	}
-	.icon:disabled {
-		opacity: 0.5;
+	@media (max-width: 700px) {
+		.state {
+			align-items: flex-start;
+			max-width: none;
+			flex: 1 1 100%;
+		}
 	}
 </style>

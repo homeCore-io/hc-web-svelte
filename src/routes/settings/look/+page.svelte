@@ -12,6 +12,7 @@
 	import BarChooser from '#lib/components/BarChooser.svelte';
 	import LookPicker from '#lib/components/LookPicker.svelte';
 	import LookShelf from '#lib/components/LookShelf.svelte';
+	import SettingsPage from '#lib/components/SettingsPage.svelte';
 
 	// The house's looks: built in and its own, not anyone's personal ones.
 	const looks = $derived(looksOf(undefined, household.doc));
@@ -27,108 +28,114 @@
 		)
 	);
 	const setBar = (next: string[]) => household.change((d) => ({ ...d, bar: next }));
+	const themeName = $derived(PALETTES.find((p) => p.id === current)?.name);
+	const facts = $derived(
+		[
+			'What everyone sees until they choose their own on Me',
+			`${chosen.name} look`,
+			themeName ? `${themeName} theme` : '',
+			ours.length
+				? ours.length === 1
+					? 'one look of the house’s own'
+					: `${ours.length} looks of the house’s own`
+				: ''
+		]
+			.filter(Boolean)
+			.join(' · ')
+	);
 </script>
 
 {#if !session.can('content:write')}
 	<p class="quiet">Settings are for people who may change the house.</p>
 {:else}
-	<div class="stack">
-		<section>
-			<h2 class="section-label">The house's look</h2>
-			<p class="quiet">
-				How rooms, Home and displays are drawn, for everyone who hasn't chosen their own on Me.
-			</p>
-			<LookPicker label="The house's look" {looks} current={chosen.id} pick={pickLook} />
-			<LookShelf
-				label="The house's own looks"
-				own={ours}
-				all={looks}
-				{chosen}
-				save={(next) => household.change((d) => ({ ...d, looks: next }))}
-				pick={pickLook}
-				admin={session.isAdmin || session.can('plugins:write')}
-				editHref={(id) => `/settings/look/${id}`}
-			/>
+	<SettingsPage title="Look" {facts}>
+		{#if household.trouble}
+			<div class="hc-notice bad" role="alert">
+				<span class="hc-notice-text">{household.trouble}</span>
+			</div>
+		{/if}
+		<section class="hc-panel">
+			<div class="hc-panel-head">
+				<h2 class="hc-section-title">The house's look</h2>
+				<span class="hc-small">How rooms, Home and displays are drawn</span>
+			</div>
+			<div class="hc-panel-body body">
+				<LookPicker label="The house's look" {looks} current={chosen.id} pick={pickLook} />
+				<LookShelf
+					label="The house's own looks"
+					own={ours}
+					all={looks}
+					{chosen}
+					save={(next) => household.change((d) => ({ ...d, looks: next }))}
+					pick={pickLook}
+					admin={session.isAdmin || session.can('plugins:write')}
+					editHref={(id) => `/settings/look/${id}`}
+				/>
+			</div>
 		</section>
 
-		<section>
-			<h2 class="section-label" id="palette">The house's theme</h2>
-			<p class="quiet">What everyone sees, unless they choose another on Me.</p>
-			<div class="swatches" role="radiogroup" aria-labelledby="palette">
+		<section class="hc-panel">
+			<div class="hc-panel-head">
+				<h2 class="hc-section-title" id="palette">The house's theme</h2>
+				<span class="hc-small">Its colors, light or dark</span>
+			</div>
+			<div class="hc-panel-body swatches" role="radiogroup" aria-labelledby="palette">
 				{#each PALETTES as p (p.id)}
 					<button
+						type="button"
+						class="hc-choice"
+						class:on={current === p.id}
 						role="radio"
 						aria-checked={current === p.id}
 						onclick={() => household.change((d) => ({ ...d, palette: p.id }))}
 					>
 						<span class="swatch" style:background={p.swatch}></span>
-						{p.name}
+						<strong>{p.name}</strong>
 					</button>
 				{/each}
 			</div>
 		</section>
 
-		<section>
-			<h2 class="section-label" id="bar">The household's phone bar</h2>
-			<p class="quiet">
-				Up to {BAR_SIZE} places, then More. This is for everyone who hasn't chosen their own.
-			</p>
-			<BarChooser
-				{bar}
-				label="The household's phone bar"
-				set={setBar}
-				pages={household.doc.built ?? []}
-			/>
+		<section class="hc-panel">
+			<div class="hc-panel-head">
+				<h2 class="hc-section-title" id="bar">The household's phone bar</h2>
+				<span class="hc-small">Up to {BAR_SIZE} places, then More</span>
+			</div>
+			<div class="hc-panel-body body">
+				<BarChooser
+					{bar}
+					label="The household's phone bar"
+					set={setBar}
+					pages={household.doc.built ?? []}
+				/>
+			</div>
 		</section>
-		{#if household.trouble}<p class="trouble" role="alert">{household.trouble}</p>{/if}
-	</div>
+	</SettingsPage>
 {/if}
 
 <style>
-	.stack {
-		max-width: 520px;
+	.body {
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-5);
-		margin-top: var(--space-2);
-	}
-	section {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-2);
+		gap: var(--space-3);
+		max-width: 760px;
 	}
 	.swatches {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 6px;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+		gap: var(--space-3);
 	}
-	.swatches button {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		height: 40px;
-		padding: 0 14px 0 10px;
-		border-radius: 20px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		font-weight: 600;
-	}
-	.swatches button[aria-checked='true'] {
-		border-color: var(--ink);
-		box-shadow: inset 0 0 0 1px var(--ink);
+	.swatches .hc-choice {
+		cursor: pointer;
 	}
 	.swatch {
-		width: 18px;
-		height: 18px;
-		border-radius: 50%;
+		height: 44px;
+		border-radius: var(--r-s);
+		border: 1px solid var(--line);
 	}
 	.quiet {
 		margin: 0;
 		color: var(--ink-muted);
 		font-size: 13px;
-	}
-	.trouble {
-		margin: 0;
-		color: var(--alert);
 	}
 </style>

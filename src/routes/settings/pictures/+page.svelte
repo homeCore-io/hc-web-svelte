@@ -8,6 +8,10 @@
 	import { onReturn } from '#lib/refresh.js';
 	import Upload from '@lucide/svelte/icons/upload';
 	import Play from '@lucide/svelte/icons/play';
+	import Check from '@lucide/svelte/icons/check';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Images from '@lucide/svelte/icons/images';
+	import SettingsPage from '#lib/components/SettingsPage.svelte';
 	import { session } from '#lib/me.svelte.js';
 	import { rooms } from '#lib/rooms.svelte.js';
 	import { household } from '#lib/household.svelte.js';
@@ -47,8 +51,18 @@
 		const v = pictures.items.filter((p) => p.kind === 'video').length;
 		const n = pictures.items.length - v;
 		const mine = pictures.items.filter((p) => !p.shared).length;
-		return `${n} ${n === 1 ? 'picture' : 'pictures'}, ${v} ${v === 1 ? 'video' : 'videos'} · ${mine} just yours`;
+		const bytes = pictures.items.reduce((sum, p) => sum + p.bytes, 0);
+		return `${n} ${n === 1 ? 'picture' : 'pictures'}, ${v} ${v === 1 ? 'video' : 'videos'} · ${mine} just yours${bytes > 0 ? ` · ${mb(bytes)} in all` : ''}`;
 	});
+	const tally = $derived<Record<Filter, number>>({
+		all: pictures.items.filter((p) => !going.has(p.id)).length,
+		shared: pictures.items.filter((p) => !going.has(p.id) && p.shared).length,
+		mine: pictures.items.filter((p) => !going.has(p.id) && !p.shared).length,
+		video: pictures.items.filter((p) => !going.has(p.id) && p.kind === 'video').length,
+		unused: pictures.items.filter((p) => !going.has(p.id) && !used(p)).length
+	});
+	const inAlbum = (a: string) =>
+		pictures.items.filter((p) => !going.has(p.id) && p.albums.includes(a)).length;
 
 	// ---- what's chosen ----
 	let sel = $state<string | null>(null);
@@ -141,235 +155,304 @@
 			day: 'numeric',
 			year: 'numeric'
 		});
-	const mb = (b: number) =>
+	function mb(b: number): string {
+		return b >= 1024 * 1024 * 1024 ? `${(b / 1024 / 1024 / 1024).toFixed(1)} GB` : mbOf(b);
+	}
+	const mbOf = (b: number) =>
 		b >= 1024 * 1024
 			? `${(b / 1024 / 1024).toFixed(1)} MB`
 			: `${Math.max(1, Math.round(b / 1024))} KB`;
 </script>
 
 {#if session.isDisplay}
-	<p class="quiet">A display shows pictures; it doesn’t keep them.</p>
+	<p class="plain">A display shows pictures; it doesn’t keep them.</p>
 {:else}
-	<div class="lib">
-		<div class="main">
-			<div class="top">
-				<span class="quiet">{count}</span>
-				<span class="grow"></span>
-				<input
-					bind:this={input}
-					type="file"
-					accept={ACCEPT}
-					multiple
-					hidden
-					onchange={(e) => {
-						void add([...(e.currentTarget.files ?? [])]);
-						e.currentTarget.value = '';
-					}}
-				/>
-				<button type="button" class="upload" onclick={() => input?.click()}
-					><Upload size={16} aria-hidden="true" />Upload</button
-				>
-			</div>
+	<SettingsPage title="Pictures" facts={pictures.loaded ? count : undefined}>
+		{#snippet actions()}
+			<input
+				bind:this={input}
+				type="file"
+				accept={ACCEPT}
+				multiple
+				hidden
+				onchange={(e) => {
+					void add([...(e.currentTarget.files ?? [])]);
+					e.currentTarget.value = '';
+				}}
+			/>
+			<button type="button" class="hc-btn go" onclick={() => input?.click()}
+				><Upload size={16} aria-hidden="true" />Add pictures</button
+			>
+		{/snippet}
+
+		<div class="hc-toolbar">
 			<div class="chips" role="group" aria-label="Show">
 				{#each FILTERS as [f, label] (f)}
 					<button
 						type="button"
+						class="hc-chip"
+						class:on={!album && filter === f}
 						aria-pressed={!album && filter === f}
 						onclick={() => {
 							filter = f;
 							album = null;
-						}}>{label}</button
+						}}>{label} <span class="n">{tally[f]}</span></button
 					>
 				{/each}
-				{#if pictures.albums.length}
-					<span class="label">Albums</span>
+			</div>
+			{#if pictures.albums.length}
+				<div class="chips" role="group" aria-label="Albums">
+					<span class="hc-eyebrow">Albums</span>
 					{#each pictures.albums as a (a)}
 						<button
 							type="button"
+							class="hc-chip"
+							class:on={album === a}
 							aria-pressed={album === a}
-							onclick={() => (album = album === a ? null : a)}>{a}</button
+							onclick={() => (album = album === a ? null : a)}
+							>{a} <span class="n">{inAlbum(a)}</span></button
 						>
 					{/each}
-				{/if}
-			</div>
-			<div
-				class="drop"
-				class:over
-				role="region"
-				aria-label="Drop pictures or videos here"
-				ondragover={(e) => {
-					e.preventDefault();
-					over = true;
-				}}
-				ondragleave={() => (over = false)}
-				ondrop={(e) => {
-					e.preventDefault();
-					over = false;
-					void add([...(e.dataTransfer?.files ?? [])]);
-				}}
-			>
-				Drop pictures or videos here, or use Upload. Pictures: PNG, JPEG, WebP or GIF up to 20 MB.
-				Videos: MP4 or WebM up to 200 MB, played silent.
-			</div>
-			{#if problem}<p class="problem" role="alert">{problem}</p>{/if}
-			{#if pictures.trouble}<p class="problem" role="alert">{pictures.trouble}</p>{/if}
-			<div class="grid">
-				{#each pictures.sending as s (s.id)}
-					<div class="tile sending">
-						<div class="img">
-							<span>Sending… {s.pct}%</span><span class="bar"
-								><span style:width={`${s.pct}%`}></span></span
-							>
-						</div>
-						<span class="name">{s.name}</span>
-					</div>
-				{/each}
-				{#each shown as p (p.id)}
-					<button
-						type="button"
-						class="tile"
-						aria-pressed={sel === p.id}
-						onclick={() => {
-							sel = p.id;
-							confirming = false;
-						}}
-					>
-						<div class="img">
-							<img src={sized(p.url, 'tile')} alt="" loading="lazy" />
-							{#if p.kind === 'video'}<span class="badge"
-									><Play size={11} aria-hidden="true" /></span
-								>{/if}
-							<span class="who">{p.shared ? 'Everyone' : 'Just me'}</span>
-						</div>
-						<span class="name">{p.name}</span>
-						<span class="use" class:none={!used(p)}
-							>{used(p)
-								? `Used in ${p.uses.length + p.elsewhere} ${p.uses.length + p.elsewhere === 1 ? 'place' : 'places'}`
-								: 'Not used anywhere'}</span
-						>
-					</button>
-				{/each}
-				{#if pictures.loaded && shown.length === 0 && pictures.sending.length === 0}
-					<p class="quiet">
-						{pictures.items.length === 0 ? 'No pictures yet. Add the first.' : 'None of these.'}
-					</p>
-				{/if}
-			</div>
-			{#if toast}
-				<div class="toast" role="status">
-					{toast.text}<button type="button" onclick={undo}>Undo</button>
 				</div>
 			{/if}
 		</div>
 
-		<aside class="panel" aria-label="The chosen picture">
-			{#if picked}
-				<div class="preview">
-					{#if picked.kind === 'video'}
-						<!-- svelte-ignore a11y_media_has_caption -->
-						<video
-							src={picked.url}
-							poster={sized(picked.url, 'poster')}
-							muted
-							loop
-							controls
-							playsinline
-						></video>
-					{:else}
-						<img src={sized(picked.url, 'screen')} alt="" />
-					{/if}
-				</div>
-				{#if picked.mayChange}
-					<label class="field"
-						>Name<input
-							value={picked.name}
-							onchange={(e) => change({ name: e.currentTarget.value })}
-						/></label
-					>
-				{:else}
-					<b>{picked.name}</b>
-				{/if}
-				<span class="quiet"
-					>{picked.kind === 'video' ? 'Video' : 'Picture'} · {mb(picked.bytes)}{picked.by
-						? ` · added by ${picked.mine ? 'you' : picked.by}, ${ago(picked.at)}`
-						: ''}</span
+		{#if problem}
+			<div class="hc-notice bad" role="alert"><span class="hc-notice-text">{problem}</span></div>
+		{/if}
+		{#if pictures.trouble}
+			<div class="hc-notice bad" role="alert">
+				<span class="hc-notice-text">{pictures.trouble}</span>
+			</div>
+		{/if}
+
+		<div class="lib">
+			<div class="main">
+				<div
+					class="drop"
+					class:over
+					role="region"
+					aria-label="Drop pictures or videos here"
+					ondragover={(e) => {
+						e.preventDefault();
+						over = true;
+					}}
+					ondragleave={() => (over = false)}
+					ondrop={(e) => {
+						e.preventDefault();
+						over = false;
+						void add([...(e.dataTransfer?.files ?? [])]);
+					}}
 				>
-				<div class="group">
-					<span class="label">Who sees it</span>
-					<div class="chips">
-						<button
-							type="button"
-							aria-pressed={picked.shared}
-							disabled={!picked.mayChange && !picked.mine}
-							onclick={() => change({ shared: true })}>Everyone in the house</button
-						>
-						<button
-							type="button"
-							aria-pressed={!picked.shared}
-							disabled={!picked.mine}
-							onclick={() => change({ shared: false })}>Just me</button
-						>
-					</div>
-					<span class="quiet"
-						>{picked.shared
-							? picked.uses.some((u) => u.in !== 'person')
-								? 'It’s on a room, a display or a shared page, so it stays everyone’s while it’s used there.'
-								: 'Everyone in the house can use it.'
-							: 'Only you see it, in your pictures and on your own pages.'}</span
-					>
+					Drop pictures or videos here, or use Add pictures. Pictures: PNG, JPEG, WebP or GIF up to
+					20 MB. Videos: MP4 or WebM up to 200 MB, played silent.
 				</div>
-				<div class="group">
-					<span class="label">Albums</span>
-					<div class="chips">
-						{#each [...new Set([...pictures.albums, ...picked.albums])] as a (a)}
+				{#if pictures.loaded && shown.length === 0 && pictures.sending.length === 0}
+					<section class="hc-panel">
+						<div class="hc-empty">
+							{#if pictures.items.length === 0}
+								<strong>No pictures yet</strong>
+								Pictures go behind rooms, on people and on Picture cards; videos play silent on displays.
+								<button type="button" class="hc-btn go" onclick={() => input?.click()}
+									><Upload size={16} aria-hidden="true" />Add pictures</button
+								>
+							{:else}
+								<strong>None of these</strong>
+								No picture matches this choice.
+								<button
+									type="button"
+									class="hc-btn"
+									onclick={() => {
+										filter = 'all';
+										album = null;
+									}}>Show them all</button
+								>
+							{/if}
+						</div>
+					</section>
+				{:else}
+					<div class="grid">
+						{#each pictures.sending as sd (sd.id)}
+							<div class="tile sending">
+								<div class="img">
+									<span>Sending, {sd.pct}%</span><span class="bar"
+										><span style:width={`${sd.pct}%`}></span></span
+									>
+								</div>
+								<span class="name">{sd.name}</span>
+							</div>
+						{/each}
+						{#each shown as p (p.id)}
+							{@const n = p.uses.length + p.elsewhere}
 							<button
 								type="button"
-								aria-pressed={picked.albums.includes(a)}
-								disabled={!picked.mayChange}
-								onclick={() =>
-									change({
-										albums: picked.albums.includes(a)
-											? picked.albums.filter((x) => x !== a)
-											: [...picked.albums, a]
-									})}>{picked.albums.includes(a) ? '✓ ' : '+ '}{a}</button
+								class="tile"
+								aria-pressed={sel === p.id}
+								onclick={() => {
+									sel = p.id;
+									confirming = false;
+								}}
 							>
+								<div class="img">
+									<img src={sized(p.url, 'tile')} alt="" loading="lazy" />
+									{#if p.kind === 'video'}<span class="badge"
+											><Play size={11} aria-hidden="true" /></span
+										>{/if}
+								</div>
+								<span class="name">{p.name}</span>
+								<span class="meta">
+									<span class="hc-state" class:info={p.shared} class:off={!p.shared}
+										>{p.shared ? 'Everyone' : 'Just me'}</span
+									>
+									<span class="hc-small"
+										>{n === 0 ? 'Not used' : n === 1 ? 'Used once' : `Used in ${n} places`}</span
+									>
+								</span>
+							</button>
 						{/each}
 					</div>
-					{#if picked.mayChange}
-						<form class="album" onsubmit={addAlbum}>
-							<input bind:value={newAlbum} placeholder="A new album" aria-label="A new album" />
-							<button type="submit" disabled={!newAlbum.trim()}>Add</button>
-						</form>
-					{/if}
-				</div>
-				<div class="group">
-					<span class="label">Used in</span>
-					{#each uses as u (u)}<span class="used">{u}</span>{/each}
-					{#if uses.length === 0}<span class="quiet">Nowhere yet.</span>{/if}
-				</div>
-				{#if confirming}
-					<div class="confirm" role="alert">
-						It’s used in {uses.length === 1 ? 'one place' : `${uses.length} places`}: {uses.join(
-							'; '
-						)}. Deleting it takes it off them: a room goes back to its look’s drawing, a person to
-						their initial, a Picture card asks for another.
-						<div class="acts">
-							<button type="button" class="danger" onclick={remove}>Take it off and delete</button>
-							<button type="button" onclick={() => (confirming = false)}>Keep it</button>
-						</div>
+				{/if}
+				{#if toast}
+					<div class="toast" role="status">
+						{toast.text}<button type="button" class="hc-btn small" onclick={undo}>Undo</button>
 					</div>
 				{/if}
-				{#if picked.mayChange && !confirming}
-					<button type="button" class="delete" onclick={remove}>Delete</button>
+			</div>
+
+			<aside class="hc-panel side" aria-label="The chosen picture">
+				{#if picked}
+					<div class="preview">
+						{#if picked.kind === 'video'}
+							<!-- svelte-ignore a11y_media_has_caption -->
+							<video
+								src={picked.url}
+								poster={sized(picked.url, 'poster')}
+								muted
+								loop
+								controls
+								playsinline
+							></video>
+						{:else}
+							<img src={sized(picked.url, 'screen')} alt="" />
+						{/if}
+					</div>
+					<div class="hc-panel-body detail">
+						{#if picked.mayChange}
+							<label class="hc-field"
+								><span class="hc-label">Name</span><input
+									class="hc-input"
+									value={picked.name}
+									onchange={(e) => change({ name: e.currentTarget.value })}
+								/></label
+							>
+						{:else}
+							<strong>{picked.name}</strong>
+						{/if}
+						<span class="hc-small"
+							>{picked.kind === 'video' ? 'Video' : 'Picture'} · {mb(picked.bytes)}{picked.by
+								? ` · added by ${picked.mine ? 'you' : picked.by}, ${ago(picked.at)}`
+								: ''}</span
+						>
+						<div class="group">
+							<span class="hc-label">Who sees it</span>
+							<div class="hc-seg" role="group" aria-label="Who sees it">
+								<button
+									type="button"
+									aria-pressed={picked.shared}
+									disabled={!picked.mayChange && !picked.mine}
+									onclick={() => change({ shared: true })}>Everyone in the house</button
+								>
+								<button
+									type="button"
+									aria-pressed={!picked.shared}
+									disabled={!picked.mine}
+									onclick={() => change({ shared: false })}>Just me</button
+								>
+							</div>
+							<span class="hc-small"
+								>{picked.shared
+									? picked.uses.some((u) => u.in !== 'person')
+										? 'It’s on a room, a display or a shared page, so it stays everyone’s while it’s used there.'
+										: 'Everyone in the house can use it.'
+									: 'Only you see it, in your pictures and on your own pages.'}</span
+							>
+						</div>
+						<div class="group">
+							<span class="hc-label">Albums</span>
+							<div class="chips">
+								{#each [...new Set([...pictures.albums, ...picked.albums])] as a (a)}
+									{@const inIt = picked.albums.includes(a)}
+									<button
+										type="button"
+										class="hc-chip"
+										class:on={inIt}
+										aria-pressed={inIt}
+										disabled={!picked.mayChange}
+										onclick={() =>
+											change({
+												albums: inIt ? picked.albums.filter((x) => x !== a) : [...picked.albums, a]
+											})}
+										>{#if inIt}<Check size={13} aria-hidden="true" />{:else}<Plus
+												size={13}
+												aria-hidden="true"
+											/>{/if}{a}</button
+									>
+								{/each}
+							</div>
+							{#if picked.mayChange}
+								<form class="album" onsubmit={addAlbum}>
+									<input
+										class="hc-input"
+										bind:value={newAlbum}
+										placeholder="A new album"
+										aria-label="A new album"
+									/>
+									<button type="submit" class="hc-btn" disabled={!newAlbum.trim()}>Add</button>
+								</form>
+							{/if}
+						</div>
+						<div class="group">
+							<span class="hc-label">Used in</span>
+							{#if uses.length === 0}
+								<span class="hc-small">Nowhere yet.</span>
+							{:else}
+								<div class="chips">
+									{#each uses as u (u)}<span class="hc-chip">{u}</span>{/each}
+								</div>
+							{/if}
+						</div>
+						{#if confirming}
+							<div class="hc-notice bad" role="alert">
+								<span class="hc-notice-text"
+									>It’s used in {uses.length === 1 ? 'one place' : `${uses.length} places`}: {uses.join(
+										'; '
+									)}. Deleting it takes it off them: a room goes back to its look’s drawing, a
+									person to their initial, a Picture card asks for another.</span
+								>
+								<div class="acts">
+									<button type="button" class="hc-btn danger" onclick={remove}
+										>Take it off and delete</button
+									>
+									<button type="button" class="hc-btn" onclick={() => (confirming = false)}
+										>Keep it</button
+									>
+								</div>
+							</div>
+						{/if}
+						{#if picked.mayChange && !confirming}
+							<button type="button" class="hc-btn danger delete" onclick={remove}>Delete</button>
+						{/if}
+					</div>
+				{:else}
+					<div class="hc-empty">
+						<span class="hc-item-icon" aria-hidden="true"><Images size={16} /></span>
+						<strong>Choose a picture</strong>
+						Name it, share it, put it in an album, see where it’s used, or delete it.
+					</div>
 				{/if}
-			{:else}
-				<p class="quiet empty">
-					Choose a picture to name it, share it, put it in an album, see where it’s used, or delete
-					it.
-				</p>
-			{/if}
-		</aside>
-	</div>
+			</aside>
+		</div>
+	</SettingsPage>
 {/if}
 
 <style>
@@ -378,292 +461,187 @@
 		grid-template-columns: minmax(0, 1fr) 340px;
 		gap: var(--space-5);
 		align-items: start;
-		margin-top: var(--space-2);
 	}
 	@media (max-width: 900px) {
 		.lib {
-			grid-template-columns: 1fr;
+			grid-template-columns: minmax(0, 1fr);
 		}
 	}
 	.main,
-	.panel,
+	.detail {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-3);
+		min-width: 0;
+	}
 	.group {
 		display: flex;
 		flex-direction: column;
-		gap: 12px;
-	}
-	.group {
 		gap: 6px;
 	}
-	.panel {
+	.side {
 		position: sticky;
 		top: 16px;
-		padding: 16px;
-		border-radius: var(--radius);
-		border: 1px solid var(--line);
-		background: var(--surface);
+		overflow: hidden;
 	}
-	.top {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-	}
-	.grow {
-		flex: 1;
-	}
-	.upload {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		height: 40px;
-		padding: 0 16px;
-		border: none;
-		border-radius: 999px;
-		background: var(--accent);
-		color: var(--accent-ink, #1a1406);
-		font-weight: 700;
+	@media (max-width: 900px) {
+		.side {
+			position: static;
+		}
 	}
 	.chips {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 6px;
 		align-items: center;
+		gap: var(--space-2);
 	}
-	.chips button,
-	.album button,
-	.acts button {
-		min-height: 32px;
-		padding: 0 12px;
-		border-radius: 999px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font-size: 13px;
-		font-weight: 600;
+	.chips .hc-chip :global(svg) {
+		flex: none;
 	}
-	.chips button[aria-pressed='true'] {
-		border-color: var(--accent);
-		color: var(--accent);
-		background: color-mix(in srgb, var(--accent) 12%, transparent);
-	}
-	.chips button:disabled {
-		opacity: 0.5;
-	}
-	.label {
-		font-size: 11.5px;
-		font-weight: 700;
-		letter-spacing: 0.1em;
-		text-transform: uppercase;
-		color: var(--ink-muted);
-	}
-	.chips .label {
-		margin-left: 8px;
+	.n {
+		opacity: 0.7;
+		font-variant-numeric: tabular-nums;
 	}
 	.drop {
-		padding: 12px 14px;
-		border: 1.5px dashed var(--line);
-		border-radius: var(--radius);
+		padding: var(--space-3) var(--space-4);
+		border-radius: var(--r-m);
+		border: 1px dashed var(--line-strong);
 		color: var(--ink-muted);
 		font-size: 13px;
 	}
 	.drop.over {
 		border-color: var(--accent);
+		background: var(--surface);
 		color: var(--ink);
 	}
 	.grid {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
-		gap: 12px;
+		grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+		gap: var(--space-3);
 	}
 	.tile {
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
-		padding: 0 0 10px;
-		border-radius: var(--radius);
-		border: 1px solid var(--line);
+		gap: 6px;
+		min-width: 0;
+		padding: 6px 6px var(--space-2);
+		border-radius: var(--r-m);
+		border: 1px solid var(--card-line);
 		background: var(--surface);
 		color: var(--ink);
+		font: inherit;
 		text-align: left;
-		overflow: hidden;
+		cursor: pointer;
 	}
 	.tile[aria-pressed='true'] {
-		outline: 2px solid var(--accent);
-		outline-offset: -2px;
+		border-color: var(--accent);
+		box-shadow: 0 0 0 1px var(--accent);
+	}
+	.tile.sending {
+		cursor: default;
 	}
 	.img {
 		position: relative;
-		height: 120px;
-		margin-bottom: 6px;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 6px;
+		aspect-ratio: 4 / 3;
+		border-radius: var(--r-s);
 		background: var(--surface-2);
+		overflow: hidden;
+		font-size: var(--text-small);
+		color: var(--ink-muted);
 	}
 	.img img {
 		width: 100%;
 		height: 100%;
 		object-fit: cover;
-		display: block;
-	}
-	.sending .img {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		justify-content: center;
-		gap: 8px;
-		font-size: 12px;
-		color: var(--ink-muted);
-	}
-	.bar {
-		width: 70%;
-		height: 5px;
-		border-radius: 3px;
-		background: var(--line);
-	}
-	.bar span {
-		display: block;
-		height: 5px;
-		border-radius: 3px;
-		background: var(--accent);
-	}
-	.badge,
-	.who {
-		position: absolute;
-		background: rgba(0, 0, 0, 0.6);
-		color: #fff;
 	}
 	.badge {
-		left: 8px;
-		bottom: 8px;
+		position: absolute;
+		top: 6px;
+		left: 6px;
 		display: grid;
 		place-items: center;
 		width: 22px;
 		height: 22px;
 		border-radius: 50%;
+		background: var(--state-media-bg);
+		color: var(--state-media-ink);
 	}
-	.who {
-		right: 8px;
-		top: 8px;
-		padding: 2px 8px;
-		border-radius: 999px;
-		font-size: 11px;
+	.bar {
+		width: 70%;
+		height: 4px;
+		border-radius: var(--r-pill);
+		background: var(--line);
+		overflow: hidden;
+	}
+	.bar span {
+		display: block;
+		height: 100%;
+		background: var(--accent);
 	}
 	.name {
-		padding: 0 10px;
+		padding: 0 2px;
 		font-size: 13px;
 		font-weight: 600;
-		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
-	.use {
-		padding: 0 10px;
-		font-size: 11.5px;
-		color: var(--ink-muted);
-	}
-	.use.none {
-		opacity: 0.7;
-	}
-	.toast {
-		align-self: center;
+	.meta {
 		display: flex;
-		gap: 14px;
+		flex-wrap: wrap;
 		align-items: center;
-		padding: 10px 16px;
-		border-radius: 999px;
-		background: var(--surface-2);
-		border: 1px solid var(--line);
-		font-size: 13px;
-	}
-	.toast button {
-		border: none;
-		background: none;
-		color: var(--accent);
-		font-weight: 700;
+		justify-content: space-between;
+		gap: 4px;
+		padding: 0 2px;
 	}
 	.preview {
-		height: 200px;
-		border-radius: 12px;
-		overflow: hidden;
+		display: flex;
 		background: var(--surface-2);
 	}
 	.preview img,
 	.preview video {
 		width: 100%;
-		height: 100%;
-		object-fit: cover;
-		display: block;
-	}
-	.field {
-		display: flex;
-		flex-direction: column;
-		gap: 5px;
-		font-size: 12px;
-		color: var(--ink-muted);
-	}
-	.field input,
-	.album input {
-		height: 36px;
-		padding: 0 10px;
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		background: var(--bg);
-		color: var(--ink);
-		font: inherit;
+		max-height: 260px;
+		object-fit: contain;
 	}
 	.album {
 		display: flex;
-		gap: 6px;
+		gap: var(--space-2);
 	}
 	.album input {
 		flex: 1;
-		min-width: 0;
-	}
-	.used {
-		padding: 8px 10px;
-		border-radius: 10px;
-		background: var(--surface-2);
-		font-size: 13px;
-	}
-	.confirm {
-		display: flex;
-		flex-direction: column;
-		gap: 10px;
-		padding: 12px;
-		border-radius: 12px;
-		border: 1px solid color-mix(in srgb, var(--alert) 45%, transparent);
-		background: color-mix(in srgb, var(--alert) 10%, transparent);
-		font-size: 13px;
-		line-height: 1.45;
 	}
 	.acts {
 		display: flex;
-		gap: 8px;
 		flex-wrap: wrap;
-	}
-	.acts .danger {
-		border: none;
-		background: var(--alert);
-		color: #fff;
+		gap: var(--space-2);
+		flex: 1 1 100%;
 	}
 	.delete {
-		height: 38px;
-		border-radius: 999px;
-		border: 1px solid color-mix(in srgb, var(--alert) 45%, transparent);
-		background: transparent;
-		color: var(--alert);
-		font-weight: 600;
+		align-self: flex-start;
 	}
-	.quiet {
-		margin: 0;
-		color: var(--ink-muted);
+	.toast {
+		position: sticky;
+		bottom: var(--space-4);
+		align-self: center;
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+		border-radius: var(--r-m);
+		border: 1px solid var(--line-strong);
+		background: var(--surface);
+		box-shadow: var(--shadow);
 		font-size: 13px;
 	}
-	.empty {
-		padding: 30px 6px;
-		text-align: center;
-	}
-	.problem {
+	.plain {
 		margin: 0;
-		color: var(--alert);
+		color: var(--ink-muted);
 		font-size: 13px;
 	}
 </style>

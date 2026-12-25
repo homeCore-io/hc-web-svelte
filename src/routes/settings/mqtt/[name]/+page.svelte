@@ -9,6 +9,9 @@
 	import { onMount, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
+	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+	import CircleAlert from '@lucide/svelte/icons/circle-alert';
+	import SettingsPage from '#lib/components/SettingsPage.svelte';
 	import Search from '@lucide/svelte/icons/search';
 	import X from '@lucide/svelte/icons/x';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -38,7 +41,7 @@
 
 	const name = $derived(page.params.name ?? '');
 	const label = $derived(ecosystemName(name));
-	$effect(() => heading.show(label, { href: '/settings/mqtt', label: 'Devices over MQTT' }));
+	$effect(() => heading.show(null, { href: '/settings/mqtt', label: 'Devices over MQTT' }));
 
 	let profile = $state<ProfileStatus | null>(null);
 	let devices = $state<ProfileDevice[]>([]);
@@ -162,6 +165,23 @@
 		void goto('/settings/mqtt');
 	}
 
+	const facts = $derived(
+		profile
+			? [
+					devices.length === 1 ? 'One device' : `${devices.length} devices`,
+					counted.untyped.length > 0
+						? counted.untyped.length === 1
+							? 'one needs a type'
+							: `${counted.untyped.length} need a type`
+						: '',
+					profile.shipped ? 'comes with homeCore' : 'yours',
+					profile.file
+				]
+					.filter(Boolean)
+					.join(' · ')
+			: undefined
+	);
+
 	function toggleAll() {
 		const next = { ...picked };
 		for (const d of shown) next[d.device_id] = !allOn;
@@ -171,196 +191,240 @@
 
 {#if !session.isAdmin}
 	<p class="quiet">Devices over MQTT are for the house’s admins.</p>
-{:else if failed}
-	<p class="quiet">{failed} <a href="/settings/mqtt">All ecosystems</a></p>
-{:else if !profile}
-	<p class="quiet">Loading…</p>
 {:else}
-	<div class="page">
-		<EcoTabs {name} file={profile.file} current="devices" />
-		<div class="top">
-			<p class="lead">
-				{devices.length === 1 ? 'One device' : `${devices.length} devices`}{profile.shipped
-					? ' · comes with homeCore'
-					: ' · yours'} · <code>{profile.file}</code>
-			</p>
-			<button type="button" class="off" disabled={busy} onclick={off}>Turn off</button>
-		</div>
-		{#if note}<p class="note" role="status">{note}</p>{/if}
-		{#if stale}<p class="quiet" role="status">Not up to date: {stale}</p>{/if}
+	<SettingsPage title={label} state={profile ? { kind: 'good', word: 'On' } : undefined} {facts}>
+		{#snippet actions()}
+			{#if profile}
+				<button type="button" class="hc-btn" disabled={busy} onclick={off}>Turn off</button>
+			{/if}
+		{/snippet}
+		{#if failed}
+			<div class="hc-notice bad" role="alert">
+				<CircleAlert size={18} aria-hidden="true" /><span class="hc-notice-text">{failed}</span>
+				<a class="hc-btn small" href="/settings/mqtt">All ecosystems</a>
+			</div>
+		{:else if !profile}
+			<p class="quiet" role="status">Loading…</p>
+		{:else}
+			<EcoTabs {name} file={profile.file} current="devices" />
+			{#if note}
+				<div class="hc-notice" role="status"><span class="hc-notice-text">{note}</span></div>
+			{/if}
+			{#if stale}
+				<div class="hc-notice" role="status">
+					<TriangleAlert size={18} aria-hidden="true" /><span class="hc-notice-text"
+						>Not up to date: {stale}</span
+					>
+				</div>
+			{/if}
 
-		{#if counted.suggested.length > 0}
-			<div class="suggest" role="status">
-				<Sparkles size={22} aria-hidden="true" />
-				<div>
-					<p class="title">
+			{#if counted.suggested.length > 0}
+				<div class="hc-notice" role="status">
+					<Sparkles size={20} aria-hidden="true" />
+					<span class="hc-notice-text">
 						{label} says what {counted.suggested.length === 1
 							? 'one of them is'
 							: `${counted.suggested.length} of them are`}
-					</p>
-					<p>From the device list it publishes. Check them below, then use them all at once.</p>
+						<span class="hc-small"
+							>From the device list it publishes. Check them below, then use them all at once.</span
+						>
+					</span>
+					<button type="button" class="hc-btn go" disabled={busy} onclick={useSuggestions}
+						>Use {counted.suggested.length === 1
+							? 'the suggestion'
+							: `${counted.suggested.length} suggestions`}</button
+					>
 				</div>
-				<button type="button" class="primary" disabled={busy} onclick={useSuggestions}
-					>Use {counted.suggested.length === 1
-						? 'the suggestion'
-						: `${counted.suggested.length} suggestions`}</button
-				>
-			</div>
-		{/if}
+			{/if}
 
-		<div class="tools">
-			<div class="chips" role="group" aria-label="Show">
-				<button type="button" aria-pressed={!onlyUntyped} onclick={() => (onlyUntyped = false)}
-					>All <span class="n">{devices.length}</span></button
-				>
-				{#if counted.untyped.length > 0 || onlyUntyped}
-					<button type="button" aria-pressed={onlyUntyped} onclick={() => (onlyUntyped = true)}
-						>Need a type <span class="n">{counted.untyped.length}</span></button
+			<div class="hc-toolbar">
+				<label class="search">
+					<Search size={18} aria-hidden="true" />
+					<input
+						type="search"
+						bind:value={query}
+						placeholder="Name or ID"
+						aria-label="Find a device"
+					/>
+				</label>
+				<div class="chips" role="group" aria-label="Show">
+					<button
+						type="button"
+						class="hc-chip"
+						class:on={!onlyUntyped}
+						aria-pressed={!onlyUntyped}
+						onclick={() => (onlyUntyped = false)}
+						>All <span class="n">{devices.length}</span></button
+					>
+					{#if counted.untyped.length > 0 || onlyUntyped}
+						<button
+							type="button"
+							class="hc-chip"
+							class:on={onlyUntyped}
+							aria-pressed={onlyUntyped}
+							onclick={() => (onlyUntyped = true)}
+							>Need a type <span class="n">{counted.untyped.length}</span></button
+						>
+					{/if}
+				</div>
+				<span class="grow"></span>
+				{#if !wide.current && devices.length > 1}
+					<button
+						type="button"
+						class="hc-btn small"
+						aria-pressed={selecting}
+						onclick={() => {
+							selecting = !selecting;
+							if (!selecting) picked = {};
+						}}>{selecting ? 'Done selecting' : 'Select several'}</button
 					>
 				{/if}
 			</div>
-			<label class="search">
-				<Search size={18} aria-hidden="true" />
-				<input
-					type="search"
-					bind:value={query}
-					placeholder="Name or ID"
-					aria-label="Find a device"
-				/>
-			</label>
-		</div>
 
-		{#if !wide.current && devices.length > 1}
-			<button
-				type="button"
-				class="select"
-				aria-pressed={selecting}
-				onclick={() => {
-					selecting = !selecting;
-					if (!selecting) picked = {};
-				}}>{selecting ? 'Done selecting' : 'Select several'}</button
-			>
-		{/if}
-		{#if chosen.length > 0}
-			<div class="bulk">
-				<span class="count">{chosen.length} selected</span>
-				<label
-					>Type
-					<select bind:value={bulkType}>
-						<option value="">Choose…</option>
-						{#each sortedTypes as t (t.name)}<option value={t.name}>{typeLabel(t.name)}</option
-							>{/each}
-					</select>
-				</label>
-				<button type="button" class="set" disabled={!bulkType || busy} onclick={setBulk}
-					>Set type</button
-				>
-				<button
-					type="button"
-					class="clear"
-					aria-label="Clear selection"
-					onclick={() => (picked = {})}><X size={18} aria-hidden="true" /></button
-				>
-			</div>
-		{/if}
+			{#if chosen.length > 0}
+				<div class="bulk" role="region" aria-label="Selected devices">
+					<strong>{chosen.length} selected</strong>
+					<label
+						>Type
+						<select class="hc-select" bind:value={bulkType}>
+							<option value="">Choose a type</option>
+							{#each sortedTypes as t (t.name)}<option value={t.name}>{typeLabel(t.name)}</option
+								>{/each}
+						</select>
+					</label>
+					<button type="button" class="hc-btn go" disabled={!bulkType || busy} onclick={setBulk}
+						>Set type</button
+					>
+					<button
+						type="button"
+						class="hc-btn icon quiet"
+						aria-label="Clear selection"
+						onclick={() => (picked = {})}><X size={18} aria-hidden="true" /></button
+					>
+				</div>
+			{/if}
 
-		{#if devices.length === 0}
-			<p class="quiet">No device yet. Each appears the first time it reports on the broker.</p>
-		{:else if shown.length === 0}
-			<p class="quiet">No device matches.</p>
-		{:else if wide.current}
-			<div class="scroll">
-				<table data-wide-only>
-					<thead>
-						<tr>
-							<th scope="col" class="pick"
-								><input
-									type="checkbox"
-									aria-label="Select all shown"
-									checked={allOn}
-									onchange={toggleAll}
-								/></th
-							>
-							<th scope="col">Device</th>
-							<th scope="col">What it reports</th>
-							<th scope="col">Type</th>
-							<th scope="col">Heard</th>
-						</tr>
-					</thead>
-					<tbody>
+			<section class="hc-panel">
+				{#if devices.length === 0}
+					<div class="hc-empty">
+						<strong>No device yet</strong>
+						Each appears the first time it reports on the broker.
+					</div>
+				{:else if shown.length === 0}
+					<div class="hc-empty">
+						<strong>No device matches</strong>
+						<button
+							type="button"
+							class="hc-btn small"
+							onclick={() => {
+								query = '';
+								onlyUntyped = false;
+							}}>Show them all</button
+						>
+					</div>
+				{:else if wide.current}
+					<div class="scroll">
+						<table class="hc-data" data-wide-only>
+							<thead>
+								<tr>
+									<th scope="col" class="pick"
+										><input
+											type="checkbox"
+											aria-label="Select all shown"
+											checked={allOn}
+											onchange={toggleAll}
+										/></th
+									>
+									<th scope="col">Device</th>
+									<th scope="col">What it reports</th>
+									<th scope="col">Type</th>
+									<th scope="col">Heard</th>
+								</tr>
+							</thead>
+							<tbody>
+								{#each shown as d (d.device_id)}
+									<tr class:picked={picked[d.device_id]}>
+										<td class="pick"
+											><input
+												type="checkbox"
+												aria-label={`Select ${d.name}`}
+												checked={!!picked[d.device_id]}
+												onchange={() =>
+													(picked = { ...picked, [d.device_id]: !picked[d.device_id] })}
+											/></td
+										>
+										<td
+											><button type="button" class="name" onclick={() => (open = d)}
+												>{d.name}</button
+											>
+											{#if d.name !== d.device_id}<span class="id">{d.device_id}</span>{/if}</td
+										>
+										<td class="muted">{readingsLine(d.readings) || 'Nothing yet'}</td>
+										<td>
+											{#if d.device_type}<span class="hc-state good"
+													>{typeLabel(d.device_type)}</span
+												>{:else if d.suggestion}<span class="hc-state on"
+													>Suggested: {typeLabel(d.suggestion)}</span
+												>{:else}<button
+													type="button"
+													class="needs hc-state bad"
+													onclick={() => (open = d)}>Needs a type</button
+												>{/if}
+										</td>
+										<td
+											>{#if d.available}<span class="muted">{agoOf(d.last_seen)}</span>{:else}<span
+													class="hc-state bad">Offline</span
+												>{/if}</td
+										>
+									</tr>
+								{/each}
+							</tbody>
+						</table>
+					</div>
+				{:else}
+					<ul class="hc-list">
 						{#each shown as d (d.device_id)}
-							<tr class:on={picked[d.device_id]}>
-								<td class="pick"
-									><input
-										type="checkbox"
-										aria-label={`Select ${d.name}`}
-										checked={!!picked[d.device_id]}
-										onchange={() => (picked = { ...picked, [d.device_id]: !picked[d.device_id] })}
-									/></td
-								>
-								<td
-									><button type="button" class="name" onclick={() => (open = d)}>{d.name}</button>
-									{#if d.name !== d.device_id}<span class="id">{d.device_id}</span>{/if}</td
-								>
-								<td class="muted">{readingsLine(d.readings) || '—'}</td>
-								<td>
-									{#if d.device_type}<span class="chip good">{typeLabel(d.device_type)}</span
-										>{:else if d.suggestion}<span class="chip lit"
-											>Suggested: {typeLabel(d.suggestion)}</span
-										>{:else}<button type="button" class="chip bad" onclick={() => (open = d)}
-											>Needs a type</button
-										>{/if}
-								</td>
-								<td class="muted" class:off={!d.available}
-									>{d.available ? agoOf(d.last_seen) : 'Offline'}</td
-								>
-							</tr>
+							<li>
+								{#if selecting}
+									<label class="hc-item tick">
+										<input
+											type="checkbox"
+											checked={!!picked[d.device_id]}
+											onchange={() => (picked = { ...picked, [d.device_id]: !picked[d.device_id] })}
+										/>
+										<span class="hc-item-body">
+											{d.name}
+											<span class="hc-small" class:bad={!d.device_type}
+												>{d.device_type ? typeLabel(d.device_type) : 'Needs a type'}</span
+											>
+										</span>
+									</label>
+								{:else}
+									<button type="button" class="hc-item row" onclick={() => (open = d)}>
+										<span class="hc-item-body">
+											{d.name}
+											<span class="hc-small" class:bad={!d.device_type && !d.suggestion}
+												>{d.device_type
+													? typeLabel(d.device_type)
+													: d.suggestion
+														? `Suggested: ${typeLabel(d.suggestion)}`
+														: 'Needs a type'}</span
+											>
+										</span>
+										<ChevronRight size={18} aria-hidden="true" />
+									</button>
+								{/if}
+							</li>
 						{/each}
-					</tbody>
-				</table>
-			</div>
-		{:else}
-			<ul class="list">
-				{#each shown as d (d.device_id)}
-					<li>
-						{#if selecting}
-							<label class="tick">
-								<input
-									type="checkbox"
-									checked={!!picked[d.device_id]}
-									onchange={() => (picked = { ...picked, [d.device_id]: !picked[d.device_id] })}
-								/>
-								<span class="text">
-									<span class="name">{d.name}</span>
-									<span class="sub" class:bad={!d.device_type}
-										>{d.device_type ? typeLabel(d.device_type) : 'Needs a type'}</span
-									>
-								</span>
-							</label>
-						{:else}
-							<button type="button" onclick={() => (open = d)}>
-								<span class="text">
-									<span class="name">{d.name}</span>
-									<span class="sub" class:bad={!d.device_type && !d.suggestion}
-										>{d.device_type
-											? typeLabel(d.device_type)
-											: d.suggestion
-												? `Suggested: ${typeLabel(d.suggestion)}`
-												: 'Needs a type'}</span
-									>
-								</span>
-								<ChevronRight size={18} aria-hidden="true" />
-							</button>
-						{/if}
-					</li>
-				{/each}
-			</ul>
+					</ul>
+				{/if}
+			</section>
+			<p class="hc-small">
+				A type gives a device its controls in the app. Changes apply at once and are kept in the
+				profile; a name given in the app still wins.
+			</p>
 		{/if}
-		<p class="quiet">
-			A type gives a device its controls in the app. Changes apply at once and are kept in the
-			profile; a name given in the app still wins.
-		</p>
-	</div>
+	</SettingsPage>
 {/if}
 
 {#if open}
@@ -374,114 +438,30 @@
 {/if}
 
 <style>
-	.page {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-3);
-		max-width: 1100px;
-	}
-	.top {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-2);
-	}
-	.top .off {
-		min-height: 40px;
-		padding: 0 14px;
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
-		font-weight: 700;
-	}
-	.lead {
+	.quiet {
 		margin: 0;
+		font-size: 13px;
 		color: var(--ink-muted);
 	}
-	code {
-		font-family: var(--font-num);
-		font-size: 12px;
-	}
-	.note {
-		margin: 0;
-		padding: var(--space-2) var(--space-3);
-		border-radius: 10px;
-		background: var(--lit-bg);
-		color: var(--lit-ink);
-		font-weight: 600;
-	}
-	.suggest {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-3);
-		padding: 14px 18px;
-		border-radius: var(--radius);
-		background: var(--lit-bg);
-		color: var(--lit-ink);
-	}
-	.suggest > div {
-		flex: 1 1 320px;
-	}
-	.suggest p {
-		margin: 0;
-		font-size: 14px;
-	}
-	.suggest .title {
-		font-weight: 700;
-		font-size: 15px;
-	}
-	.primary {
-		min-height: var(--target);
-		padding: 0 18px;
-		border-radius: 11px;
-		border: 1px solid var(--accent);
-		background: var(--accent);
-		color: var(--accent-ink);
-		font: inherit;
-		font-weight: 700;
-	}
-	.tools {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-2);
-	}
-	.chips {
-		display: flex;
-		gap: 6px;
-	}
-	.chips button {
-		height: 34px;
-		padding: 0 12px;
-		border-radius: 17px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
-		font-weight: 600;
-		font-size: 13px;
-	}
-	.chips button[aria-pressed='true'] {
-		background: var(--ink);
-		color: var(--bg);
-		border-color: var(--ink);
+	.hc-notice-text .hc-small {
+		display: block;
+		font-weight: 500;
 	}
 	.search {
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
-		flex: 0 1 280px;
-		height: 42px;
+		flex: 1 1 220px;
+		max-width: 320px;
+		height: var(--control);
 		padding: 0 var(--space-3);
-		border-radius: 21px;
+		border-radius: var(--r-m);
 		background: var(--surface);
 		border: 1px solid var(--line);
 		color: var(--ink-muted);
+	}
+	.search:focus-within {
+		border-color: var(--accent);
 	}
 	.search input {
 		flex: 1;
@@ -491,85 +471,40 @@
 		outline: none;
 		color: var(--ink);
 		font: inherit;
+		font-size: 13px;
+	}
+	.chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
 	}
 	.bulk {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-2) var(--space-3);
-		padding: 8px 10px 8px 18px;
-		border-radius: var(--radius);
-		background: var(--ink);
-		color: var(--bg);
+		padding: var(--space-3) var(--space-4);
+		border-radius: var(--r-l);
+		border: 1px solid var(--line-strong);
+		background: var(--surface-2);
 	}
-	.bulk .count {
+	.bulk strong {
 		flex: 1 1 auto;
-		font-weight: 700;
 	}
 	.bulk label {
 		display: flex;
 		align-items: center;
-		gap: 8px;
-	}
-	.bulk select {
-		min-height: 40px;
-		padding: 0 10px;
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
-	}
-	.bulk .set {
-		min-height: 40px;
-		padding: 0 16px;
-		border-radius: 10px;
-		border: none;
-		background: var(--fill);
-		color: var(--ink);
-		font: inherit;
-		font-weight: 700;
-	}
-	.bulk .clear {
-		width: 40px;
-		height: 40px;
-		border: none;
-		background: none;
-		color: var(--bg);
+		gap: var(--space-2);
+		font-size: 13px;
+		color: var(--ink-muted);
 	}
 	.scroll {
 		overflow-x: auto;
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--card-line);
-	}
-	table {
-		width: 100%;
-		border-collapse: collapse;
-		font-size: 14px;
-	}
-	/* Shown only on a wide screen; a phone gets the list. */
-	@media (min-width: 641px) {
-		table {
-			min-width: 760px;
-		}
-	}
-	th {
-		padding: 10px 8px;
-		text-align: left;
-		font-size: 12px;
-		color: var(--ink-muted);
-	}
-	td {
-		padding: 10px 8px;
-		border-top: 1px solid var(--line);
-		vertical-align: middle;
 	}
 	.pick {
 		width: 32px;
-		padding-left: 16px;
 	}
-	tr.on {
+	tr.picked td {
 		background: var(--nav-on);
 	}
 	.name {
@@ -578,7 +513,7 @@
 		background: none;
 		color: var(--ink);
 		font: inherit;
-		font-weight: 700;
+		font-weight: 600;
 		text-align: left;
 		cursor: pointer;
 	}
@@ -595,69 +530,33 @@
 	.muted {
 		color: var(--ink-muted);
 	}
-	.off {
-		color: var(--alert);
-		font-weight: 600;
-	}
-	.chip {
-		display: inline-block;
-		padding: 3px 10px;
-		border-radius: 999px;
-		border: none;
+	.needs {
+		padding: 0;
+		border: 0;
+		background: none;
 		font: inherit;
-		font-size: 12px;
-		font-weight: 700;
-	}
-	.chip.good {
-		background: var(--surface-2, var(--bg));
-		color: var(--ink);
-		border: 1px solid var(--line);
-	}
-	.chip.lit {
-		background: var(--lit-bg);
-		color: var(--lit-ink);
-	}
-	.sub.bad {
-		color: var(--alert);
-	}
-	.chip.bad {
-		background: var(--alert-bg);
-		color: var(--alert);
 		cursor: pointer;
 	}
-	.list {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--card-line);
-		overflow: hidden;
+	.hc-list li + li > .hc-item {
+		border-top: 1px solid var(--card-line);
 	}
-	.list li + li {
-		border-top: 1px solid var(--line);
+	.hc-item-body {
+		display: flex;
+		flex-direction: column;
 	}
-	.select {
-		align-self: flex-start;
-		min-height: 40px;
-		padding: 0 16px;
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		background: var(--surface);
+	.row {
+		width: 100%;
+		border-left: 0;
+		border-right: 0;
+		border-bottom: 0;
+		background: none;
 		color: var(--ink);
 		font: inherit;
-		font-weight: 700;
-		font-size: 14px;
-	}
-	.select[aria-pressed='true'] {
-		border-color: var(--accent);
+		text-align: left;
+		flex-wrap: nowrap;
 	}
 	.tick {
-		display: flex;
-		align-items: center;
-		gap: var(--space-3);
-		min-height: 58px;
-		padding: 6px var(--space-3) 6px var(--space-4);
+		flex-wrap: nowrap;
 		cursor: pointer;
 	}
 	.tick input {
@@ -665,32 +564,7 @@
 		height: 20px;
 		accent-color: var(--accent);
 	}
-	.list button {
-		display: flex;
-		align-items: center;
-		gap: var(--space-2);
-		width: 100%;
-		min-height: 58px;
-		padding: 6px var(--space-3) 6px var(--space-4);
-		border: none;
-		background: none;
-		color: var(--ink);
-		font: inherit;
-		text-align: left;
-	}
-	.text {
-		flex: 1;
-		min-width: 0;
-		display: flex;
-		flex-direction: column;
-	}
-	.sub {
-		font-size: 13px;
-		color: var(--ink-muted);
-	}
-	.quiet {
-		margin: 0;
-		font-size: 13px;
-		color: var(--ink-muted);
+	.hc-small.bad {
+		color: var(--state-bad-ink);
 	}
 </style>

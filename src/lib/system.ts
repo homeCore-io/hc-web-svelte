@@ -648,6 +648,8 @@ export function auditWords(a: AuditEntry): { t: string; strong?: boolean }[] {
 			return [who, p(' removed an account')];
 		case 'automation.bulk_changed':
 			return [who, p(` changed ${String(d.count ?? 'several')} rules at once`)];
+		case 'device.brought_back':
+			return [who, p(' brought back'), ...named('the device')];
 		case 'device.bulk_updated':
 			return [who, p(` moved ${String(d.count ?? 'several')} devices`)];
 		case 'device.bulk_deleted':

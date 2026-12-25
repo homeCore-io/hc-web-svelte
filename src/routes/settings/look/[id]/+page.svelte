@@ -14,6 +14,7 @@
 	import { BUILT_IN, allLooks, type Look } from '#lib/looks/model.js';
 	import LookEditor from '#lib/components/looks/LookEditor.svelte';
 	import { heading } from '#lib/heading.svelte.js';
+	import SettingsPage from '#lib/components/SettingsPage.svelte';
 
 	const id = $derived(page.params.id ?? '');
 	const all = $derived(looksOf(undefined, household.doc));
@@ -22,7 +23,7 @@
 			.slice(BUILT_IN.length)
 			.find((l) => l.id === id)
 	);
-	$effect(() => heading.show(mine?.name ?? 'Look', { href: '/settings/look', label: 'Look' }));
+	$effect(() => heading.show(null, { href: '/settings/look', label: 'Look' }));
 	// The theme on screen before the editor shows the look's.
 	const palette = paletteOf(personal.doc, household.doc, look.def);
 
@@ -37,21 +38,40 @@
 
 {#if !session.can('content:write')}
 	<p class="quiet">Settings are for people who may change the house.</p>
-{:else if !household.loaded}
-	<p class="quiet">Loading…</p>
-{:else if !mine}
-	<p class="quiet">
-		This look isn’t one of the house’s own. <a href="/settings/look">Back to Look</a>
-	</p>
 {:else}
-	{#key mine.id}
-		<LookEditor
-			initial={mine}
-			{all}
-			{palette}
-			admin={session.isAdmin || session.can('plugins:write')}
-			{save}
-			back={() => goto('/settings/look')}
-		/>
-	{/key}
+	<SettingsPage
+		title={mine?.name ?? 'Look'}
+		facts="One of the house's own looks. Classic and Lit aren't changed; they are copied first."
+	>
+		{#if !household.loaded}
+			<p class="quiet" role="status">Loading…</p>
+		{:else if !mine}
+			<section class="hc-panel">
+				<div class="hc-empty">
+					<strong>This look isn’t one of the house’s own</strong>
+					It may have been deleted, or it is a built-in look.
+					<a class="hc-btn" href="/settings/look">Back to Look</a>
+				</div>
+			</section>
+		{:else}
+			{#key mine.id}
+				<LookEditor
+					initial={mine}
+					{all}
+					{palette}
+					admin={session.isAdmin || session.can('plugins:write')}
+					{save}
+					back={() => goto('/settings/look')}
+				/>
+			{/key}
+		{/if}
+	</SettingsPage>
 {/if}
+
+<style>
+	.quiet {
+		margin: 0;
+		color: var(--ink-muted);
+		font-size: 13px;
+	}
+</style>

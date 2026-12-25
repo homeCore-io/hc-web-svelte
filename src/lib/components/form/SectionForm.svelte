@@ -115,7 +115,7 @@
 	.field + .field,
 	.note + .field,
 	.field + .note {
-		border-top: 1px solid var(--line);
+		border-top: 1px solid var(--card-line);
 	}
 	.field.inline {
 		grid-template-columns: minmax(0, 1fr) auto;
@@ -148,14 +148,14 @@
 		align-items: center;
 		gap: 8px;
 		font-weight: 600;
-		font-size: 15px;
+		font-size: var(--text-body);
 	}
 	.was {
 		padding: 2px 8px;
-		border-radius: 10px;
-		background: var(--lit-bg);
-		color: var(--lit-ink);
-		font-size: 12px;
+		border-radius: var(--r-s);
+		background: var(--state-on-bg);
+		color: var(--state-on-ink);
+		font-size: var(--text-small);
 		font-weight: 600;
 	}
 	.help {
@@ -178,7 +178,7 @@
 		min-width: 0;
 	}
 	.problem {
-		color: var(--alert);
+		color: var(--state-bad-ink);
 		font-size: 13px;
 		font-weight: 600;
 	}

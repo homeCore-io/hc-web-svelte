@@ -3,7 +3,7 @@
  * filters, a row per device, and what's wrong with it. Pure; the page reads
  * the live device store.
  */
-import { cardFor, kindOf, ago } from './card.js';
+import { cardFor, kindOf, ago, type CardSymbol } from './card.js';
 import { displayName, type CoreDevice, type Devices } from './devices.js';
 import { roomOf } from './summary.js';
 import type { Room } from './house.js';
@@ -27,6 +27,8 @@ export interface Row {
 	seen: string;
 	/** A plugin's scene: a device in homeCore's model, but not a thing in a room. */
 	scene: boolean;
+	/** The symbol its card draws: its kind's, or the one someone chose. */
+	icon: CardSymbol;
 }
 
 const PLUGIN_NAMES: Record<string, string> = {
@@ -44,6 +46,8 @@ const PLUGIN_NAMES: Record<string, string> = {
 	thermostat: 'Thermostat',
 	nuheat: 'NuHeat',
 	mysa: 'Mysa',
+	esphome: 'ESPHome',
+	espresense: 'ESPresense',
 	reolink: 'Reolink',
 	mcp: 'Assistant',
 	weather: 'Weather',
@@ -116,7 +120,8 @@ export function rowOf(d: CoreDevice, rooms: Room[], now = Date.now()): Row {
 		offline,
 		batteryLow,
 		seen: seenText(d, now),
-		scene: kind === 'scene'
+		scene: kind === 'scene',
+		icon: card.icon
 	};
 }
 

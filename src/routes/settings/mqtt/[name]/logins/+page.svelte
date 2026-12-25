@@ -7,6 +7,11 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { page } from '$app/state';
+	import KeyRound from '@lucide/svelte/icons/key-round';
+	import Plus from '@lucide/svelte/icons/plus';
+	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+	import CircleAlert from '@lucide/svelte/icons/circle-alert';
+	import SettingsPage from '#lib/components/SettingsPage.svelte';
 	import { session } from '#lib/me.svelte.js';
 	import { copyText } from '#lib/runtimes.js';
 	import { heading } from '#lib/heading.svelte.js';
@@ -27,7 +32,7 @@
 
 	const name = $derived(page.params.name ?? '');
 	const label = $derived(ecosystemName(name));
-	$effect(() => heading.show(label, { href: '/settings/mqtt', label: 'Devices over MQTT' }));
+	$effect(() => heading.show(null, { href: '/settings/mqtt', label: 'Devices over MQTT' }));
 
 	let file = $state<string | null>(null);
 	let logins = $state<DeviceLogin[] | null>(null);
@@ -119,6 +124,12 @@
 		await load();
 	}
 
+	const facts = $derived(
+		`Each ${label} device logs in to homeCore’s broker with its own name and password${
+			logins ? ` · ${logins.length === 1 ? 'one login' : `${logins.length} logins`}` : ''
+		}`
+	);
+
 	async function copy(text: string) {
 		copied = await copyText(text);
 		if (!copied) note = 'The browser wouldn’t copy it. Select the password and copy it by hand.';
@@ -127,220 +138,222 @@
 
 {#if !session.isAdmin}
 	<p class="quiet">Devices over MQTT are for the house’s admins.</p>
-{:else if failed}
-	<p class="quiet">{failed} <a href="/settings/mqtt">All ecosystems</a></p>
-{:else if !logins}
-	<p class="quiet">Loading…</p>
 {:else}
-	<div class="page">
-		<EcoTabs {name} {file} current="logins" />
-		<p class="lead">
-			Each {label} device logs in to homeCore’s broker with its own name and password. A new password,
-			or removing a login, shuts the old one out.
-		</p>
-		{#if asks === false}
-			<p class="note">
-				The broker is only on this machine and doesn’t ask for logins yet. Once it’s open to the
-				network it asks every device for one; make them here first.
-				{#if broker && !broker.reachable_from_network}<a href="/settings/plugins/runtimes"
-						>Open the broker</a
-					>{/if}
+	<SettingsPage title={label} {facts}>
+		{#snippet actions()}
+			{#if logins && !adding}
+				<button type="button" class="hc-btn go" onclick={() => (adding = true)}
+					><Plus size={16} aria-hidden="true" />Add a login</button
+				>
+			{/if}
+		{/snippet}
+		{#if failed}
+			<div class="hc-notice bad" role="alert">
+				<CircleAlert size={18} aria-hidden="true" /><span class="hc-notice-text">{failed}</span>
+				<a class="hc-btn small" href="/settings/mqtt">All ecosystems</a>
+			</div>
+		{:else if !logins}
+			<p class="quiet" role="status">Loading…</p>
+		{:else}
+			<EcoTabs {name} {file} current="logins" />
+			{#if asks === false}
+				<div class="hc-notice">
+					<TriangleAlert size={18} aria-hidden="true" />
+					<span class="hc-notice-text"
+						>The broker doesn’t ask for logins yet
+						<span class="hc-small"
+							>It is only on this machine. Once it’s open to the network it asks every device for
+							one; make them here first.</span
+						></span
+					>
+					{#if broker && !broker.reachable_from_network}<a
+							class="hc-btn small"
+							href="/settings/plugins/runtimes">Open the broker to the network</a
+						>{/if}
+				</div>
+			{/if}
+			{#if note}
+				<div class="hc-notice" role="status"><span class="hc-notice-text">{note}</span></div>
+			{/if}
+
+			{#if shown}
+				<section class="hc-panel shown" aria-label="New password">
+					<div class="hc-panel-head">
+						<h2 class="hc-section-title">Login for {shown.user}</h2>
+						<span class="hc-state tag on">The password is shown this once</span>
+					</div>
+					<div class="hc-panel-body">
+						<div class="grid">
+							<div class="cell"><span>Host</span><b class="mono">{brokerHost}</b></div>
+							<div class="cell">
+								<span>Port</span><b class="mono">{broker?.port ?? 'Not known'}</b>
+							</div>
+							<div class="cell"><span>User</span><b class="mono">{shown.user}</b></div>
+							<div class="cell pw">
+								<span>Password</span><b class="mono">{shown.password}</b>
+								<button type="button" class="hc-btn small" onclick={() => copy(shown!.password)}
+									>{copied ? 'Copied' : 'Copy'}</button
+								>
+							</div>
+						</div>
+						<p class="hc-small">
+							Type these into the device’s MQTT settings{name === 'tasmota'
+								? ' (in Tasmota: Configuration, then MQTT)'
+								: ''}.
+						</p>
+						<div class="actions">
+							<button type="button" class="hc-btn go" onclick={() => (shown = null)}>Done</button>
+						</div>
+					</div>
+				</section>
+			{/if}
+
+			{#if adding}
+				<section class="hc-panel">
+					<div class="hc-panel-head"><h2 class="hc-section-title">New login</h2></div>
+					<form
+						class="hc-panel-body add"
+						onsubmit={(e) => {
+							e.preventDefault();
+							void add();
+						}}
+					>
+						<label class="hc-field"
+							><span class="hc-label">What it’s for</span><input
+								class="hc-input"
+								type="text"
+								bind:value={newLabel}
+								placeholder="Garage plug"
+							/></label
+						>
+						<label class="hc-field"
+							><span class="hc-label">User</span><input
+								type="text"
+								class="hc-input mono"
+								bind:value={newUser}
+								placeholder={suggestedUser || `${slug(name)}-garage-plug`}
+							/></label
+						>
+						<div class="actions">
+							<button type="button" class="hc-btn quiet" onclick={() => (adding = false)}
+								>Cancel</button
+							>
+							<button type="submit" class="hc-btn go" disabled={busy}>Make it</button>
+						</div>
+					</form>
+				</section>
+			{/if}
+
+			<section class="hc-panel">
+				<div class="hc-panel-head">
+					<h2 class="hc-eyebrow">Logins</h2>
+					<span class="hc-small">{logins.length}</span>
+				</div>
+				{#if logins.length === 0}
+					<div class="hc-empty">
+						<strong>No logins yet</strong>
+						A device that talks to homeCore’s broker itself needs one.
+						{#if !adding}<button type="button" class="hc-btn go" onclick={() => (adding = true)}
+								><Plus size={16} aria-hidden="true" />Add a login</button
+							>{/if}
+					</div>
+				{:else}
+					<ul class="hc-list">
+						{#each logins as l (l.user)}
+							<li class="hc-item">
+								<span class="hc-item-icon"><KeyRound size={16} aria-hidden="true" /></span>
+								<span class="hc-item-body">
+									<span class="mono user">{l.user}</span>
+									<span class="hc-small">{l.label || 'No note'}</span>
+								</span>
+								<span class="hc-state" class:good={!!l.last_login} class:off={!l.last_login}
+									>{l.last_login
+										? `Connected ${agoOf(l.last_login)}`
+										: 'Not connected since homeCore started'}</span
+								>
+								<button type="button" class="hc-btn small" onclick={() => reset(l)}
+									>New password</button
+								>
+								<button type="button" class="hc-btn small danger" onclick={() => remove(l)}
+									>Remove</button
+								>
+							</li>
+						{/each}
+					</ul>
+				{/if}
+			</section>
+			<p class="hc-small">
+				homeCore’s own broker checks each login, not which topics it uses. For that, run an external
+				Mosquitto (Settings, Configuration, MQTT broker).
 			</p>
 		{/if}
-		{#if note}<p class="note" role="status">{note}</p>{/if}
-
-		{#if shown}
-			<section class="shown" aria-label="New password">
-				<div class="split">
-					<h2>Login for {shown.user}</h2>
-					<span class="warn">The password is shown this once</span>
-				</div>
-				<div class="grid">
-					<div class="cell"><span>Host</span><b class="mono">{brokerHost}</b></div>
-					<div class="cell"><span>Port</span><b class="mono">{broker?.port ?? '—'}</b></div>
-					<div class="cell"><span>User</span><b class="mono">{shown.user}</b></div>
-					<div class="cell pw">
-						<span>Password</span><b class="mono">{shown.password}</b>
-						<button type="button" class="btn" onclick={() => copy(shown!.password)}
-							>{copied ? 'Copied' : 'Copy'}</button
-						>
-					</div>
-				</div>
-				<p class="quiet">
-					Type these into the device’s MQTT settings{name === 'tasmota'
-						? ' (in Tasmota: Configuration › MQTT)'
-						: ''}.
-				</p>
-				<div class="actions">
-					<button type="button" class="done" onclick={() => (shown = null)}>Done</button>
-				</div>
-			</section>
-		{/if}
-
-		<div class="split">
-			<h2>Logins</h2>
-			{#if !adding}<button type="button" class="btn" onclick={() => (adding = true)}
-					>Add a login</button
-				>{/if}
-		</div>
-
-		{#if adding}
-			<form
-				class="add"
-				onsubmit={(e) => {
-					e.preventDefault();
-					void add();
-				}}
-			>
-				<label
-					>What it’s for<input type="text" bind:value={newLabel} placeholder="Garage plug" /></label
-				>
-				<label
-					>User<input
-						type="text"
-						class="mono"
-						bind:value={newUser}
-						placeholder={suggestedUser || `${slug(name)}-garage-plug`}
-					/></label
-				>
-				<div class="actions">
-					<button type="button" class="btn" onclick={() => (adding = false)}>Cancel</button>
-					<button type="submit" class="done" disabled={busy}>Make it</button>
-				</div>
-			</form>
-		{/if}
-
-		{#if logins.length === 0}
-			<p class="quiet">None yet.</p>
-		{:else}
-			<ul class="list">
-				{#each logins as l (l.user)}
-					<li>
-						<span class="text">
-							<span class="mono name">{l.user}</span>
-							<span class="sub"
-								>{l.label || 'No note'} · {l.last_login
-									? `connected ${agoOf(l.last_login)}`
-									: 'not connected since homeCore started'}</span
-							>
-						</span>
-						<button type="button" class="btn" onclick={() => reset(l)}>New password</button>
-						<button type="button" class="btn" onclick={() => remove(l)}>Remove</button>
-					</li>
-				{/each}
-			</ul>
-		{/if}
-		<p class="quiet">
-			homeCore’s own broker checks each login, not which topics it uses. For that, run an external
-			Mosquitto (Settings › Configuration › MQTT broker).
-		</p>
-	</div>
+	</SettingsPage>
 {/if}
 
 <style>
-	.page {
+	.quiet {
+		margin: 0;
+		font-size: 13px;
+		color: var(--ink-muted);
+	}
+	.hc-notice-text .hc-small {
+		display: block;
+		font-weight: 500;
+	}
+	.shown {
+		border-color: var(--accent);
+		box-shadow: 0 0 0 1px var(--accent);
+	}
+	.shown .hc-panel-body {
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-3);
-		max-width: 1100px;
 	}
-	.lead {
+	.shown p {
 		margin: 0;
-		color: var(--ink-muted);
-	}
-	h2 {
-		margin: 0;
-		font-size: 18px;
-	}
-	.split {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: 8px;
-	}
-	.note {
-		margin: 0;
-		padding: var(--space-2) var(--space-3);
-		border-radius: 10px;
-		background: var(--lit-bg);
-		color: var(--lit-ink);
-		font-weight: 600;
-	}
-	.shown {
-		display: flex;
-		flex-direction: column;
-		gap: 12px;
-		padding: 18px;
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 2px solid var(--accent);
-	}
-	.warn {
-		color: var(--alert);
-		font-weight: 700;
-		font-size: 14px;
 	}
 	.grid {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-		gap: 8px;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+		gap: var(--space-2);
 	}
 	.cell {
 		display: flex;
 		flex-direction: column;
 		gap: 2px;
+		min-width: 0;
 		padding: 10px 12px;
-		border-radius: 10px;
-		background: var(--bg);
+		border-radius: var(--r-m);
+		background: var(--surface-2);
 	}
 	.cell span {
-		font-size: 12px;
+		font-size: var(--text-small);
 		color: var(--ink-muted);
 	}
 	.cell b {
 		font-weight: 500;
 		overflow-wrap: anywhere;
 	}
-	.cell.pw {
-		position: relative;
-		padding-right: 90px;
-	}
-	.cell.pw .btn {
-		position: absolute;
-		right: 8px;
-		top: 50%;
-		transform: translateY(-50%);
+	.cell.pw .hc-btn {
+		align-self: flex-start;
+		margin-top: 6px;
 	}
 	.mono {
 		font-family: var(--font-num);
-		font-size: 14px;
+		font-size: var(--text-body);
+	}
+	.user {
+		font-weight: 600;
+		overflow-wrap: anywhere;
+	}
+	.hc-item-body {
+		display: flex;
+		flex-direction: column;
 	}
 	.add {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-		gap: 12px;
-		padding: 16px;
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--card-line);
-	}
-	.add label {
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
-		font-weight: 700;
-		font-size: 14px;
-	}
-	.add input {
-		min-height: var(--target);
-		padding: 0 12px;
-		border-radius: 11px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
-		font-weight: 500;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+		gap: var(--space-3);
 	}
 	.add .actions {
 		grid-column: 1 / -1;
@@ -348,64 +361,6 @@
 	.actions {
 		display: flex;
 		justify-content: flex-end;
-		gap: 10px;
-	}
-	.btn,
-	.done {
-		min-height: 40px;
-		padding: 0 14px;
-		border-radius: 10px;
-		font: inherit;
-		font-weight: 700;
-		font-size: 14px;
-		cursor: pointer;
-	}
-	.btn {
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-	}
-	.done {
-		border: 1px solid var(--accent);
-		background: var(--accent);
-		color: var(--accent-ink);
-	}
-	.list {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--card-line);
-		overflow: hidden;
-	}
-	.list li {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 8px 10px;
-		padding: 10px 14px;
-	}
-	.list li + li {
-		border-top: 1px solid var(--line);
-	}
-	.text {
-		flex: 1 1 240px;
-		min-width: 0;
-		display: flex;
-		flex-direction: column;
-	}
-	.name {
-		font-weight: 600;
-		overflow-wrap: anywhere;
-	}
-	.sub {
-		font-size: 13px;
-		color: var(--ink-muted);
-	}
-	.quiet {
-		margin: 0;
-		font-size: 13px;
-		color: var(--ink-muted);
+		gap: var(--space-2);
 	}
 </style>

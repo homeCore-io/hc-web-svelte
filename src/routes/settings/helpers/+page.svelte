@@ -37,6 +37,7 @@
 	} from '#lib/helpers.js';
 	import { rulesNaming, type RuleRef } from '#lib/uses.js';
 	import { deleteDevices, deviceCall, patchDevice } from '#lib/deviceAdmin.js';
+	import SettingsPage from '#lib/components/SettingsPage.svelte';
 	import ListDetail from '#lib/components/admin/ListDetail.svelte';
 	import SaveBar from '#lib/components/admin/SaveBar.svelte';
 	import SectionForm from '#lib/components/form/SectionForm.svelte';
@@ -85,21 +86,35 @@
 	const chosen = $derived(asked !== null || making);
 	const open = (q: string) =>
 		goto(`/settings/helpers${q}`, { replace: wide.current, reset: !wide.current });
+	// On a phone the chosen helper is the page: its name is the title.
+	const alone = $derived(!wide.current && chosen);
 	$effect(() =>
-		!wide.current && chosen
+		alone
 			? heading.show(
-					making
-						? kind
-							? `New ${kind.label.toLowerCase()}`
-							: 'New helper'
-						: helper
-							? displayName(helper)
-							: 'Helper',
+					null,
 					making && kind
 						? { href: '/settings/helpers?new', label: 'Kinds' }
 						: { href: '/settings/helpers', label: 'Helpers' }
 				)
 			: undefined
+	);
+	const title = $derived(
+		!alone
+			? 'Helpers'
+			: making
+				? kind
+					? `New ${kind.label.toLowerCase()}`
+					: 'New helper'
+				: helper
+					? displayName(helper)
+					: 'Helper'
+	);
+	const facts = $derived(
+		alone
+			? undefined
+			: `Devices homeCore provides, for automations to use · ${
+					helpers.length === 1 ? 'one helper' : `${helpers.length} helpers`
+				}`
 	);
 
 	// ---- the form: settings when editing; name, room and settings when making ----
@@ -149,7 +164,7 @@
 	);
 	const summary = $derived(
 		making
-			? `Rules will call it ${newId || '…'}`
+			? `Automations will call it ${newId || '…'}`
 			: [
 					...(identityChanged ? ['Name or room'] : []),
 					...form.changes.map((c) => `${c.field.label}: ${describe(c.field, c.now)}`)
@@ -217,6 +232,14 @@
 	};
 	const a = $derived(helper?.attributes ?? {});
 	const left = $derived(helper ? remaining(a, tick) : null);
+	const isOn = $derived(
+		a.on === true || a.state === 'running' || a.active === true || a.above === true
+	);
+	/** How much of a running timer is left, 0 to 100. */
+	const leftShare = $derived.by(() => {
+		const total = Number(a.duration_secs);
+		return left !== null && total > 0 ? Math.min(100, (left / total) * 100) : null;
+	});
 	let setTo = $state('');
 
 	// ---- uses and delete ----
@@ -229,9 +252,9 @@
 			lost:
 				using.length > 0
 					? [
-							`${using.length === 1 ? 'One rule uses' : `${using.length} rules use`} it, and ${using.length === 1 ? 'is' : 'are'} turned off until changed: ${using.map((r) => r.name).join(', ')}.`
+							`${using.length === 1 ? 'One automation uses' : `${using.length} automations use`} it, and ${using.length === 1 ? 'is' : 'are'} turned off until changed: ${using.map((r) => r.name).join(', ')}.`
 						]
-					: ['No rules use it.'],
+					: ['No automations use it.'],
 			go: 'Delete',
 			danger: true
 		});
@@ -245,230 +268,350 @@
 {#if !session.can('devices:write')}
 	<p class="quiet">Helpers are for people who may change the house.</p>
 {:else}
-	<p class="intro">Devices homeCore provides, for rules to use.</p>
-	<ListDetail {chosen} label="Helpers">
-		{#snippet list()}
-			<button type="button" class="new" onclick={() => open('?new')}
-				><Plus size={16} aria-hidden="true" />New helper</button
-			>
-			{#if groups.length === 0}
-				<p class="quiet">No helpers yet.</p>
+	<SettingsPage {title} {facts}>
+		{#snippet actions()}
+			{#if !alone}
+				<button type="button" class="hc-btn go" onclick={() => open('?new')}
+					><Plus size={16} aria-hidden="true" />New helper</button
+				>
 			{/if}
-			{#each groups as g (g.kind.type)}
-				<h2>{g.kind.plural}</h2>
-				<ul class="items">
-					{#each g.items as h (h.device_id)}
-						{@const r = roomOf(h, rooms.list)}
-						<li>
-							<a
-								href={`?h=${encodeURIComponent(h.device_id)}`}
-								aria-current={helper === h && !making ? 'page' : undefined}
-								onclick={(e) => {
-									e.preventDefault();
-									void open(`?h=${encodeURIComponent(h.device_id)}`);
-								}}
-							>
-								<span class="text">
-									<strong>{displayName(h)}</strong>
-									<span class="sub">{r?.name ?? 'No room'}</span>
-								</span>
-								<span class="state">{cardFor(h, now.now).stateLine}</span>
-							</a>
-						</li>
-					{/each}
-				</ul>
-			{/each}
 		{/snippet}
-		{#snippet detail()}
-			{#if making && !kind}
-				<section class="card">
-					{#if wide.current}<h2 class="title">New helper</h2>{/if}
-					<p class="quiet">What should it be?</p>
-					<div class="kinds">
-						{#each kinds as k (k.type)}
-							<button type="button" onclick={() => open(`?new=${k.type}`)}>
-								<strong>{k.label}</strong>
-								<span>{k.what}</span>
-							</button>
-						{/each}
+		<ListDetail {chosen} label="Helpers">
+			{#snippet list()}
+				{#if groups.length === 0}
+					<div class="hc-panel">
+						<div class="hc-empty">
+							<strong>No helpers yet</strong>
+							A timer, a switch, a counter or a group, made here for automations to use.
+							<button type="button" class="hc-btn go" onclick={() => open('?new')}
+								><Plus size={16} aria-hidden="true" />New helper</button
+							>
+						</div>
 					</div>
-				</section>
-			{:else if kind && (making || helper)}
-				<section class="card">
-					{#if wide.current}
-						<h2 class="title">
-							{making ? `New ${kind.label.toLowerCase()}` : displayName(helper!)}
-						</h2>
-					{/if}
-					{#if making}<p class="quiet">{kind.what}</p>{/if}
-					{#if trouble}<p class="trouble" role="alert">{trouble}</p>{/if}
-
-					{#if helper && !making}
-						<div
-							class="live"
-							class:on={a.on === true ||
-								a.state === 'running' ||
-								a.active === true ||
-								a.above === true}
-						>
-							{#if kind.type === 'timer'}
-								<span class="big"
-									>{left !== null ? clock(left) : clock(Number(a.duration_secs) || 0)}</span
+				{/if}
+				{#each groups as g (g.kind.type)}
+					<h2 class="hc-eyebrow group">{g.kind.plural} <span>{g.items.length}</span></h2>
+					<ul class="items">
+						{#each g.items as h (h.device_id)}
+							{@const r = roomOf(h, rooms.list)}
+							{@const at = h.attributes ?? {}}
+							{@const on =
+								at.on === true || at.state === 'running' || at.active === true || at.above === true}
+							<li>
+								<a
+									class="hc-pick"
+									href={`?h=${encodeURIComponent(h.device_id)}`}
+									aria-current={helper === h && !making ? 'page' : undefined}
+									onclick={(e) => {
+										e.preventDefault();
+										void open(`?h=${encodeURIComponent(h.device_id)}`);
+									}}
 								>
-								<span class="what">{cardFor(helper, now.now).stateLine}</span>
-								{#if a.state === 'running'}
-									<button type="button" onclick={() => command({ command: 'pause' })}>Pause</button>
-									<button type="button" onclick={() => command({ command: 'cancel' })}
-										>Cancel</button
+									<span class="text">
+										<strong>{displayName(h)}</strong>
+										<span class="hc-small">{r?.name ?? 'No room'}</span>
+									</span>
+									<span class="hc-state" class:on class:off={!on}
+										>{cardFor(h, now.now).stateLine}</span
 									>
-								{:else if a.state === 'paused'}
-									<button type="button" onclick={() => command({ command: 'resume' })}
-										>Resume</button
-									>
-									<button type="button" onclick={() => command({ command: 'cancel' })}
-										>Cancel</button
-									>
-								{:else}
-									<button
-										type="button"
-										disabled={!(Number(a.default_secs ?? a.duration_secs) > 0)}
-										title={Number(a.default_secs ?? a.duration_secs) > 0
-											? undefined
-											: 'Set how long it runs for first'}
-										onclick={() =>
-											command({
-												command: 'start',
-												duration_secs: Number(a.default_secs ?? a.duration_secs)
-											})}>Start</button
-									>
+								</a>
+							</li>
+						{/each}
+					</ul>
+				{/each}
+			{/snippet}
+			{#snippet detail()}
+				{#if making && !kind}
+					<section class="hc-panel">
+						<div class="hc-panel-head">
+							<div class="who">
+								{#if wide.current}<h2 class="hc-section-title">New helper</h2>{/if}
+								<p class="hc-small">What should it be?</p>
+							</div>
+						</div>
+						<div class="hc-panel-body kinds">
+							{#each kinds as k (k.type)}
+								<button type="button" class="hc-choice" onclick={() => open(`?new=${k.type}`)}>
+									<strong>{k.label}</strong>
+									<span class="hc-small">{k.what}</span>
+								</button>
+							{/each}
+						</div>
+					</section>
+				{:else if kind && (making || helper)}
+					<section class="hc-panel">
+						<div class="hc-panel-head head">
+							<div class="who">
+								{#if wide.current}
+									<h2 class="hc-section-title">
+										{making ? `New ${kind.label.toLowerCase()}` : displayName(helper!)}
+									</h2>
 								{/if}
-							{:else if kind.type === 'switch'}
-								<span class="what">{a.on ? 'On' : 'Off'}</span>
-								<Toggle
-									on={a.on === true}
-									label={displayName(helper)}
-									onchange={(on) => command({ on })}
-								/>
-							{:else if kind.type === 'counter'}
-								<span class="big">{String(a.count ?? 0)}</span>
-								<button
-									type="button"
-									aria-label="Count down"
-									onclick={() => command({ command: 'decrement' })}><Minus size={16} /></button
+								<p class="hc-small">{making ? kind.what : kind.label}</p>
+							</div>
+							{#if helper && !making}
+								<span class="hc-state tag" class:on={isOn} class:off={!isOn}
+									>{cardFor(helper, now.now).stateLine}</span
 								>
-								<button
-									type="button"
-									aria-label="Count up"
-									onclick={() => command({ command: 'increment' })}><Plus size={16} /></button
-								>
-								<button type="button" onclick={() => command({ command: 'reset' })}>Reset</button>
-							{:else if kind.type === 'button'}
-								<span class="what">{cardFor(helper, now.now).stateLine}</span>
-								<button type="button" onclick={() => command({ command: 'press' })}>Press</button>
-							{:else if kind.type === 'select'}
-								<span class="what">Now</span>
-								<select
-									value={String(a.selected ?? '')}
-									onchange={(e) => command({ command: 'select', option: e.currentTarget.value })}
-								>
-									{#each Array.isArray(a.options) ? a.options : [] as o (String(o))}<option
-											value={String(o)}>{String(o)}</option
-										>{/each}
-								</select>
-							{:else if kind.type === 'number' || kind.type === 'text' || kind.type === 'datetime'}
-								<span class="big"
-									>{String(a.value ?? '') || '—'}{kind.type === 'number' && a.unit
-										? ` ${a.unit}`
-										: ''}</span
-								>
-								<input
-									bind:value={setTo}
-									aria-label="Set to"
-									placeholder={kind.type === 'datetime' ? '2026-10-17T07:00' : 'Set to'}
-								/>
-								<button
-									type="button"
-									disabled={setTo.trim() === ''}
-									onclick={() => {
-										const v = kind.type === 'number' ? Number(setTo) : setTo;
-										void command({ command: 'set', value: v });
-										setTo = '';
-									}}>Set</button
-								>
-								{#if kind.type === 'number'}
-									<button
-										type="button"
-										aria-label="Down a step"
-										onclick={() => command({ command: 'decrement' })}><Minus size={16} /></button
-									>
-									<button
-										type="button"
-										aria-label="Up a step"
-										onclick={() => command({ command: 'increment' })}><Plus size={16} /></button
-									>
-								{:else if a.value !== undefined && a.value !== ''}
-									<button type="button" onclick={() => command({ command: 'clear' })}>Clear</button>
-								{/if}
-							{:else}
-								<span class="what">{cardFor(helper, now.now).stateLine}</span>
 							{/if}
 						</div>
-					{/if}
+						<div class="hc-panel-body body">
+							{#if trouble}
+								<div class="hc-notice bad" role="alert">
+									<span class="hc-notice-text">{trouble}</span>
+								</div>
+							{/if}
 
-					<div class="identity">
-						<label>
-							<span>Name</span>
-							<input
-								bind:value={name}
-								placeholder={kind.type === 'counter' ? 'Deck Door Opens' : 'Name'}
-							/>
-						</label>
-						<label>
-							<span>Room</span>
-							<select bind:value={roomId}>
-								<option value="">No room</option>
-								{#each [...rooms.list].sort((x, y) => x.name.localeCompare(y.name)) as r (r.id)}
-									<option value={r.id}>{r.name}</option>
-								{/each}
-							</select>
-						</label>
-					</div>
-					{#if form.descriptor.sections[0]?.fields.length}
-						<SectionForm {form} section={form.descriptor.sections[0]} showKeys={false} />
-					{/if}
-					{#if kind.type === 'schedule' && !making && core.older('0.1.82')}
-						<p class="quiet">
-							homeCore can’t change a schedule’s times once it’s made: delete it and make it again.
-						</p>
-					{/if}
+							{#if helper && !making}
+								<div class="live" class:on={isOn}>
+									{#if kind.type === 'timer'}
+										<span class="big"
+											>{left !== null ? clock(left) : clock(Number(a.duration_secs) || 0)}</span
+										>
+										<span class="acts">
+											{#if a.state === 'running'}
+												<button
+													type="button"
+													class="hc-btn"
+													onclick={() => command({ command: 'pause' })}>Pause</button
+												>
+												<button
+													type="button"
+													class="hc-btn"
+													onclick={() => command({ command: 'cancel' })}>Cancel</button
+												>
+											{:else if a.state === 'paused'}
+												<button
+													type="button"
+													class="hc-btn go"
+													onclick={() => command({ command: 'resume' })}>Resume</button
+												>
+												<button
+													type="button"
+													class="hc-btn"
+													onclick={() => command({ command: 'cancel' })}>Cancel</button
+												>
+											{:else}
+												<button
+													type="button"
+													class="hc-btn go"
+													disabled={!(Number(a.default_secs ?? a.duration_secs) > 0)}
+													title={Number(a.default_secs ?? a.duration_secs) > 0
+														? undefined
+														: 'Set how long it runs for first'}
+													onclick={() =>
+														command({
+															command: 'start',
+															duration_secs: Number(a.default_secs ?? a.duration_secs)
+														})}>Start</button
+												>
+											{/if}
+										</span>
+										{#if leftShare !== null}
+											<span
+												class="bar"
+												role="img"
+												aria-label={`${Math.round(leftShare)} percent left`}
+												><span style:width={`${leftShare}%`}></span></span
+											>
+										{/if}
+									{:else if kind.type === 'switch'}
+										<span class="big">{a.on ? 'On' : 'Off'}</span>
+										<span class="acts">
+											<Toggle
+												on={a.on === true}
+												label={displayName(helper)}
+												onchange={(on) => command({ on })}
+											/>
+										</span>
+									{:else if kind.type === 'counter'}
+										<span class="big">{String(a.count ?? 0)}</span>
+										<span class="acts">
+											<span class="hc-stepper">
+												<button
+													type="button"
+													aria-label="Count down"
+													onclick={() => command({ command: 'decrement' })}
+													><Minus size={16} /></button
+												>
+												<span>{String(a.count ?? 0)}</span>
+												<button
+													type="button"
+													aria-label="Count up"
+													onclick={() => command({ command: 'increment' })}
+													><Plus size={16} /></button
+												>
+											</span>
+											<button
+												type="button"
+												class="hc-btn"
+												onclick={() => command({ command: 'reset' })}>Reset</button
+											>
+										</span>
+									{:else if kind.type === 'button'}
+										<span class="big small">{cardFor(helper, now.now).stateLine}</span>
+										<span class="acts">
+											<button
+												type="button"
+												class="hc-btn go"
+												onclick={() => command({ command: 'press' })}>Press</button
+											>
+										</span>
+									{:else if kind.type === 'select'}
+										{@const options = (Array.isArray(a.options) ? a.options : []).map(String)}
+										<span class="big small">{String(a.selected ?? '') || 'Nothing chosen'}</span>
+										<span class="acts">
+											{#if options.length <= 5}
+												<span class="hc-seg" role="group" aria-label="Now">
+													{#each options as o (o)}
+														<button
+															type="button"
+															aria-pressed={String(a.selected ?? '') === o}
+															onclick={() => command({ command: 'select', option: o })}>{o}</button
+														>
+													{/each}
+												</span>
+											{:else}
+												<select
+													class="hc-select"
+													aria-label="Now"
+													value={String(a.selected ?? '')}
+													onchange={(e) =>
+														command({ command: 'select', option: e.currentTarget.value })}
+												>
+													{#each options as o (o)}<option value={o}>{o}</option>{/each}
+												</select>
+											{/if}
+										</span>
+									{:else if kind.type === 'number' || kind.type === 'text' || kind.type === 'datetime'}
+										<span class="big"
+											>{String(a.value ?? '') || 'Not set'}{kind.type === 'number' &&
+											a.unit &&
+											String(a.value ?? '') !== ''
+												? ` ${a.unit}`
+												: ''}</span
+										>
+										<span class="acts">
+											<input
+												class="hc-input setto"
+												bind:value={setTo}
+												aria-label="Set to"
+												placeholder={kind.type === 'datetime' ? '2026-10-17T07:00' : 'Set to'}
+											/>
+											<button
+												type="button"
+												class="hc-btn"
+												disabled={setTo.trim() === ''}
+												onclick={() => {
+													const v = kind.type === 'number' ? Number(setTo) : setTo;
+													void command({ command: 'set', value: v });
+													setTo = '';
+												}}>Set</button
+											>
+											{#if kind.type === 'number'}
+												<button
+													type="button"
+													class="hc-btn icon"
+													aria-label="Down a step"
+													onclick={() => command({ command: 'decrement' })}
+													><Minus size={16} /></button
+												>
+												<button
+													type="button"
+													class="hc-btn icon"
+													aria-label="Up a step"
+													onclick={() => command({ command: 'increment' })}
+													><Plus size={16} /></button
+												>
+											{:else if a.value !== undefined && a.value !== ''}
+												<button
+													type="button"
+													class="hc-btn quiet"
+													onclick={() => command({ command: 'clear' })}>Clear</button
+												>
+											{/if}
+										</span>
+									{:else}
+										<span class="big small">{cardFor(helper, now.now).stateLine}</span>
+									{/if}
+								</div>
+							{/if}
 
-					{#if helper && !making}
-						<div class="uses">
-							<h3>Rules that use it</h3>
+							<div class="identity">
+								<label class="hc-field">
+									<span class="hc-label">Name</span>
+									<input
+										class="hc-input"
+										bind:value={name}
+										placeholder={kind.type === 'counter' ? 'Deck Door Opens' : 'Name'}
+									/>
+								</label>
+								<label class="hc-field">
+									<span class="hc-label">Room</span>
+									<select class="hc-select" bind:value={roomId}>
+										<option value="">No room</option>
+										{#each [...rooms.list].sort((x, y) => x.name.localeCompare(y.name)) as r (r.id)}
+											<option value={r.id}>{r.name}</option>
+										{/each}
+									</select>
+								</label>
+							</div>
+							{#if form.descriptor.sections[0]?.fields.length}
+								<SectionForm {form} section={form.descriptor.sections[0]} showKeys={false} />
+							{/if}
+							{#if kind.type === 'schedule' && !making && core.older('0.1.82')}
+								<p class="hc-small">
+									homeCore can’t change a schedule’s times once it’s made: delete it and make it
+									again.
+								</p>
+							{/if}
+						</div>
+
+						{#if helper && !making}
+							<div class="hc-panel-head">
+								<p class="hc-eyebrow uses">
+									{using.length === 0
+										? 'No automations use it'
+										: using.length === 1
+											? 'Used by one automation'
+											: `Used by ${using.length} automations`}
+								</p>
+							</div>
 							{#if using.length === 0}
-								<p class="quiet">None yet. Rules call it <code>{helper.device_id}</code>.</p>
+								<p class="hc-small pad">Automations call it <code>{helper.device_id}</code>.</p>
 							{:else}
-								<ul>
-									{#each using as r (r.id)}<li>
-											<a href={`/settings/automations/${encodeURIComponent(r.id)}`}>{r.name}</a>
-										</li>{/each}
+								<ul class="hc-list">
+									{#each using as r (r.id)}
+										<li class="hc-item">
+											<a
+												class="hc-item-body"
+												href={`/settings/automations/${encodeURIComponent(r.id)}`}>{r.name}</a
+											>
+											<span
+												class="hc-state"
+												class:on={r.enabled !== false}
+												class:off={r.enabled === false}>{r.enabled === false ? 'Off' : 'On'}</span
+											>
+										</li>
+									{/each}
 								</ul>
 							{/if}
-						</div>
-						<div class="foot">
-							<button type="button" class="danger" onclick={remove}>Delete…</button>
-							{#if using.length > 0}
-								<span class="quiet"
-									>Deleting it turns off the {using.length === 1 ? 'rule' : `${using.length} rules`} above
-									until they’re changed.</span
-								>
-							{/if}
-						</div>
-					{/if}
-				</section>
-			{/if}
-		{/snippet}
-	</ListDetail>
+							<div class="foot">
+								<button type="button" class="hc-btn danger" onclick={remove}>Delete</button>
+								{#if using.length > 0}
+									<span class="hc-small"
+										>Deleting it turns off the {using.length === 1
+											? 'automation'
+											: `${using.length} automations`} above until they’re changed.</span
+									>
+								{/if}
+							</div>
+						{/if}
+					</section>
+				{/if}
+			{/snippet}
+		</ListDetail>
+	</SettingsPage>
 	{#if dirty && kind}
 		<SaveBar
 			count={making ? 1 : form.changes.length + (identityChanged ? 1 : 0)}
@@ -483,38 +626,16 @@
 {/if}
 
 <style>
-	.intro {
-		margin: 0 0 var(--space-3);
-		color: var(--ink-muted);
+	.group {
+		display: flex;
+		gap: var(--space-2);
+		margin: var(--space-3) var(--space-3) var(--space-2);
 	}
-	.new {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		height: 40px;
-		padding: 0 16px;
-		margin-bottom: var(--space-3);
-		border-radius: 20px;
-		border: none;
-		background: var(--accent);
-		color: var(--accent-ink);
-		font: inherit;
-		font-weight: 700;
+	.group:first-child {
+		margin-top: 0;
 	}
-	h2 {
-		margin: var(--space-3) 0 6px;
-		font-size: 12px;
-		font-weight: 700;
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
-		color: var(--ink-muted);
-	}
-	h2.title {
-		margin: 0;
-		font-size: 20px;
-		letter-spacing: 0;
-		text-transform: none;
-		color: var(--ink);
+	.group span {
+		opacity: 0.7;
 	}
 	.items {
 		list-style: none;
@@ -522,22 +643,7 @@
 		padding: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 6px;
-	}
-	.items a {
-		display: flex;
-		align-items: center;
-		gap: var(--space-2);
-		min-height: 54px;
-		padding: 6px var(--space-3);
-		border-radius: 12px;
-		border: 1px solid var(--line);
-		color: var(--ink);
-		text-decoration: none;
-	}
-	.items a[aria-current='page'] {
-		background: var(--surface);
-		border-color: var(--accent);
+		gap: 2px;
 	}
 	.text {
 		display: flex;
@@ -545,157 +651,108 @@
 		flex: 1;
 		min-width: 0;
 	}
-	.sub,
-	.state {
-		color: var(--ink-muted);
-		font-size: 13px;
+	.head {
+		flex-wrap: wrap;
+		gap: var(--space-3);
 	}
-	.state {
-		text-align: right;
-		max-width: 45%;
+	.who {
+		flex: 1 1 200px;
+		min-width: 0;
 	}
-	.card {
+	.who p,
+	.pad,
+	.uses {
+		margin: 0;
+	}
+	.pad {
+		padding: 0 var(--space-4) var(--space-4);
+	}
+	.body {
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-3);
-		padding: var(--space-4) var(--space-5);
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--card-line);
+		gap: var(--space-4);
 	}
 	.kinds {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-		gap: var(--space-2);
+		grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+		gap: var(--space-3);
 	}
-	.kinds button {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: 4px;
-		padding: var(--space-3);
-		border-radius: 12px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
-		text-align: left;
+	.kinds .hc-choice {
+		cursor: pointer;
 	}
-	.kinds span {
-		color: var(--ink-muted);
-		font-size: 13px;
-		line-height: 1.4;
+	.kinds .hc-choice:hover {
+		border-color: var(--line-strong);
 	}
 	.live {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: var(--space-2) var(--space-3);
-		padding: var(--space-3) var(--space-4);
-		border-radius: 12px;
-		background: var(--bg);
-		border: 1px solid var(--card-line);
+		gap: var(--space-3);
+		padding: var(--space-4);
+		border-radius: var(--r-m);
+		border: 1px solid var(--line);
+		background: var(--surface-2);
 	}
 	.live.on {
-		background: var(--lit-bg);
-		color: var(--lit-ink);
-		border-color: var(--lit-card-line);
+		border-color: var(--state-on);
+		background: var(--state-on-bg);
 	}
 	.big {
-		font-family: var(--font-num);
-		font-size: 28px;
-		font-weight: 600;
-	}
-	.what {
-		flex: 1;
-		font-weight: 600;
-	}
-	.live button {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		min-width: 40px;
-		height: 38px;
-		padding: 0 14px;
-		border-radius: 19px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
+		flex: 1 1 120px;
+		min-width: 0;
+		font-size: var(--text-title);
+		line-height: 34px;
 		font-weight: 700;
+		font-variant-numeric: tabular-nums;
+		overflow-wrap: anywhere;
 	}
-	.live button:disabled {
-		opacity: 0.5;
+	.big.small {
+		font-size: var(--text-section);
+		line-height: 26px;
+	}
+	.acts {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2);
+	}
+	.setto {
+		width: 180px;
+		max-width: 100%;
+	}
+	.bar {
+		flex: 1 1 100%;
+		height: 6px;
+		border-radius: var(--r-pill);
+		background: var(--line);
+		overflow: hidden;
+	}
+	.bar span {
+		display: block;
+		height: 100%;
+		background: var(--state-on);
 	}
 	.identity {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
 		gap: var(--space-3);
 	}
-	.identity label {
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
-		font-weight: 600;
-		font-size: 14px;
-	}
-	input,
-	select {
-		height: 40px;
-		box-sizing: border-box;
-		padding: 0 12px;
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		background: var(--bg);
+	.hc-item a {
 		color: var(--ink);
-		font: inherit;
-		font-weight: 400;
+		text-decoration: none;
 	}
-	h3 {
-		margin: 0 0 6px;
-		font-size: 15px;
-	}
-	.uses ul {
-		margin: 0;
-		padding-left: 1.2em;
-		line-height: 1.6;
-	}
-	.uses,
-	.foot {
-		padding-top: var(--space-3);
-		border-top: 1px solid var(--line);
+	.hc-item a:hover {
+		text-decoration: underline;
 	}
 	.foot {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-3);
-	}
-	.danger {
-		height: 40px;
-		padding: 0 16px;
-		border-radius: 20px;
-		border: 1px solid var(--alert-line);
-		background: none;
-		color: var(--alert);
-		font: inherit;
-		font-weight: 700;
+		padding: var(--space-3) var(--space-4);
+		border-top: 1px solid var(--card-line);
 	}
 	.quiet {
-		margin: 0;
 		color: var(--ink-muted);
-		font-size: 13px;
-		line-height: 1.5;
-	}
-	code {
-		font-family: var(--font-num);
-	}
-	.trouble {
-		margin: 0;
-		padding: var(--space-3);
-		border-radius: 10px;
-		background: var(--alert-bg);
-		color: var(--alert);
-		font-weight: 600;
 	}
 </style>

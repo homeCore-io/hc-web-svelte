@@ -13,6 +13,9 @@
 	import Search from '@lucide/svelte/icons/search';
 	import X from '@lucide/svelte/icons/x';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+	import Icon from '#lib/components/Icon.svelte';
+	import SettingsPage from '#lib/components/SettingsPage.svelte';
 	import { devices } from '#lib/devices.svelte.js';
 	import { rooms } from '#lib/rooms.svelte.js';
 	import { session } from '#lib/me.svelte.js';
@@ -41,6 +44,22 @@
 	const tally = $derived(counts(rows, shape));
 	const byPlugin = $derived(plugins(rows, scenes));
 	const sceneCount = $derived(rows.filter((r) => r.scene).length);
+	const facts = $derived(
+		devices.loaded
+			? [
+					tally.all === 1 ? 'One device' : `${tally.all} devices`,
+					tally.offline ? `${tally.offline} offline` : 'none offline',
+					tally.battery
+						? tally.battery === 1
+							? 'one battery low'
+							: `${tally.battery} batteries low`
+						: '',
+					tally.noroom ? `${tally.noroom} in no room` : ''
+				]
+					.filter(Boolean)
+					.join(' · ')
+			: undefined
+	);
 	const roomNames = $derived([...rooms.list].sort((a, b) => a.name.localeCompare(b.name)));
 
 	const CHIPS: { id: Filter; label: string }[] = [
@@ -160,7 +179,7 @@
 								: 'A plugin that still reports one brings it back as new on its next report. Remove it in the plugin (or its hub) first.'
 						]
 					: []),
-				'Rules that name them are turned off until someone changes them.'
+				'Automations that name them are turned off until someone changes them.'
 			],
 			go: 'Delete',
 			danger: true,
@@ -174,17 +193,29 @@
 			done.error ??
 			`${names.length === 1 ? 'One device' : `${names.length} devices`} deleted.` +
 				(done.rules.length > 0
-					? ` Turned off ${done.rules.length === 1 ? 'the rule' : `${done.rules.length} rules`} that named ${names.length === 1 ? 'it' : 'them'}: ${done.rules.join(', ')}.`
+					? ` Turned off ${done.rules.length === 1 ? 'the automation' : `${done.rules.length} automations`} that named ${names.length === 1 ? 'it' : 'them'}: ${done.rules.join(', ')}.`
 					: '');
 		if (!done.error) picked = {};
 	}
 </script>
 
+{#snippet nowCell(r: (typeof rows)[number])}
+	{#if r.offline}
+		<span class="hc-state bad">Offline</span>
+	{:else if r.warn}
+		<span class="hc-state bad">{r.now}</span>
+	{:else if r.now}
+		<span class="muted">{r.now}</span>
+	{:else}
+		<span class="muted">Nothing to report</span>
+	{/if}
+{/snippet}
+
 {#if !session.can('devices:write')}
 	<p class="quiet">Settings are for people who may change the house.</p>
 {:else}
-	<div class="page">
-		<div class="tools">
+	<SettingsPage title="Devices" {facts}>
+		<div class="hc-toolbar">
 			<label class="search">
 				<Search size={18} aria-hidden="true" />
 				<input
@@ -199,24 +230,33 @@
 				{#each CHIPS as c (c.id)}
 					<button
 						type="button"
+						class="hc-chip"
+						class:on={filter === c.id}
 						aria-pressed={filter === c.id}
 						onclick={() => set('show', c.id === 'all' ? null : c.id)}
 						>{c.label} <span class="n">{tally[c.id]}</span></button
 					>
 				{/each}
 			</div>
-			<!-- On a phone too: the chips scroll, the filters follow below them (#82). -->
-			<label class="plugin"
+			<span class="grow"></span>
+			<!-- On a phone too: the chips wrap, the filters follow below them (#82). -->
+			<label class="pick"
 				>Plugin
-				<select value={plugin} onchange={(e) => set('plugin', e.currentTarget.value)}>
+				<select
+					class="hc-select"
+					value={plugin}
+					onchange={(e) => set('plugin', e.currentTarget.value)}
+				>
 					<option value="">Any</option>
 					{#each byPlugin as p (p.id)}<option value={p.id}>{p.label} · {p.count}</option>{/each}
 				</select>
 			</label>
 			{#if sceneCount > 0}
-				<label class="check"
+				<label class="pick check"
 					><input
 						type="checkbox"
+						role="switch"
+						class="hc-switch"
 						checked={scenes}
 						onchange={(e) => set('scenes', e.currentTarget.checked ? '1' : null)}
 					/>
@@ -229,26 +269,31 @@
 
 		{#if orphans && orphans.total_orphans > 0 && !query.trim()}
 			<!-- One line, opened to read (#80): it used to take a phone's first two screens. -->
-			<details class="orphans" aria-label="Devices plugins no longer report">
+			<details class="hc-notice orphans" aria-label="Devices plugins no longer report">
 				<summary
-					>{orphans.total_orphans === 1
-						? 'One device may be gone'
-						: `${orphans.total_orphans} devices may be gone`}: {orphans.plugins
-						.map((p) => `${pluginLabel(p.plugin_id)} ${p.suspects.length}`)
-						.join(', ')}</summary
+					><TriangleAlert size={18} aria-hidden="true" /><span class="hc-notice-text"
+						>{orphans.total_orphans === 1
+							? 'One device may be gone'
+							: `${orphans.total_orphans} devices may be gone`}: {orphans.plugins
+							.map((p) => `${pluginLabel(p.plugin_id)} ${p.suspects.length}`)
+							.join(', ')}</span
+					><span class="hc-small more">Show</span></summary
 				>
 				{#each orphans.plugins as p (p.plugin_id)}
 					<div>
-						<strong
-							>{pluginLabel(p.plugin_id)} reports {p.plugin_reports} devices; homeCore holds {p.core_holds}.</strong
-						>
-						<span>
+						<span class="why">
+							<strong
+								>{pluginLabel(p.plugin_id)} reports {p.plugin_reports} devices; homeCore holds {p.core_holds}.</strong
+							>
 							The {p.core_holds - p.plugin_reports === 1 ? 'one' : p.core_holds - p.plugin_reports} heard
 							from longest ago {p.suspects.length === 1 ? 'is' : 'are'} probably gone:
 							{p.suspects.map((x) => x.name).join(', ')}. Check before deleting: it’s a count, not a
 							certainty.
 						</span>
-						<button type="button" onclick={() => selectOrphans(p.suspects.map((x) => x.device_id))}
+						<button
+							type="button"
+							class="hc-btn small"
+							onclick={() => selectOrphans(p.suspects.map((x) => x.device_id))}
 							>Select {p.suspects.length === 1 ? 'it' : 'them'}</button
 						>
 					</div>
@@ -258,68 +303,93 @@
 
 		{#if !devices.loaded}
 			<p class="quiet">Loading devices…</p>
-		{:else if shown.length === 0}
-			<p class="quiet empty">
-				No device matches{query.trim() ? ` “${query.trim()}”` : ' this filter'}.
-				<button
-					type="button"
-					class="clear"
-					onclick={() => {
-						query = '';
-						set('q', null);
-						set('show', null);
-					}}>Show them all</button
-				>
-			</p>
-		{:else if wide.current}
-			<div class="table" role="table" aria-label="Devices">
-				<div class="row head" role="row">
-					<span role="columnheader"
-						><input
-							type="checkbox"
-							aria-label="Select all shown"
-							checked={allOn}
-							onchange={toggleAll}
-						/></span
-					>
-					<span role="columnheader">Name</span>
-					<span role="columnheader">Kind</span>
-					<span role="columnheader">Room</span>
-					<span role="columnheader">Plugin</span>
-					<span role="columnheader">Now</span>
-					<span role="columnheader">Last heard</span>
+		{:else if rows.length === 0}
+			<section class="hc-panel">
+				<div class="hc-empty">
+					<strong>No devices yet</strong>
+					Devices show here as plugins find them.
+					<a class="hc-btn go" href="/settings/plugins">Open Plugins</a>
 				</div>
-				{#each shown as r (r.id)}
-					<div class="row" role="row" class:on={picked[r.id]}>
-						<span role="cell"
-							><input
-								type="checkbox"
-								aria-label={`Select ${r.name}`}
-								checked={!!picked[r.id]}
-								onchange={() => (picked = { ...picked, [r.id]: !picked[r.id] })}
-							/></span
-						>
-						<a role="cell" class="name" href={`/settings/devices/${encodeURIComponent(r.id)}`}
-							>{r.name}</a
-						>
-						<span role="cell" class="muted">{r.kindLabel}</span>
-						<span role="cell" class:none={!r.room}>{r.room?.name ?? 'No room'}</span>
-						<span role="cell" class="muted">{r.pluginLabel}</span>
-						<span role="cell" class="now" class:warn={r.warn}>{r.now || '—'}</span>
-						<span role="cell" class="muted">{r.seen}</span>
-					</div>
-				{/each}
+			</section>
+		{:else if shown.length === 0}
+			<section class="hc-panel">
+				<div class="hc-empty">
+					<strong>No device matches{query.trim() ? ` “${query.trim()}”` : ' this filter'}</strong>
+					Try another name, or clear the filters.
+					<button
+						type="button"
+						class="hc-btn"
+						onclick={() => {
+							query = '';
+							set('q', null);
+							set('show', null);
+						}}>Show them all</button
+					>
+				</div>
+			</section>
+		{:else if wide.current}
+			<div class="hc-panel tablewrap">
+				<table class="hc-data" aria-label="Devices" data-wide-only>
+					<thead>
+						<tr>
+							<th class="cb"
+								><input
+									type="checkbox"
+									aria-label="Select all shown"
+									checked={allOn}
+									onchange={toggleAll}
+								/></th
+							>
+							<th>Name</th>
+							<th>Kind</th>
+							<th>Room</th>
+							<th>Plugin</th>
+							<th>Now</th>
+							<th>Last heard</th>
+						</tr>
+					</thead>
+					<tbody>
+						{#each shown as r (r.id)}
+							<tr class:on={picked[r.id]}>
+								<td class="cb"
+									><input
+										type="checkbox"
+										aria-label={`Select ${r.name}`}
+										checked={!!picked[r.id]}
+										onchange={() => (picked = { ...picked, [r.id]: !picked[r.id] })}
+									/></td
+								>
+								<td class="name"
+									><a class="namecell" href={`/settings/devices/${encodeURIComponent(r.id)}`}
+										><span class="hc-item-icon" aria-hidden="true"
+											><Icon name={r.icon} size={17} /></span
+										><span class="nm">{r.name}</span></a
+									></td
+								>
+								<td class="muted">{r.kindLabel}</td>
+								<td class:none={!r.room}>{r.room?.name ?? 'No room'}</td>
+								<td class="muted">{r.pluginLabel}</td>
+								<td>{@render nowCell(r)}</td>
+								<td class="muted">{r.seen}</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
 			</div>
 		{:else}
-			<ul class="list">
+			<ul class="hc-panel hc-list phone">
 				{#each shown as r (r.id)}
 					<li>
-						<a href={`/settings/devices/${encodeURIComponent(r.id)}`}>
-							<span class="text">
-								<span class="name">{r.name}</span>
-								<span class="sub" class:warn={r.warn}
-									>{r.room?.name ?? 'No room'} · {r.pluginLabel}{r.now ? ` · ${r.now}` : ''}</span
+						<a class="hc-item" href={`/settings/devices/${encodeURIComponent(r.id)}`}>
+							<span class="hc-item-icon" aria-hidden="true"><Icon name={r.icon} size={17} /></span>
+							<span class="hc-item-body">
+								{r.name}
+								<span class="hc-small"
+									>{r.room?.name ?? 'No room'} · {r.pluginLabel}{r.now && !r.warn
+										? ` · ${r.now}`
+										: ''}</span
 								>
+								{#if r.warn}<span class="hc-state bad">{r.now}</span>{/if}
 							</span>
 							<ChevronRight size={18} aria-hidden="true" />
 						</a>
@@ -336,28 +406,33 @@
 		{/if}
 
 		{#if shownRemoved.length}
-			<section class="removed" aria-label="Deleted devices">
-				<h2>Deleted</h2>
-				<p class="quiet">
+			<section class="hc-panel" aria-label="Deleted devices">
+				<div class="hc-panel-head">
+					<h2 class="hc-eyebrow">Deleted</h2>
+					<span class="hc-small">{shownRemoved.length}</span>
+				</div>
+				<p class="hc-small lead">
 					Their plugins still report them, but they’re kept out. Bring one back and it returns the
 					next time its plugin reports it, with its history.
 				</p>
-				<ul>
+				<ul class="hc-list">
 					{#each shownRemoved as r (r.device_id)}
-						<li>
-							<span class="text">
-								<span class="name">{r.name}</span>
-								<span class="sub"
+						<li class="hc-item">
+							<span class="hc-item-body">
+								{r.name}
+								<span class="hc-small"
 									>{pluginLabel(r.plugin_id)} · removed {fullDateOf(r.removed_at)}</span
 								>
 							</span>
-							<button type="button" class="back" onclick={() => bringBack(r)}>Bring back</button>
+							<button type="button" class="hc-btn small" onclick={() => bringBack(r)}
+								>Bring back</button
+							>
 						</li>
 					{/each}
 				</ul>
 			</section>
 		{/if}
-	</div>
+	</SettingsPage>
 
 	{#if selected.length > 0}
 		<div class="bulk" role="region" aria-label="Selected devices">
@@ -365,6 +440,7 @@
 			<label
 				>Move to
 				<select
+					class="hc-select"
 					disabled={busy}
 					value=""
 					onchange={(e) => {
@@ -378,38 +454,33 @@
 					<option value="-">No room</option>
 				</select>
 			</label>
-			<button type="button" class="danger" disabled={busy} onclick={remove}>Delete…</button>
-			<button type="button" class="clear" aria-label="Clear selection" onclick={() => (picked = {})}
-				><X size={18} aria-hidden="true" /></button
+			<button type="button" class="hc-btn danger" disabled={busy} onclick={remove}>Delete</button>
+			<button
+				type="button"
+				class="hc-btn icon quiet clear"
+				aria-label="Clear selection"
+				onclick={() => (picked = {})}><X size={18} aria-hidden="true" /></button
 			>
 		</div>
 	{/if}
 {/if}
 
 <style>
-	.page {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-3);
-	}
-	.tools {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-2) var(--space-3);
-	}
 	.search {
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
 		flex: 1 1 260px;
-		max-width: 420px;
-		height: 42px;
+		max-width: 320px;
+		height: var(--control);
 		padding: 0 var(--space-3);
-		border-radius: 21px;
+		border-radius: var(--r-m);
 		background: var(--surface);
 		border: 1px solid var(--line);
 		color: var(--ink-muted);
+	}
+	.search:focus-within {
+		border-color: var(--accent);
 	}
 	.search input {
 		flex: 1;
@@ -419,148 +490,122 @@
 		outline: none;
 		color: var(--ink);
 		font: inherit;
+		font-size: 13px;
 	}
 	.chips {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 6px;
-	}
-	.chips button {
-		height: 34px;
-		padding: 0 12px;
-		border-radius: 17px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
-		font-weight: 600;
-		font-size: 13px;
-	}
-	.chips button[aria-pressed='true'] {
-		background: var(--ink);
-		color: var(--bg);
-		border-color: var(--ink);
+		gap: var(--space-2);
 	}
 	.n {
 		opacity: 0.7;
 		font-variant-numeric: tabular-nums;
 	}
-	.plugin,
-	.check {
+	.pick {
 		display: flex;
 		align-items: center;
-		gap: 6px;
+		gap: var(--space-2);
 		color: var(--ink-muted);
 		font-size: 13px;
 	}
-	select {
-		height: 34px;
-		padding: 0 8px;
-		border-radius: 10px;
+	.check {
+		color: var(--ink);
+	}
+	.note {
+		margin: 0;
+		padding: var(--space-2) var(--space-3);
+		border-radius: var(--r-m);
 		border: 1px solid var(--line);
 		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
+		font-size: 13px;
 	}
 	.orphans {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-2);
-		padding: var(--space-2) var(--space-3);
-		border-radius: var(--radius);
-		background: var(--lit-bg);
-		color: var(--lit-ink);
-		border: 1px solid var(--lit-card-line);
+		display: block;
 	}
 	.orphans summary {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
 		cursor: pointer;
-		font-weight: 600;
+		list-style: none;
 	}
-	.orphans[open] summary {
-		margin-bottom: var(--space-2);
+	.orphans summary::-webkit-details-marker {
+		display: none;
 	}
-	.empty .clear {
-		margin-left: 6px;
-		padding: 0;
-		border: none;
-		background: none;
-		color: var(--accent);
-		font: inherit;
-		font-weight: 600;
+	.orphans summary :global(svg) {
+		flex: none;
+		color: var(--state-on-ink);
+	}
+	.orphans[open] .more {
+		display: none;
 	}
 	.orphans div {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 4px var(--space-3);
-		padding: var(--space-3) var(--space-4);
-		border-radius: var(--radius);
-		background: var(--lit-bg);
-		color: var(--lit-ink);
-		border: 1px solid var(--lit-card-line);
+		gap: var(--space-3);
+		margin-top: var(--space-3);
+		padding-top: var(--space-3);
+		border-top: 1px solid var(--card-line);
 	}
-	.orphans span {
-		flex: 1 1 320px;
-		color: var(--ink);
+	.why {
+		flex: 1 1 280px;
+		min-width: 0;
 		font-size: 13px;
-		line-height: 1.45;
+		line-height: 20px;
+		color: var(--ink-2);
 	}
-	.orphans strong {
-		flex-basis: 100%;
-	}
-	.orphans button {
-		height: 34px;
-		padding: 0 14px;
-		border-radius: 17px;
-		border: 1px solid var(--line);
-		background: var(--surface);
+	.why strong {
+		display: block;
 		color: var(--ink);
-		font: inherit;
-		font-weight: 700;
 	}
-	.table {
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--card-line);
+	.tablewrap {
 		overflow: hidden;
 	}
-	.row {
-		display: grid;
-		grid-template-columns:
-			36px minmax(0, 2fr) minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 1fr)
-			minmax(0, 1.6fr) minmax(0, 0.8fr);
-		align-items: center;
-		gap: var(--space-2);
-		min-height: 44px;
-		padding: 4px var(--space-3);
-		font-size: 14px;
+	table {
+		table-layout: fixed;
 	}
-	.row + .row {
-		border-top: 1px solid var(--line);
-	}
-	.row.on {
-		background: var(--nav-on);
-	}
-	.head {
-		font-size: 12px;
-		font-weight: 700;
-		color: var(--ink-muted);
-		text-transform: uppercase;
-		letter-spacing: 0.04em;
-	}
-	.row > * {
-		min-width: 0;
+	th,
+	td {
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
-	.name {
+	td {
+		height: var(--row);
+	}
+	th.cb,
+	td.cb {
+		width: 36px;
+		padding-right: 0;
+	}
+	th:nth-child(2) {
+		width: 28%;
+	}
+	th:nth-child(6) {
+		width: 18%;
+	}
+	th:nth-child(7) {
+		width: 110px;
+	}
+	tr.on td {
+		background: var(--nav-on);
+	}
+	.namecell {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		min-width: 0;
 		color: var(--ink);
 		font-weight: 600;
 		text-decoration: none;
 	}
-	a.name:hover {
+	.namecell:hover .nm {
 		text-decoration: underline;
+	}
+	.nm {
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 	.muted,
 	.quiet {
@@ -570,57 +615,31 @@
 		color: var(--ink-muted);
 		font-style: italic;
 	}
-	.warn {
-		color: var(--alert);
-		font-weight: 600;
-	}
 	.quiet {
 		margin: 0;
 		font-size: 13px;
 	}
-	.note {
+	.lead {
 		margin: 0;
-		padding: var(--space-2) var(--space-3);
-		border-radius: 10px;
-		background: var(--lit-bg);
-		color: var(--lit-ink);
-		font-weight: 600;
+		padding: var(--space-3) var(--space-4) 0;
 	}
-	.list {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--card-line);
-		overflow: hidden;
+	.phone li + li {
+		border-top: 1px solid var(--card-line);
 	}
-	.list li + li {
-		border-top: 1px solid var(--line);
-	}
-	.list a {
-		display: flex;
-		align-items: center;
-		gap: var(--space-2);
-		min-height: 58px;
-		padding: 6px var(--space-3) 6px var(--space-4);
+	.phone a {
+		flex-wrap: nowrap;
+		border-top: 0;
 		color: var(--ink);
 		text-decoration: none;
 	}
-	.list a :global(svg) {
-		color: var(--ink-muted);
+	.phone a > :global(svg) {
 		flex: none;
+		color: var(--ink-muted);
 	}
-	.text {
+	.phone .hc-item-body {
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
-		flex: 1;
-		min-width: 0;
-	}
-	.sub {
-		color: var(--ink-muted);
-		font-size: 13px;
+		align-items: flex-start;
 	}
 	.bulk {
 		position: sticky;
@@ -630,11 +649,12 @@
 		align-items: center;
 		flex-wrap: wrap;
 		gap: var(--space-3);
+		max-width: 1320px;
 		margin-top: var(--space-3);
 		padding: var(--space-3) var(--space-4);
-		border-radius: var(--radius);
-		background: var(--ink);
-		color: var(--bg);
+		border-radius: var(--r-l);
+		border: 1px solid var(--line-strong);
+		background: var(--surface-2);
 		box-shadow: var(--shadow);
 	}
 	@media (min-width: 700px) and (orientation: landscape), (min-width: 1100px) {
@@ -648,73 +668,7 @@
 	.bulk label {
 		display: flex;
 		align-items: center;
-		gap: 6px;
-	}
-	.bulk .danger {
-		height: 38px;
-		padding: 0 16px;
-		border-radius: 19px;
-		border: none;
-		background: var(--alert);
-		color: var(--alert-ink);
-		font: inherit;
-		font-weight: 700;
-	}
-	.bulk .clear {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: 38px;
-		height: 38px;
-		border-radius: 19px;
-		border: 1px solid color-mix(in srgb, var(--bg) 40%, transparent);
-		background: none;
-		color: var(--bg);
-	}
-	.removed {
-		display: flex;
-		flex-direction: column;
 		gap: var(--space-2);
-		margin-top: var(--space-4);
-	}
-	.removed h2 {
-		margin: 0;
 		font-size: 13px;
-		text-transform: uppercase;
-		letter-spacing: 0.06em;
-		color: var(--ink-muted);
-	}
-	.removed ul {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
-	}
-	.removed li {
-		display: flex;
-		align-items: center;
-		gap: var(--space-3);
-		padding: var(--space-2) var(--space-4);
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--card-line);
-	}
-	.removed .text {
-		flex: 1;
-		display: flex;
-		flex-direction: column;
-	}
-	.removed .back {
-		height: 32px;
-		padding: 0 12px;
-		border-radius: 16px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
-		font-size: 13px;
-		font-weight: 600;
 	}
 </style>

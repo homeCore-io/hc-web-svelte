@@ -30,7 +30,7 @@
 	</span>
 	<button class="discard" type="button" onclick={discard} disabled={saving}>Discard</button>
 	<button class="save" type="button" onclick={save} disabled={saving || blocked !== null}
-		>{saving ? 'Saving…' : saveLabel}</button
+		>{saving ? 'Saving' : saveLabel}</button
 	>
 </div>
 

@@ -189,7 +189,7 @@
 		if (r.scene) return ran[r.ref] ? 'Ran' : 'Run';
 		const c = r.view?.control;
 		if (!c || c.kind === 'switch') return undefined;
-		if (c.kind === 'lock') return c.locked ? 'Unlock…' : 'Lock';
+		if (c.kind === 'lock') return c.locked ? 'Unlock' : 'Lock';
 		if (c.kind === 'play') return c.playing ? 'Pause' : 'Play';
 		if (c.kind === 'timer') return c.running ? 'Cancel' : 'Start';
 		return c.label;

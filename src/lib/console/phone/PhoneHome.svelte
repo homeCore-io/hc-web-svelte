@@ -26,7 +26,7 @@
 </script>
 
 {#if !devices.loaded}
-	<p class="quiet">Loading the house…</p>
+	<p class="quiet">Loading the house</p>
 {:else}
 	<div class="phome">
 		<div class="hglow" aria-hidden="true"></div>

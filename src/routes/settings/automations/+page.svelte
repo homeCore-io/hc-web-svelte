@@ -22,6 +22,7 @@
 	import Plus from '@lucide/svelte/icons/plus';
 	import SettingsPage from '#lib/components/SettingsPage.svelte';
 	import Words from '#lib/components/rules/Words.svelte';
+	import { automationNeeds } from '#lib/automationNeeds.svelte.js';
 	import { devices } from '#lib/devices.svelte.js';
 	import { rooms } from '#lib/rooms.svelte.js';
 	import { scenes } from '#lib/scenes.svelte.js';
@@ -198,6 +199,10 @@
 		)
 	);
 	const tally = $derived(counts(rows, query));
+	// The sidebar's figure beside Automations: every one that needs a look, whatever is searched.
+	$effect(() => {
+		if (rules) automationNeeds.set(counts(rows, '').attention);
+	});
 	const grouped = $derived(
 		groupsOf(
 			shown,

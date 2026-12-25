@@ -439,7 +439,7 @@
 						: []
 					: mine.length
 						? [
-								`${cap(its(mine.length, 'goes', 'go'))}, with names and rooms; rules that use them are turned off.`
+								`${cap(its(mine.length, 'goes', 'go'))}, with names and rooms; automations that use them are turned off.`
 							]
 						: []),
 				'You choose next whether its settings go too.'

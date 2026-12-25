@@ -30,7 +30,7 @@
 
 {#if !failed}
 	<figure class="preview" class:small class:ready>
-		{#if !ready && !small}<span class="wait" aria-hidden="true">Loading…</span>{/if}
+		{#if !ready && !small}<span class="wait" aria-hidden="true">Loading</span>{/if}
 		{#if video}
 			<video
 				{src}

@@ -36,6 +36,7 @@
 	import { devices } from '#lib/devices.svelte.js';
 	import { byRoom } from '#lib/summary.js';
 	import { alerts } from '#lib/alerts.svelte.js';
+	import { automationNeeds } from '#lib/automationNeeds.svelte.js';
 	import { adding } from '#lib/adding.svelte.js';
 	import { finder } from '#lib/finder.svelte.js';
 	import { heading } from '#lib/heading.svelte.js';
@@ -227,7 +228,7 @@
 	<header class="tb" bind:offsetHeight={barHeight}>
 		<button
 			bind:this={collapser}
-			class="collapse"
+			class="hc-btn quiet icon small collapse"
 			aria-label={folded ? 'Open the sidebar' : 'Fold the sidebar'}
 			aria-expanded={!folded}
 			title={folded ? 'Open the sidebar (Ctrl+\\)' : 'Fold the sidebar (Ctrl+\\)'}
@@ -258,7 +259,7 @@
 			<kbd aria-hidden="true">Ctrl K</kbd>
 		</button>
 		<a
-			class="tbtn ghost bell"
+			class="hc-btn quiet small tbtn bell"
 			href="/alerts"
 			aria-label={alertCount > 0 ? `Alerts: ${alertCount}` : 'Alerts'}
 			aria-current={pathname.startsWith('/alerts') ? 'page' : undefined}
@@ -271,7 +272,7 @@
 		<AskButton variant="console" />
 		{#if houseList.length > 0}
 			<button
-				class="tbtn ghost"
+				class="hc-btn quiet icon small tbtn"
 				aria-label="Household settings"
 				aria-expanded={menu === 'house'}
 				aria-haspopup="dialog"
@@ -317,7 +318,13 @@
 						{#each items as item (item.slug)}
 							{@const Icon = SETTINGS_ICONS[item.slug]}
 							{@const n =
-								item.slug === 'devices' ? offlineCount : item.slug === 'alerts' ? alertCount : 0}
+								item.slug === 'devices'
+									? offlineCount
+									: item.slug === 'alerts'
+										? alertCount
+										: item.slug === 'automations'
+											? automationNeeds.count
+											: 0}
 							<a
 								class="si"
 								href={`/settings/${item.slug}`}
@@ -487,20 +494,6 @@
 	.tb > * {
 		flex: none;
 	}
-	.collapse {
-		width: 34px;
-		height: 34px;
-		border: 0;
-		border-radius: 9px;
-		display: grid;
-		place-items: center;
-		background: transparent;
-		color: var(--ink-muted);
-	}
-	.collapse:hover {
-		background: var(--con-raise);
-		color: var(--ink);
-	}
 	.brand {
 		display: flex;
 		align-items: center;
@@ -557,24 +550,6 @@
 	.find kbd {
 		font: 500 11px var(--font);
 	}
-	.tbtn {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		height: 32px;
-		padding: 0 10px;
-		border: 0;
-		border-radius: 9px;
-		background: var(--con-raise);
-		color: var(--ink);
-		font: 600 13px var(--font);
-		text-decoration: none;
-	}
-	.tbtn.ghost {
-		background: transparent;
-		color: var(--ink-muted);
-	}
-	.tbtn.ghost:hover,
 	.tbtn[aria-expanded='true'],
 	.tbtn[aria-current='page'] {
 		background: var(--con-raise);

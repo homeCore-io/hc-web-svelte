@@ -118,7 +118,7 @@ describe('what a device can be told', () => {
 		expect(labels(commandsOf(d('zz_speaker_den')))).toEqual([
 			'set volume',
 			'set volume',
-			'play a favourite'
+			'play a favorite'
 		]);
 		expect(labels(commandsOf({ ...d('core.timer_den_fan'), plugin_id: 'core.glue' }))).toEqual([
 			'start',
@@ -213,7 +213,7 @@ describe('a long list of commands, grouped', () => {
 				attributes: { volume: { kind: 'integer', writable: true, min: 0, max: 100 } },
 				actions: [
 					{ id: 'pause', label: 'Pause', category: 'Playback' },
-					{ id: 'play_favorite', label: 'Play a favourite', category: 'Content' },
+					{ id: 'play_favorite', label: 'Play a favorite', category: 'Content' },
 					{ id: 'join', label: 'Group with…', category: 'Grouping' }
 				]
 			}

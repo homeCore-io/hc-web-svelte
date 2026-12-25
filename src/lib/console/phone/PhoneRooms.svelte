@@ -16,7 +16,7 @@
 
 <PhoneTop title="Rooms" />
 {#if !devices.loaded}
-	<p class="quiet">Loading the house…</p>
+	<p class="quiet">Loading the house</p>
 {:else if h.tiles.length === 0}
 	<p class="quiet">No rooms yet.</p>
 {:else}

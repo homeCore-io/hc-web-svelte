@@ -69,7 +69,8 @@
 				<div class="about">
 					<label for={idOf(key)}>
 						{f.label ?? key}
-						{#if changed}<span class="was">was {describe(f, form.original[key])}</span>{/if}
+						{#if changed}<span class="hc-state tag on">was {describe(f, form.original[key])}</span
+							>{/if}
 					</label>
 					{#if f.help}<span class="help">{f.help}</span>{/if}
 					{#if showKeys}<code>{key}</code>{/if}
@@ -150,14 +151,6 @@
 		font-weight: 600;
 		font-size: var(--text-body);
 	}
-	.was {
-		padding: 2px 8px;
-		border-radius: var(--r-s);
-		background: var(--state-on-bg);
-		color: var(--state-on-ink);
-		font-size: var(--text-small);
-		font-weight: 600;
-	}
 	.help {
 		color: var(--ink-muted);
 		font-size: var(--text-note);
@@ -166,7 +159,7 @@
 	code {
 		align-self: flex-start;
 		font-family: var(--font-num);
-		font-size: 11px;
+		font-size: var(--text-label);
 		color: var(--ink-muted);
 		opacity: 0.8;
 	}

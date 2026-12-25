@@ -38,10 +38,10 @@
 
 <div class="areas">
 	<div class="shapes" role="group" aria-label="Start from">
-		<span class="quiet">Start from</span>
+		<span class="hc-small">Start from</span>
 		{#each AREA_SHAPES as s (s.id)}
 			<button
-				class="shape"
+				class="hc-btn small"
 				aria-pressed={shape === s.id}
 				onclick={() => {
 					set(structuredClone(s.rows));
@@ -68,26 +68,25 @@
 	{/each}
 	{#if picked}
 		<div class="picked">
-			<label
-				>Name <input
+			<label class="hc-field"
+				><span class="hc-label">Name</span><input
+					class="hc-input"
 					value={picked.name}
 					oninput={(e) => set(rename(rows, picked.id, e.currentTarget.value))}
 				/></label
 			>
 			<div class="line">
-				<span class="quiet">Width</span>
-				<button class="icon" aria-label="Narrower" onclick={() => set(resize(rows, picked.id, -1))}
-					>−</button
-				>
-				<span class="n">{picked.w}</span>
-				<button class="icon" aria-label="Wider" onclick={() => set(resize(rows, picked.id, 1))}
-					>+</button
-				>
-				<span class="quiet">its neighbor gives or takes</span>
+				<span class="hc-small">Width</span>
+				<span class="hc-stepper">
+					<button aria-label="Narrower" onclick={() => set(resize(rows, picked.id, -1))}>−</button>
+					<span>{picked.w}</span>
+					<button aria-label="Wider" onclick={() => set(resize(rows, picked.id, 1))}>+</button>
+				</span>
+				<span class="hc-small">its neighbor gives or takes</span>
 			</div>
 			<div class="line">
 				<button
-					class="plain"
+					class="hc-btn small"
 					disabled={picked.w < 4}
 					onclick={() => {
 						const out = split(rows, picked.id);
@@ -95,10 +94,10 @@
 						if (out.id) sel = out.id;
 					}}>Split in two</button
 				>
-				<button class="plain" onclick={() => set(shift(rows, picked.id, -1))}>← Move</button>
-				<button class="plain" onclick={() => set(shift(rows, picked.id, 1))}>Move →</button>
+				<button class="hc-btn small" onclick={() => set(shift(rows, picked.id, -1))}>← Move</button>
+				<button class="hc-btn small" onclick={() => set(shift(rows, picked.id, 1))}>Move →</button>
 				<button
-					class="plain danger"
+					class="hc-btn quiet danger small"
 					disabled={rows.flat().length < 2}
 					onclick={() => {
 						set(remove(rows, picked.id));
@@ -106,7 +105,7 @@
 					}}>Remove</button
 				>
 			</div>
-			<small class="quiet"
+			<small class="hc-small"
 				>{picked.w <= 4
 					? 'Four columns or fewer: its cards are one a row, as wide as it.'
 					: 'Its cards sit side by side, at their own sizes.'}</small
@@ -114,7 +113,7 @@
 		</div>
 	{/if}
 	<button
-		class="plain"
+		class="hc-btn quiet small add"
 		onclick={() => {
 			const out = addRow(rows);
 			set(out.rows);
@@ -127,33 +126,24 @@
 	.areas {
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: var(--space-2);
 	}
-	.shapes {
+	.shapes,
+	.line {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 6px;
+		gap: var(--space-2);
 		align-items: center;
-		font-size: 12.5px;
 	}
-	.shape {
-		min-height: 30px;
-		padding: 0 12px;
-		border-radius: 999px;
-		border: 1px solid var(--line);
-		background: var(--bg);
-		color: var(--ink);
-	}
-	.shape[aria-pressed='true'] {
-		border-color: var(--accent);
-		color: var(--accent);
+	.add {
+		align-self: flex-start;
 	}
 	.row12 {
 		display: grid;
 		grid-template-columns: repeat(12, minmax(0, 1fr));
-		gap: 4px;
-		padding: 4px;
-		border-radius: 10px;
+		gap: var(--space-1);
+		padding: var(--space-1);
+		border-radius: var(--r-m);
 		border: 1px solid var(--line);
 		background: var(--bg);
 	}
@@ -165,9 +155,9 @@
 		gap: 2px;
 		min-height: 60px;
 		min-width: 0;
-		padding: 4px;
+		padding: var(--space-1);
 		overflow: hidden;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		border: 1px solid color-mix(in srgb, var(--hue) 45%, transparent);
 		background: color-mix(in srgb, var(--hue) 10%, transparent);
 		color: var(--ink);
@@ -177,11 +167,11 @@
 		background: color-mix(in srgb, var(--hue) 22%, transparent);
 	}
 	.area b {
-		font-size: 12.5px;
+		font-size: var(--text-note);
 		white-space: nowrap;
 	}
 	.area small {
-		font-size: 11px;
+		font-size: var(--text-label);
 		color: var(--ink-muted);
 	}
 	.area .what {
@@ -192,58 +182,10 @@
 	.picked {
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
-		padding: 10px;
-		border-radius: 12px;
+		gap: var(--space-2);
+		padding: var(--space-3);
+		border-radius: var(--r-l);
 		border: 1px solid var(--line);
 		background: var(--surface-2);
-	}
-	.picked label {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		font-size: 12.5px;
-	}
-	.picked input {
-		flex: 1;
-		min-width: 0;
-	}
-	.line {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 6px;
-		align-items: center;
-		font-size: 12.5px;
-	}
-	.n {
-		width: 24px;
-		text-align: center;
-		font-variant-numeric: tabular-nums;
-	}
-	.icon {
-		width: 30px;
-		height: 30px;
-		border-radius: 8px;
-		border: 1px solid var(--line);
-		background: var(--bg);
-		color: var(--ink);
-	}
-	.plain {
-		min-height: 32px;
-		padding: 0 12px;
-		border-radius: 999px;
-		border: 1px solid var(--line);
-		background: var(--bg);
-		color: var(--ink);
-		align-self: flex-start;
-	}
-	.plain:disabled {
-		opacity: 0.5;
-	}
-	.danger {
-		color: var(--bad, #e58a8a);
-	}
-	.quiet {
-		color: var(--ink-muted);
 	}
 </style>

@@ -15,6 +15,7 @@
 	import { alertIgnores, ignoreAlerts } from '#lib/admin.js';
 	import type { AlertIgnore } from '#lib/alerts.js';
 	import { onMount } from 'svelte';
+	import { keepTrouble, keptTrouble, troubleCount } from '#lib/diagnostics.js';
 	import { session } from '#lib/me.svelte.js';
 	import { core } from '#lib/core.svelte.js';
 	import { houseUnits } from '#lib/houseUnits.svelte.js';
@@ -66,6 +67,7 @@
 		loadVersions,
 		loadUpdates,
 		loadKept,
+		loadDiagnostics,
 		restartAndWait,
 		setLevel,
 		type Status,
@@ -123,6 +125,18 @@
 		if (p.ok) plugins = pluginHealth(p.data);
 	}
 	let updates = $state.raw<{ core?: Latest; app?: Latest }>({});
+	// How many things Diagnostics would show: the last count while it is fresh, or gathered once.
+	let troubles = $state(0);
+	$effect(() => {
+		if (!diagnosable) return;
+		const kept = keptTrouble();
+		if (kept !== undefined) return void (troubles = kept);
+		void loadDiagnostics().then((d) => {
+			if (!d.ok) return;
+			troubles = troubleCount(d.data);
+			keepTrouble(troubles);
+		});
+	});
 	onMount(() => {
 		void load();
 		void loadUpdates().then((u) => {
@@ -407,7 +421,9 @@
 		{facts}
 	>
 		{#snippet actions()}
-			{#if diagnosable}<a class="hc-btn" href="/settings/system/diagnostics">Diagnostics</a>{/if}
+			{#if diagnosable}<a class="hc-btn" href="/settings/system/diagnostics"
+					>Diagnostics{#if troubles}<span class="hc-state tag on">{troubles}</span>{/if}</a
+				>{/if}
 			<a class="hc-btn" href={RELEASE_NOTES} target="_blank" rel="noreferrer">Release notes</a>
 		{/snippet}
 

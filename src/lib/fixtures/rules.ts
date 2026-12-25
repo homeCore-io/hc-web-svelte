@@ -116,8 +116,8 @@ export const DEVICES: CoreDevice[] = [
 				},
 				{
 					id: 'play_favorite',
-					label: 'Play a favourite',
-					sentence: 'play the favourite {favorite} on {device}',
+					label: 'Play a favorite',
+					sentence: 'play the favorite {favorite} on {device}',
 					params: [{ name: 'favorite', kind: 'string', required: true }]
 				}
 			] as never

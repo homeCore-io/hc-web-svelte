@@ -43,7 +43,7 @@
 </script>
 
 {#if !devices.loaded}
-	<p class="quiet">Loading the house…</p>
+	<p class="quiet">Loading the house</p>
 {:else if list.length === 0}
 	<p class="quiet">Nothing to show now. <a href="/">Back to Home</a></p>
 {:else}

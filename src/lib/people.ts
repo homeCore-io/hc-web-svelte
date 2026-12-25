@@ -184,7 +184,7 @@ export const LEVEL_WORDS: Record<KeyLevel, { name: string; what: string }> = {
 		name: 'Everything you can do',
 		what: 'Every permission you hold. For an admin, that’s people, plugins and keys too.'
 	},
-	custom: { name: 'Choose exactly…', what: 'Pick from homeCore’s permissions, one by one.' }
+	custom: { name: 'Choose exactly', what: 'Pick from homeCore’s permissions, one by one.' }
 };
 
 const READS = ['devices:read', 'automations:read', 'scenes:read', 'areas:read', 'content:read'];

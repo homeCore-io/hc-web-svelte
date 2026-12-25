@@ -137,7 +137,7 @@
 	};
 	const items = $derived(run ? Object.entries(run.items) : []);
 	const STATE: Record<Run['state'], string> = {
-		running: 'Working…',
+		running: 'Working',
 		waiting: 'Waiting for you',
 		done: 'Done',
 		failed: 'Didn’t work',
@@ -161,10 +161,10 @@
 		{/if}
 		<button
 			type="button"
-			class="go"
+			class="hc-btn go"
 			class:danger={dangerous(action)}
 			disabled={busy}
-			onclick={start}>{busy ? 'Starting…' : action.stream ? 'Start' : 'Run'}</button
+			onclick={start}>{busy ? 'Starting' : action.stream ? 'Start' : 'Run'}</button
 		>
 	{:else}
 		<div class="state" role="status">
@@ -177,10 +177,13 @@
 					><span style={`width:${Math.max(2, Math.min(100, run.percent))}%`}></span></span
 				>
 			{/if}
-			{#if !finished(run) && action.cancelable}<button type="button" class="plain" onclick={cancel}
-					>Cancel</button
+			{#if !finished(run) && action.cancelable}<button
+					type="button"
+					class="hc-btn small"
+					onclick={cancel}>Cancel</button
 				>{/if}
-			{#if finished(run)}<button type="button" class="plain" onclick={again}>Again</button>{/if}
+			{#if finished(run)}<button type="button" class="hc-btn small" onclick={again}>Again</button
+				>{/if}
 		</div>
 		{#if run.lines.length}
 			<ol class="log">
@@ -203,7 +206,7 @@
 				</div>
 				<button
 					type="button"
-					class="go"
+					class="hc-btn go"
 					disabled={run.prompt.required.some(
 						(r) =>
 							run?.prompt?.fields.find((f) => f.name === r)?.kind !== 'bool' &&
@@ -246,7 +249,7 @@
 				<dd>{l.value}</dd>{/each}
 		</dl>
 	{/if}
-	{#if trouble}<p class="trouble" role="alert">{trouble}</p>{/if}
+	{#if trouble}<p class="hc-notice bad" role="alert">{trouble}</p>{/if}
 </div>
 
 <style>
@@ -263,28 +266,10 @@
 		align-items: flex-end;
 		gap: var(--space-3);
 	}
-	.go,
-	.plain {
-		height: 36px;
-		padding: 0 16px;
-		border-radius: 18px;
-		border: none;
-		background: var(--accent);
-		color: var(--accent-ink);
-		font: inherit;
-		font-weight: 700;
-	}
 	.go.danger {
 		background: var(--alert);
+		border-color: var(--alert);
 		color: var(--alert-ink);
-	}
-	.plain {
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-	}
-	button:disabled {
-		opacity: 0.5;
 	}
 	.state {
 		display: flex;
@@ -384,11 +369,6 @@
 		margin: 0;
 		font-size: var(--text-note);
 		color: var(--ink-muted);
-	}
-	.trouble {
-		margin: 0;
-		color: var(--alert);
-		font-weight: 600;
 	}
 	.result {
 		display: grid;

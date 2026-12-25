@@ -6,6 +6,8 @@
  */
 import type { CoreDevice, DeviceAction, ParamSpec } from './devices.js';
 import { optionsFromList, type Option } from './details.js';
+import { timeShown } from './timepick.js';
+import { units, type Clock } from './units.js';
 
 export type RotationOrder = 'in_turn' | 'shuffle' | 'random';
 export type PeriodUnit = 'hour' | 'day' | 'week';
@@ -186,12 +188,19 @@ export const hhmm = (t: string) => t.slice(0, 5);
 /** "22:00" → "22:00:00", as homeCore reads a time. */
 export const fullTime = (t: string) => (t.length === 5 ? `${t}:00` : t);
 
-/** When a choice plays, in words: "only when Night is on · 22:00–06:00 · Sat, Sun". */
-export function whenWords(when: ChoiceWhen | undefined, modeName: (id: string) => string): string {
+/** When a choice plays, in words: "only when Night is on · 10:00 PM to 6:00 AM · Sat, Sun". */
+export function whenWords(
+	when: ChoiceWhen | undefined,
+	modeName: (id: string) => string,
+	clock: Clock = units().clock
+): string {
 	if (!when) return 'any time';
 	const parts: string[] = [];
 	if (when.modes?.length) parts.push(`when ${when.modes.map(modeName).join(' or ')} is on`);
-	if (when.between) parts.push(`${hhmm(when.between.start)}–${hhmm(when.between.end)}`);
+	if (when.between)
+		parts.push(
+			`${timeShown(hhmm(when.between.start), clock)} to ${timeShown(hhmm(when.between.end), clock)}`
+		);
 	if (when.days?.length) parts.push(when.days.join(', '));
 	return parts.length ? `only ${parts.join(' · ')}` : 'any time';
 }

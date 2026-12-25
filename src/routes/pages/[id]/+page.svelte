@@ -74,7 +74,7 @@
 </script>
 
 {#if !devices.loaded || !loaded}
-	<p class="quiet">Loading the house…</p>
+	<p class="quiet">Loading the house</p>
 {:else if found === undefined}
 	<p class="quiet">This page isn’t here any more.</p>
 {:else}

@@ -47,7 +47,9 @@
 		type BrokerConnections,
 		type DenyEntry,
 		type DenyTarget,
-		type Diagnostics
+		type Diagnostics,
+		keepTrouble,
+		troubleCount
 	} from '#lib/diagnostics.js';
 
 	$effect(() => heading.show(null, { href: '/settings/system', label: 'System' }));
@@ -77,6 +79,7 @@
 		stale = null;
 		tooOld = false;
 		diag = d.data;
+		keepTrouble(troubleCount(d.data));
 		broker = b.ok ? b.data : null;
 		deny = l.ok ? l.data : d.data.broker.deny;
 	}

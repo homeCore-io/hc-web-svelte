@@ -223,7 +223,7 @@
 				editHref={(id) => `/me/looks/${id}`}
 			/>
 		{:else}
-			<p class="note">Loading your look…</p>
+			<p class="note">Loading your look</p>
 		{/if}
 	</section>
 
@@ -247,7 +247,7 @@
 				{/each}
 			</div>
 		{:else}
-			<p class="note">Loading your theme…</p>
+			<p class="note">Loading your theme</p>
 		{/if}
 	</section>
 

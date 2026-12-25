@@ -118,7 +118,7 @@
 	current: string,
 	pick: (id: string) => void
 )}
-	<div class="seg" style:--n={options.length} role="radiogroup" aria-label={label}>
+	<div class="hc-seg seg" style:--n={options.length} role="radiogroup" aria-label={label}>
 		{#each options as o (o.id)}
 			<button role="radio" aria-checked={current === o.id} onclick={() => pick(o.id)}
 				>{o.name}</button
@@ -147,7 +147,12 @@
 <div class="row">
 	<span class="mic"><Palette size={15} strokeWidth={1.9} aria-hidden="true" /></span>
 	<label class="mt" for="console-look">Look<small>Console, Lit, Classic or your own</small></label>
-	<select id="console-look" value={myLook} onchange={(e) => setLook(e.currentTarget.value)}>
+	<select
+		class="hc-select"
+		id="console-look"
+		value={myLook}
+		onchange={(e) => setLook(e.currentTarget.value)}
+	>
 		<option value="">Same as the house ({houseLook.name})</option>
 		{#each looks as l (l.id)}<option value={l.id}>{l.name}</option>{/each}
 	</select>
@@ -230,7 +235,12 @@
 		<label class="mt" for="console-opens"
 			>This screen opens on<small>Just this screen, for a wall panel</small></label
 		>
-		<select id="console-opens" value={opens} onchange={(e) => openOn(e.currentTarget.value)}>
+		<select
+			class="hc-select"
+			id="console-opens"
+			value={opens}
+			onchange={(e) => openOn(e.currentTarget.value)}
+		>
 			<option value="">Home</option>
 			{#each order as r (r.id)}<option value={r.id}>{r.name}</option>{/each}
 		</select>
@@ -310,16 +320,6 @@
 		background: color-mix(in srgb, var(--ink) 7%, transparent);
 		color: var(--ink-muted);
 	}
-	select {
-		max-width: 140px;
-		height: 30px;
-		padding: 0 var(--space-2);
-		border: 0;
-		border-radius: 8px;
-		background: color-mix(in srgb, var(--ink) 7%, transparent);
-		color: var(--ink);
-		font: 600 12px var(--font);
-	}
 	.block {
 		display: flex;
 		flex-direction: column;
@@ -330,29 +330,18 @@
 		display: grid;
 		grid-template-columns: repeat(var(--n), minmax(0, 1fr));
 		flex: none;
-		padding: 3px;
-		border-radius: var(--r-m);
-		background: color-mix(in srgb, var(--ink) 6%, transparent);
 	}
 	.row .seg {
 		width: 110px;
 	}
 	.seg button {
-		height: 30px;
 		min-width: 0;
 		padding: 0 var(--space-1);
-		border: 0;
-		border-radius: 8px;
-		background: transparent;
-		color: var(--ink-muted);
-		font: 600 12px var(--font);
-		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
-	.seg button[aria-checked='true'] {
-		background: linear-gradient(140deg, var(--fill), var(--accent));
-		color: var(--accent-ink);
+	select {
+		max-width: 140px;
 	}
 	.sample {
 		display: flex;

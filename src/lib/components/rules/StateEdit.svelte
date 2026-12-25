@@ -39,12 +39,16 @@
 </script>
 
 {#if cmds.length}
-	<label class="kind">
-		<span>{label}</span>
-		<select value={current?.cmd.key ?? ''} onchange={(e) => setCommand(e.currentTarget.value, {})}>
+	<label class="hc-field">
+		<span class="hc-label">{label}</span>
+		<select
+			class="hc-select"
+			value={current?.cmd.key ?? ''}
+			onchange={(e) => setCommand(e.currentTarget.value, {})}
+		>
 			{#if !current}<option value="" disabled
 					>{value === undefined
-						? 'Choose…'
+						? 'Choose'
 						: ctx
 							? 'As written (see the JSON tab)'
 							: 'As written, below'}</option
@@ -76,26 +80,3 @@
 {:else}
 	<FieldInput field={{ kind: 'json', name: 'state', label, optional: true }} {value} {onchange} />
 {/if}
-
-<style>
-	.kind {
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
-		min-width: 0;
-		font-size: 12px;
-		font-weight: 600;
-		color: var(--ink-muted);
-	}
-	select {
-		height: 40px;
-		padding: 0 8px;
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
-		font-size: 14px;
-		font-weight: 500;
-	}
-</style>

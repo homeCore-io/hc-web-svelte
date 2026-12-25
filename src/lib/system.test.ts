@@ -113,6 +113,30 @@ describe('events, in words', () => {
 			house
 		)!;
 		expect(text(r.words)).toBe('Exhaust Fan: on · by Exhaust On at Close');
+		expect(r.readings).toEqual([{ value: 'on', dir: 'none' }]);
+		expect(r.by).toBe('by Exhaust On at Close');
+		const warmer = eventRow(
+			{
+				type: 'device_state_changed',
+				device_id: 'plug',
+				changed: ['power'],
+				previous: { power: 20 },
+				current: { power: 30 }
+			},
+			house
+		)!;
+		expect(warmer.readings?.[0]).toMatchObject({ label: 'Power', dir: 'up' });
+		const cooler = eventRow(
+			{
+				type: 'device_state_changed',
+				device_id: 'plug',
+				changed: ['power'],
+				previous: { power: 40 },
+				current: { power: 30 }
+			},
+			house
+		)!;
+		expect(cooler.readings?.[0]?.dir).toBe('down');
 		expect(r.room).toBe('Bathroom');
 		expect(
 			text(eventRow({ type: 'rule_fired', rule_id: 'x', rule_name: 'Door Opened' }, house)!.words)

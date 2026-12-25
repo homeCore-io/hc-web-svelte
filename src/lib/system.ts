@@ -207,10 +207,22 @@ export interface EventRow {
 	kind: EventKind;
 	/** Words, with names to show strong. */
 	words: { t: string; strong?: boolean }[];
+	/** A device's changed readings, each on its own: what it is, its value, which way it moved. */
+	readings?: EventReading[];
+	/** Who changed it, when someone did: "by Exhaust On at Close". */
+	by?: string;
 	room?: string;
 	/** How many this row stands for, when folded. */
 	count?: number;
 	href?: string;
+}
+
+export interface EventReading {
+	/** What it is, or nothing for a state said in a word ("on", "open"). */
+	label?: string;
+	value: string;
+	/** Which way a number moved from the value before, when the event carries one. */
+	dir: 'up' | 'down' | 'none';
 }
 
 export interface EventHouse {
@@ -235,13 +247,30 @@ export function eventRow(e: Json, house: EventHouse): EventRow | undefined {
 		case 'device_state_changed': {
 			const schema = house.schema(e.device_id) ?? { attributes: {} };
 			const changed: string[] = e.changed ?? [];
-			const said = changed
-				.map((a) => {
+			const readings = changed
+				.map((a): EventReading | undefined => {
 					const v = reading(e.current ?? {}, schema as Schema, a);
 					if (v === undefined) return undefined;
-					return typeof e.current?.[a] === 'boolean' ? v.toLowerCase() : `${label(a)} ${v}`;
+					const now = e.current?.[a];
+					const was = e.previous?.[a];
+					const dir =
+						typeof now === 'number' && typeof was === 'number' && now !== was
+							? now > was
+								? 'up'
+								: 'down'
+							: 'none';
+					return typeof now === 'boolean'
+						? { value: v.toLowerCase(), dir }
+						: { label: label(a), value: v, dir };
 				})
-				.filter((x): x is string => !!x);
+				.filter((x): x is EventReading => !!x);
+			const said = readings.map((r) => (r.label ? `${r.label} ${r.value}` : r.value));
+			// On the page a label drops the unit its value already carries
+			// ("Distance m 2 m"), and an address of a picture is not a reading.
+			for (const r of readings)
+				if (r.label)
+					r.label = r.label.replace(/ (m|s|ms|secs?|pct|c|f|w|v|a|kwh|lux|db|dbm|b)$/i, '');
+			const drawn = readings.filter((r) => !/^https?:\/\//.test(r.value));
 			if (!said.length) return undefined;
 			const who = byWhom(e.change as Change | undefined);
 			return {
@@ -253,6 +282,8 @@ export function eventRow(e: Json, house: EventHouse): EventRow | undefined {
 					p(`: ${said.join(', ')}`),
 					...(who ? [p(` · ${who}`)] : [])
 				],
+				readings: drawn,
+				...(who ? { by: who } : {}),
 				href: `/settings/devices/${encodeURIComponent(e.device_id)}`
 			};
 		}

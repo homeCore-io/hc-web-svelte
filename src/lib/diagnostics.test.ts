@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import {
 	anyTrouble,
+	troubleCount,
 	commandText,
 	commandsByPlugin,
 	connectionText,
@@ -328,6 +329,10 @@ describe('the diagnostics page', () => {
 
 	test('nothing to look at, until something is', () => {
 		expect(anyTrouble(empty)).toBe(false);
+		expect(troubleCount(empty)).toBe(0);
+		expect(
+			troubleCount({ ...empty, broker: { ...empty.broker, knocked_off: BROKER.knocked_off } })
+		).toBe(BROKER.knocked_off.length);
 		expect(anyTrouble({ ...empty, summary: ['Hue is being knocked off'] })).toBe(true);
 		expect(
 			anyTrouble({ ...empty, broker: { ...empty.broker, knocked_off: BROKER.knocked_off } })

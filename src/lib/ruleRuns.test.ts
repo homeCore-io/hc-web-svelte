@@ -74,7 +74,7 @@ test('a run with a failed step says so', () => {
 	expect(run.outcome).toBe('Ran, with a failure');
 	expect(run.lines.slice(2).map((l) => [plain(l.words), l.mark, l.tone])).toEqual([
 		['set the volume of Den to 15 %', 'done', 'good'],
-		['play the favourite “Morning Piano” on Den', 'failed: no reply', 'bad']
+		['play the favorite “Morning Piano” on Den', 'failed: no reply', 'bad']
 	]);
 });
 

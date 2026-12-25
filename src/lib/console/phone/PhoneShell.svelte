@@ -82,7 +82,7 @@
 
 <!-- A page on its way: a quiet line, shown only if it takes a moment. -->
 {#snippet opening()}
-	<p class="opening" role="status">Opening…</p>
+	<p class="opening" role="status">Opening</p>
 {/snippet}
 <!-- A page that could not be fetched (offline, or the app was updated): say so, and offer to load it again. -->
 {#snippet failed()}

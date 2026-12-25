@@ -49,7 +49,7 @@ describe('a rule in one sentence', () => {
 
 	test('a device named by its name in rules reads as the device', () => {
 		expect(say('r-music-am')).toBe(
-			'When Porch Door closes, only if it’s between 6:00 AM and 12:00 PM → set the volume of Den to 15 % and play the favourite “Morning Piano” on Den'
+			'When Porch Door closes, only if it’s between 6:00 AM and 12:00 PM → set the volume of Den to 15 % and play the favorite “Morning Piano” on Den'
 		);
 		expect(refsOf(h, rule('r-music-am')).every((r) => !r.missing)).toBe(true);
 	});

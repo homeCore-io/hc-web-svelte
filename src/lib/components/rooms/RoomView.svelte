@@ -73,7 +73,7 @@
 {#if desk}
 	{#if ConsoleRoom}<ConsoleRoom {id} />{/if}
 {:else if !devices.loaded}
-	<p class="quiet">Loading the house…</p>
+	<p class="quiet">Loading the house</p>
 {:else if name === undefined}
 	<p class="quiet">This room isn't in the house any more.</p>
 {:else}

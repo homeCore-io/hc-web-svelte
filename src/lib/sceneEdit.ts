@@ -135,7 +135,7 @@ export function describeState(state: Record<string, unknown>, settings: Setting[
 			s.kind === 'range'
 				? valueText(s, state[s.attr])
 				: isColour(s)
-					? (swatchName(state[s.attr]) ?? 'a colour').toLowerCase()
+					? (swatchName(state[s.attr]) ?? 'a color').toLowerCase()
 					: s.kind === 'bool'
 						? // "not muted", not a bare "false".
 							state[s.attr]

@@ -417,6 +417,39 @@ export function anyTrouble(d: Diagnostics): boolean {
 	);
 }
 
+/** How many things in it are worth a look: the figure beside Diagnostics on System. */
+export function troubleCount(d: Diagnostics): number {
+	return (
+		d.plugins.filter((p) => p.health && p.health.state !== 'ok').length +
+		d.broker.knocked_off.length +
+		d.silent_devices.reduce((n, s) => n + s.devices.length, 0) +
+		d.commands.unconfirmed.length +
+		d.commands.failed.length +
+		d.rule_steps.length
+	);
+}
+
+const KEPT = 'hc.diag.count';
+/** The last count this browser saw, if it is under `fresh` old: so System needn't gather it again. */
+export function keptTrouble(now = Date.now(), fresh = 5 * 60_000): number | undefined {
+	try {
+		const k = JSON.parse(sessionStorage.getItem(KEPT) ?? 'null') as {
+			n: number;
+			at: number;
+		} | null;
+		return k && now - k.at < fresh ? k.n : undefined;
+	} catch {
+		return undefined;
+	}
+}
+export function keepTrouble(n: number, now = Date.now()): void {
+	try {
+		sessionStorage.setItem(KEPT, JSON.stringify({ n, at: now }));
+	} catch {
+		// Private browsing: the count is gathered again next visit.
+	}
+}
+
 /** Unconfirmed and failed commands together, grouped by plugin, newest first. */
 export function commandsByPlugin(d: Diagnostics['commands']) {
 	const by = new Map<string, DiagCommand[]>();

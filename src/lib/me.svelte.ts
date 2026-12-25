@@ -1,6 +1,7 @@
 /**
  * Who is signed in, as homeCore says (`/ui/me`).
  */
+import { bare } from './bare.js';
 export interface Me {
 	id?: string;
 	username: string;
@@ -67,7 +68,13 @@ class Session {
 	 * whoever signs in next starts clean.
 	 */
 	async signOut(to = '/login'): Promise<void> {
-		await fetch('/ui/auth/logout', { method: 'POST' });
+		const res = await fetch('/ui/auth/logout', bare('POST')).catch(() => null);
+		if (!res?.ok) {
+			// Still signed in: say so on the sign-in page, never pretend it worked.
+			console.error(`Sign out failed: the app's server answered ${res?.status ?? 'nothing'}`);
+			location.replace('/login?signout=failed');
+			return;
+		}
 		this.me = null;
 		location.replace(to);
 	}

@@ -6,6 +6,7 @@
 	walked away shouldn't leave their app open on the kitchen wall.
 -->
 <script lang="ts">
+	import { bare } from '#lib/bare.js';
 	import { goto } from '$app/navigation';
 	import { session } from '#lib/me.svelte.js';
 
@@ -42,7 +43,7 @@
 	};
 
 	async function back() {
-		await fetch('/ui/display/lock', { method: 'POST' }).catch(() => null);
+		await fetch('/ui/display/lock', bare('POST')).catch(() => null);
 		await session.load();
 		void goto('/', { replace: true });
 	}

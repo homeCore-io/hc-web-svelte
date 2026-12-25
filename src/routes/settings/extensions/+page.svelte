@@ -5,6 +5,7 @@
 	as Classic does (U5). New ones come from the Catalog.
 -->
 <script lang="ts">
+	import { bare } from '#lib/bare.js';
 	import { onMount } from 'svelte';
 	import { session } from '#lib/me.svelte.js';
 	import { extensions, fileUrl } from '#lib/extensions.svelte.js';
@@ -66,7 +67,7 @@
 	async function drop(id: string, name: string) {
 		busy = id;
 		note = null;
-		const r = await fetch(`/ui/extensions/${encodeURIComponent(id)}`, { method: 'DELETE' });
+		const r = await fetch(`/ui/extensions/${encodeURIComponent(id)}`, bare('DELETE'));
 		busy = null;
 		if (!r.ok) {
 			note =

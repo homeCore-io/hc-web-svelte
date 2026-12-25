@@ -7,6 +7,7 @@
 	Its name is homeCore's, and can be changed from homeCore 0.1.81.
 -->
 <script lang="ts">
+	import { bare } from '#lib/bare.js';
 	import TimeField from '#lib/components/pick/TimeField.svelte';
 	import { listOf, notAdmin, refusal } from '#lib/refusals.js';
 	import { agoOf } from '#lib/when.js';
@@ -195,7 +196,7 @@
 		});
 		if (!yes) return;
 		const gone = await fetch(`/api/v1/displays/${d.id}`, { method: 'DELETE' }).catch(() => null);
-		if (gone?.ok) await fetch(`/ui/displays/${d.id}`, { method: 'DELETE' }).catch(() => null);
+		if (gone?.ok) await fetch(`/ui/displays/${d.id}`, bare('DELETE')).catch(() => null);
 		if (open === d.id) open = null;
 		await reload();
 	}

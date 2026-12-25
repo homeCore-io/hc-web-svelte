@@ -31,6 +31,14 @@
 	<form onsubmit={submit}>
 		<h1><Mark size={36} />homeCore</h1>
 		{#if signedIn}
+			{#if page.url.searchParams.get('signout') === 'failed'}
+				<div class="hc-notice bad" role="alert">
+					<span class="hc-notice-text"
+						>Signing out didn’t work, so you are still signed in. Try again; if it keeps failing,
+						the app’s server log says why.</span
+					>
+				</div>
+			{/if}
 			<p class="said" role="status">You’re signed in as <strong>{signedIn.username}</strong>.</p>
 			<a class="hc-btn go large" href="/">Go to homeCore</a>
 			<button type="button" class="hc-btn quiet" disabled={busy} onclick={signOut}

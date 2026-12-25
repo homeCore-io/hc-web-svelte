@@ -68,8 +68,8 @@
 >
 	<div class="box">
 		<header>
-			<h2 id="turn-on-title">Turn on {label}?</h2>
-			<p>
+			<h2 class="hc-section-title" id="turn-on-title">Turn on {label}?</h2>
+			<p class="hc-small">
 				{description ?? 'Its devices, taken in from MQTT.'}
 				{kept
 					? 'Its profile comes back as you left it.'
@@ -97,39 +97,40 @@
 		</ul>
 
 		<section>
-			<p class="over">It will take in what the broker carries now</p>
+			<h3 class="hc-eyebrow">It will take in what the broker carries now</h3>
 			{#if devices === null && !error}
-				<p class="quiet">Looking…</p>
+				<p class="hc-small quiet">Looking</p>
 			{:else if devices && devices.length === 0}
-				<p class="quiet">
+				<p class="hc-small quiet">
 					Nothing yet: none of its devices has reported on the broker in the last 15 minutes. They
 					appear when they do.
 				</p>
 			{:else if devices}
-				<ul class="list">
+				<ul class="hc-list list">
 					{#each devices as d (d.device_id)}
-						<li>
-							<span class="text"
-								><span class="name">{d.name ?? d.device_id}</span><span class="id"
-									>{d.device_id}</span
+						<li class="hc-item">
+							<span class="hc-item-body"
+								><strong>{d.name ?? d.device_id}</strong><br /><code class="hc-small id"
+									>{d.device_id}</code
 								></span
 							>
-							{#if d.device_type}<span class="chip">{typeLabel(d.device_type)}</span>{:else}<span
-									class="chip bad">Needs a type</span
-								>{/if}
+							{#if d.device_type}<span class="hc-state tag">{typeLabel(d.device_type)}</span
+								>{:else}<span class="hc-state tag bad">Needs a type</span>{/if}
 						</li>
 					{/each}
 				</ul>
-				<p class="quiet">Rename them, and put them in rooms, afterwards.</p>
+				<p class="hc-small quiet">Rename them, and put them in rooms, afterwards.</p>
 			{/if}
 		</section>
 
-		{#if error}<p class="error" role="alert">{error}</p>{/if}
+		{#if error}<div class="hc-notice bad" role="alert">
+				<span class="hc-notice-text">{error}</span>
+			</div>{/if}
 
 		<div class="actions">
-			<button type="button" class="plain" onclick={() => dialog?.close()}>Cancel</button>
-			<button type="button" class="done" disabled={busy} onclick={go}
-				>{busy ? 'Turning on…' : 'Turn on'}</button
+			<button type="button" class="hc-btn" onclick={() => dialog?.close()}>Cancel</button>
+			<button type="button" class="hc-btn go" disabled={busy} onclick={go}
+				>{busy ? 'Turning on' : 'Turn on'}</button
 			>
 		</div>
 	</div>
@@ -140,8 +141,8 @@
 		width: min(560px, calc(100vw - 32px));
 		max-height: calc(100vh - 64px);
 		padding: 0;
-		border: none;
-		border-radius: var(--radius);
+		border: 1px solid var(--line);
+		border-radius: var(--r-l);
 		background: var(--sheet);
 		color: var(--ink);
 	}
@@ -151,16 +152,18 @@
 	.box {
 		display: flex;
 		flex-direction: column;
-		gap: 18px;
-		padding: 22px;
-	}
-	h2 {
-		margin: 0;
-		font-size: 22px;
+		gap: var(--space-4);
+		padding: var(--space-5);
 	}
 	header p {
-		margin: 8px 0 0;
-		color: var(--ink-muted);
+		margin: var(--space-2) 0 0;
+	}
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: flex-end;
+		gap: var(--space-3);
 	}
 	.ready {
 		list-style: none;
@@ -168,112 +171,41 @@
 		padding: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: var(--space-2);
+		font-size: var(--text-body);
 	}
 	.ready li {
 		display: flex;
 		align-items: center;
-		gap: 10px;
+		gap: var(--space-3);
 	}
 	.ready li :global(svg) {
 		flex: none;
-		color: var(--good-ink, var(--ink));
+		color: var(--state-good-ink);
 	}
 	.ready li.bad,
 	.ready li.bad :global(svg) {
-		color: var(--alert);
+		color: var(--state-bad-ink);
 	}
 	section {
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: var(--space-2);
 	}
-	.over {
+	section h3 {
 		margin: 0;
-		font-weight: 700;
 	}
 	.list {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		border-radius: var(--radius);
+		border-radius: var(--r-m);
 		background: var(--surface);
-		border: 1px solid var(--card-line);
+		border: 1px solid var(--line);
 		overflow: hidden;
-	}
-	.list li {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-		padding: 10px 14px;
-	}
-	.list li + li {
-		border-top: 1px solid var(--line);
-	}
-	.text {
-		flex: 1;
-		min-width: 0;
-		display: flex;
-		flex-direction: column;
-	}
-	.name {
-		font-weight: 700;
 	}
 	.id {
 		font-family: var(--font-num);
-		font-size: 12px;
-		color: var(--ink-muted);
 		overflow-wrap: anywhere;
-	}
-	.chip {
-		flex: none;
-		padding: 3px 10px;
-		border-radius: 999px;
-		border: 1px solid var(--line);
-		font-size: 12px;
-		font-weight: 700;
-	}
-	.chip.bad {
-		border: none;
-		background: var(--alert-bg);
-		color: var(--alert);
 	}
 	.quiet {
 		margin: 0;
-		font-size: 13px;
-		color: var(--ink-muted);
-	}
-	.error {
-		margin: 0;
-		padding: 10px 12px;
-		border-radius: 10px;
-		background: var(--alert-bg);
-		color: var(--alert);
-		font-weight: 600;
-	}
-	.actions {
-		display: flex;
-		justify-content: flex-end;
-		gap: 10px;
-	}
-	.actions button {
-		min-height: var(--target);
-		padding: 0 18px;
-		border-radius: 11px;
-		font: inherit;
-		font-weight: 700;
-	}
-	.plain {
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-	}
-	.done {
-		border: 1px solid var(--accent);
-		background: var(--accent);
-		color: var(--accent-ink);
-	}
-	.done:disabled {
-		opacity: 0.6;
 	}
 </style>

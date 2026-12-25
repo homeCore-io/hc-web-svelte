@@ -33,7 +33,12 @@
 
 <label class="pick">
 	<span>{label}</span>
-	<select value={shown} class:missing={!known} onchange={(e) => onchange(e.currentTarget.value)}>
+	<select
+		class="hc-select"
+		value={shown}
+		class:bad={!known}
+		onchange={(e) => onchange(e.currentTarget.value)}
+	>
 		<option value="" disabled={!optional}>{optional ? 'None' : 'Choose a device…'}</option>
 		{#if !known}<option {value}>{gone ? removedLabel(gone) : `${value} (not in the house)`}</option
 			>{/if}
@@ -55,21 +60,5 @@
 		font-size: 12px;
 		font-weight: 600;
 		color: var(--ink-muted);
-	}
-	select {
-		height: 40px;
-		max-width: 100%;
-		padding: 0 8px;
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
-		font-size: 14px;
-		font-weight: 500;
-	}
-	.missing {
-		border-color: var(--alert);
-		color: var(--alert);
 	}
 </style>

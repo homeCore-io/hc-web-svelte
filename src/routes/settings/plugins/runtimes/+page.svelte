@@ -617,12 +617,17 @@
 			void add();
 		}}
 	>
-		<h3>Add a runtime</h3>
-		<p class="quiet">homeCore makes its login now. You'll get one key to paste into the runtime.</p>
-		<label>Name <input class="hc-input" type="text" bind:value={name} required /></label>
+		<h3 class="hc-section-title">Add a runtime</h3>
+		<p class="hc-small">
+			homeCore makes its login now. You'll get one key to paste into the runtime.
+		</p>
+		<label class="hc-field"
+			><span class="hc-label">Name</span>
+			<input class="hc-input" type="text" bind:value={name} required /></label
+		>
 		{#if kinds.length > 1}
 			<fieldset>
-				<legend>Language</legend>
+				<legend class="hc-label">Language</legend>
 				<div class="chips">
 					{#each kinds as k (k)}
 						<button
@@ -636,26 +641,35 @@
 				</div>
 			</fieldset>
 		{:else if kinds.length === 0}
-			<label
-				>Language
-				<input type="text" class="mono" bind:value={kind} required placeholder="python" />
-				<span class="quiet">The kind its image hosts, as the image's documentation names it.</span>
+			<label class="hc-field"
+				><span class="hc-label">Language</span>
+				<input type="text" class="hc-input mono" bind:value={kind} required placeholder="python" />
+				<span class="hc-small"
+					>The kind its image hosts, as the image's documentation names it.</span
+				>
 			</label>
 		{:else}
-			<p class="quiet">Language: {kindName(kind)}</p>
+			<p class="hc-small">Language: {kindName(kind)}</p>
 		{/if}
-		<label
-			>How it reaches homeCore
-			<input type="text" class="mono" bind:value={url} required spellcheck="false" />
-			<span class="quiet"
+		<label class="hc-field"
+			><span class="hc-label">How it reaches homeCore</span>
+			<input type="text" class="hc-input mono" bind:value={url} required spellcheck="false" />
+			<span class="hc-small"
 				>Filled in from the address you're using now. Change it if the runtime reaches homeCore
 				another way.</span
 			>
 		</label>
-		<label
-			>Most plugins it may hold
-			<input type="number" min="1" inputmode="numeric" bind:value={limit} placeholder="No limit" />
-			<span class="quiet"
+		<label class="hc-field"
+			><span class="hc-label">Most plugins it may hold</span>
+			<input
+				class="hc-input"
+				type="number"
+				min="1"
+				inputmode="numeric"
+				bind:value={limit}
+				placeholder="No limit"
+			/>
+			<span class="hc-small"
 				>A few suit a Raspberry Pi; a large server takes many. Leave it blank for no limit. You can
 				change it later.</span
 			>
@@ -664,7 +678,7 @@
 				<span class="hc-notice-text">{addError}</span>
 			</div>{/if}
 		<div class="buttons">
-			<button type="button" class="hc-btn small" onclick={() => dialog?.close()}>Cancel</button>
+			<button type="button" class="hc-btn" onclick={() => dialog?.close()}>Cancel</button>
 			<button type="submit" class="hc-btn go" disabled={adding}
 				>{adding ? 'Adding' : 'Add and make key'}</button
 			>
@@ -917,11 +931,11 @@
 	}
 	.sheet {
 		width: min(520px, calc(100vw - 32px));
-		border: none;
-		border-radius: var(--radius-sheet);
+		border: 1px solid var(--line);
+		border-radius: var(--r-l);
 		background: var(--sheet);
 		color: var(--ink);
-		padding: 28px;
+		padding: var(--space-5);
 		box-sizing: border-box;
 	}
 	.sheet::backdrop {
@@ -930,32 +944,14 @@
 	.sheet form {
 		display: flex;
 		flex-direction: column;
-		gap: 18px;
+		gap: var(--space-4);
 	}
-	.sheet h3 {
+	.sheet h3,
+	.sheet p {
 		margin: 0;
-		font-size: 22px;
-	}
-	.sheet label {
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
-		font-weight: 700;
-		font-size: 14px;
-	}
-	.sheet input {
-		height: 42px;
-		padding: 0 12px;
-		border-radius: var(--radius-chip);
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
-		font-weight: 500;
 	}
 	.sheet input.mono {
 		font-family: var(--font-num);
-		font-size: 14px;
 	}
 	fieldset {
 		border: none;
@@ -966,8 +962,6 @@
 		gap: 6px;
 	}
 	legend {
-		font-weight: 700;
-		font-size: 14px;
 		padding: 0 0 6px;
 	}
 	.chips {

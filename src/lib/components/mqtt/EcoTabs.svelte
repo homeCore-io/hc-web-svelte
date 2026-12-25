@@ -24,28 +24,13 @@
 	]);
 </script>
 
-<nav aria-label="Ecosystem">
+<nav class="hc-tabs" data-scroll-x aria-label="Ecosystem">
 	{#each tabs as t (t.id)}
-		<a href={t.href} aria-current={current === t.id ? 'page' : undefined}>{t.label}</a>
+		<a
+			class="hc-tab"
+			class:on={current === t.id}
+			href={t.href}
+			aria-current={current === t.id ? 'page' : undefined}>{t.label}</a
+		>
 	{/each}
 </nav>
-
-<style>
-	nav {
-		display: flex;
-		gap: 4px;
-		border-bottom: 1px solid var(--line);
-	}
-	a {
-		padding: 10px 14px;
-		color: var(--ink-muted);
-		font-weight: 600;
-		text-decoration: none;
-		border-bottom: 3px solid transparent;
-	}
-	a[aria-current='page'] {
-		color: var(--ink);
-		font-weight: 700;
-		border-bottom-color: var(--accent);
-	}
-</style>

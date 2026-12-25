@@ -42,33 +42,37 @@
 	]);
 </script>
 
-<ol class="bar" aria-label={label}>
+<ol class="hc-list bar" aria-label={label}>
 	{#each bar as d, i (d)}
-		<li>
-			<span>{nameOf(d)}</span>
+		<li class="hc-item">
+			<span class="hc-item-body"><strong>{nameOf(d)}</strong></span>
 			<button
+				class="hc-btn icon quiet small"
 				aria-label={`Move ${nameOf(d)} left`}
 				disabled={i === 0}
 				onclick={() => set(nudgeFavourite(bar, d, -1))}><ArrowUp size={16} /></button
 			>
 			<button
+				class="hc-btn icon quiet small"
 				aria-label={`Move ${nameOf(d)} right`}
 				disabled={i === bar.length - 1}
 				onclick={() => set(nudgeFavourite(bar, d, 1))}><ArrowDown size={16} /></button
 			>
 			<button
+				class="hc-btn icon quiet small"
 				aria-label={`Take ${nameOf(d)} off the bar`}
 				disabled={bar.length === 1}
 				onclick={() => set(bar.filter((x) => x !== d))}><X size={16} /></button
 			>
 		</li>
 	{/each}
-	<li class="more"><span>More</span></li>
+	<li class="hc-item more"><span class="hc-item-body hc-small">More</span></li>
 </ol>
 {#if bar.length < BAR_SIZE}
-	<label class="add">
-		<span>Add</span>
+	<label class="hc-field add">
+		<span class="hc-label">Add a place</span>
 		<select
+			class="hc-select"
 			value=""
 			onchange={(e) => {
 				const v = e.currentTarget.value;
@@ -76,7 +80,7 @@
 				e.currentTarget.value = '';
 			}}
 		>
-			<option value="" disabled>Choose a place…</option>
+			<option value="" disabled>Choose a place</option>
 			{#each addable as d (d)}<option value={d}>{nameOf(d)}</option>{/each}
 		</select>
 	</label>
@@ -87,54 +91,14 @@
 		list-style: none;
 		margin: 0;
 		padding: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
+		border: 1px solid var(--line);
+		border-radius: var(--r-m);
 	}
-	.bar li {
-		display: flex;
-		align-items: center;
-		gap: 4px;
-		min-height: var(--target);
-		padding: 0 6px 0 12px;
-		border-radius: 12px;
-		background: var(--surface);
-		border: 1px solid var(--card-line);
-	}
-	.bar li span {
-		flex: 1;
-		font-weight: 600;
-	}
-	.bar li button {
-		width: 36px;
-		height: 36px;
-		border: none;
-		background: none;
-		border-radius: 8px;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-	}
-	.bar li button:disabled {
+	.bar :global(.hc-btn:disabled) {
 		opacity: 0.3;
 	}
-	.bar .more {
-		color: var(--ink-muted);
-		background: none;
-		border-style: dashed;
-	}
 	.add {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		font-size: 14px;
-	}
-	.add select {
-		flex: 1;
-		min-height: var(--target);
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		padding: 0 10px;
+		margin-top: var(--space-3);
+		max-width: 320px;
 	}
 </style>

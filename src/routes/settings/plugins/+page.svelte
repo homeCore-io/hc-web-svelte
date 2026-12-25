@@ -16,6 +16,7 @@
 	import { clock } from '#lib/clock.svelte.js';
 	import { live } from '#lib/live.svelte.js';
 	import { devices } from '#lib/devices.svelte.js';
+	import { kindsBy } from '#lib/pluginKinds.js';
 	import {
 		heldBy,
 		incomingVersion,
@@ -108,6 +109,8 @@
 
 	// The devices homeCore holds for each: the count its own page shows.
 	const held = $derived(devices.loaded ? heldBy(Object.values(devices.byId)) : null);
+	// With no description from the registry, a row says what it holds.
+	const holds = $derived(devices.loaded ? kindsBy(Object.values(devices.byId)) : {});
 	const rows = $derived(
 		list ? withHeld(rowsOf(list, registry, clock.now, core.version), held) : []
 	);
@@ -314,7 +317,9 @@
 									<span class="hc-item-body who">
 										<span>{r.name}</span>
 										<span class="hc-small what" class:bad={!!r.notice}
-											>{r.notice ? r.notice.message : r.what || 'A plugin'}</span
+											>{r.notice
+												? r.notice.message
+												: r.what || holds[r.id] || 'No devices yet'}</span
 										>
 									</span>
 									<span class="ver">

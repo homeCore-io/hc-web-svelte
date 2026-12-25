@@ -332,7 +332,7 @@ function controlFor(
 			return {
 				kind: 'colour',
 				attr: name,
-				label: 'Colour',
+				label: 'Color',
 				value: isXy(value) ? value : null
 			};
 		case 'string': {

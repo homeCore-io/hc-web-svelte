@@ -194,8 +194,12 @@
 	{#if list === undefined}
 		<label class="script">
 			<span>Asks (a script)</span>
-			<textarea rows="2" value={script} oninput={(e) => onscript(e.currentTarget.value)}></textarea>
-			<button type="button" class="link" onclick={() => onlist([newCheck('device')])}
+			<textarea
+				class="hc-input"
+				rows="2"
+				value={script}
+				oninput={(e) => onscript(e.currentTarget.value)}></textarea>
+			<button type="button" class="hc-btn quiet small" onclick={() => onlist([newCheck('device')])}
 				>Ask with checks instead</button
 			>
 		</label>
@@ -216,11 +220,11 @@
 			{/each}
 			<button
 				type="button"
-				class="add"
+				class="hc-btn quiet small add"
 				onclick={() => {
 					opened.set(list.length, true);
 					onlist([...list, newCheck('device')]);
-				}}>{list.length ? '+ And' : '+ What it asks'}</button
+				}}>{list.length ? 'And' : 'What it asks'}</button
 			>
 		</div>
 	{/if}
@@ -230,6 +234,7 @@
 	<label class="kind">
 		<span>Step</span>
 		<select
+			class="hc-select"
 			value={kind}
 			onchange={(e) =>
 				onchange(newStep(e.currentTarget.value as StepKind, ctx.scenes[0]?.id ?? ''))}
@@ -262,6 +267,7 @@
 			<label class="kind">
 				<span>{displayName(device)}: what to do</span>
 				<select
+					class="hc-select"
 					value={current?.cmd.key ?? ''}
 					onchange={(e) => setCommand(e.currentTarget.value, {})}
 				>
@@ -388,7 +394,7 @@
 		/>
 	{:else if kind === 'rotation'}
 		{#if rotations.loaded && rotations.list.length === 0}
-			<p class="hint">
+			<p class="hc-small">
 				No rotations yet. <a href="/settings/rotations/new">Make one</a> — a WLED's presets, a speaker's
 				playlists — then choose it here.
 			</p>
@@ -483,7 +489,7 @@
 		<StepList
 			steps={f.actions ?? []}
 			onchange={(l) => set('actions', l)}
-			addLabel="+ Add a step to do at the same time"
+			addLabel="Add a step to do at the same time"
 		/>
 	{:else if kind === 'if'}
 		<div class="branch">
@@ -499,8 +505,10 @@
 			<StepList steps={f.then_actions ?? []} onchange={(l) => set('then_actions', l)} />
 			{#each branches as b, i (i)}
 				<strong
-					>Otherwise, if <button type="button" class="link" onclick={() => dropBranch(i)}
-						>take out</button
+					>Otherwise, if <button
+						type="button"
+						class="hc-btn quiet small"
+						onclick={() => dropBranch(i)}>take out</button
 					></strong
 				>
 				{@render checks(
@@ -525,15 +533,15 @@
 			{/each}
 			<button
 				type="button"
-				class="add"
+				class="hc-btn quiet small add"
 				onclick={() => set('else_if', [...branches, { condition: '', actions: [] }])}
-				>+ Otherwise, if…</button
+				>Otherwise, if</button
 			>
 			<strong>Otherwise</strong>
 			<StepList
 				steps={f.else_actions ?? []}
 				onchange={(l) => set('else_actions', l)}
-				addLabel="+ Add a step for otherwise"
+				addLabel="Add a step for otherwise"
 			/>
 		</div>
 	{:else if kind === 'alert'}
@@ -552,18 +560,6 @@
 		font-size: 12px;
 		font-weight: 600;
 		color: var(--ink-muted);
-	}
-	select {
-		height: 40px;
-		max-width: 100%;
-		padding: 0 8px;
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
-		font-size: 14px;
-		font-weight: 500;
 	}
 	.on {
 		display: flex;
@@ -604,30 +600,6 @@
 		font-family: var(--font-num);
 		font-size: 12.5px;
 	}
-	.add {
-		align-self: flex-start;
-		height: 34px;
-		padding: 0 12px;
-		border-radius: 17px;
-		border: 1px dashed var(--line);
-		background: none;
-		color: var(--ink-muted);
-		font: inherit;
-		font-weight: 600;
-		font-size: 13px;
-	}
-	.link {
-		align-self: flex-start;
-		border: none;
-		background: none;
-		padding: 0 4px;
-		color: var(--accent);
-		font: inherit;
-		font-size: 12px;
-		font-weight: 700;
-		text-transform: none;
-		letter-spacing: 0;
-	}
 	.mirror {
 		display: flex;
 		gap: var(--space-2);
@@ -635,13 +607,20 @@
 		font-size: 13.5px;
 		color: var(--ink-muted);
 	}
-	.hint {
+	p.hc-small {
 		margin: 0;
-		font-size: 13.5px;
-		color: var(--ink-muted);
 	}
-	.hint a {
+	p.hc-small a {
 		color: var(--accent);
 		font-weight: 600;
+	}
+	.script textarea {
+		height: auto;
+		padding: var(--space-2) var(--space-3);
+		font-family: var(--font-num);
+		font-size: 12.5px;
+	}
+	.add {
+		align-self: flex-start;
 	}
 </style>

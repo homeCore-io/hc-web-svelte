@@ -281,7 +281,7 @@
 					type="button"
 					class="hc-btn go"
 					disabled={busy || !!problem || (!changed && !isNew)}
-					onclick={save}>{busy ? 'Saving…' : 'Save'}</button
+					onclick={save}>{busy ? 'Saving' : 'Save'}</button
 				>
 			{/if}
 		{/snippet}
@@ -419,7 +419,9 @@
 								{:else if result.kind === 'no_match'}
 									<p class="quiet">Nothing: no topic in the profile matches this one.</p>
 								{:else}
-									<p class="error">{result.error}</p>
+									<div class="hc-notice bad" role="alert">
+										<span class="hc-notice-text">{result.error}</span>
+									</div>
 								{/if}
 							</div>
 						</div>
@@ -550,9 +552,6 @@
 		background: var(--surface-2);
 		white-space: pre-wrap;
 		overflow-wrap: anywhere;
-	}
-	.error {
-		color: var(--state-bad-ink);
 	}
 	.foot {
 		display: flex;

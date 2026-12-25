@@ -96,29 +96,31 @@
 >
 	<div class="box">
 		<header>
-			<h2 id="add-eco-title">Add an ecosystem</h2>
-			<p>Devices that talk MQTT in a way homeCore doesn’t know yet.</p>
+			<h2 class="hc-section-title" id="add-eco-title">Add an ecosystem</h2>
+			<p class="hc-small">Devices that talk MQTT in a way homeCore doesn’t know yet.</p>
 		</header>
 
 		<fieldset class="from">
-			<legend>Start from</legend>
-			<label class:on={from === 'topic'}>
+			<legend class="hc-label">Start from</legend>
+			<label class="hc-choice" class:on={from === 'topic'}>
 				<input type="radio" bind:group={from} value="topic" disabled={heard.length === 0} />
-				<span><b>A topic it heard</b><span>homeCore drafts it from a real message</span></span>
+				<strong>A topic it heard</strong><span class="hc-small"
+					>homeCore drafts it from a real message</span
+				>
 			</label>
-			<label class:on={from === 'blank'}>
+			<label class="hc-choice" class:on={from === 'blank'}>
 				<input type="radio" bind:group={from} value="blank" />
-				<span><b>Blank</b><span>A commented template</span></span>
+				<strong>Blank</strong><span class="hc-small">A commented template</span>
 			</label>
-			<label class:on={from === 'file'}>
+			<label class="hc-choice" class:on={from === 'file'}>
 				<input type="radio" bind:group={from} value="file" />
-				<span><b>A file</b><span>A profile someone shared</span></span>
+				<strong>A file</strong><span class="hc-small">A profile someone shared</span>
 			</label>
 		</fieldset>
 
 		{#if from === 'topic'}
-			<div class="heard">
-				<p class="over">Heard on the broker</p>
+			<div class="hc-panel heard">
+				<h3 class="hc-eyebrow">Heard on the broker</h3>
 				{#each heard.slice(0, 8) as h (h.topic)}
 					<label
 						><input
@@ -126,7 +128,7 @@
 							name="topic"
 							checked={topic === h.topic}
 							onchange={() => pick(h.topic)}
-						/><span class="mono">{h.topic}</span><span class="quiet">· {h.count}</span></label
+						/><span class="mono">{h.topic}</span><span class="hc-small">{h.count}</span></label
 					>
 				{/each}
 				{#if heardOne}<p class="mono last">last message: {heardOne.last_payload}</p>{/if}
@@ -134,27 +136,32 @@
 		{/if}
 
 		{#if from === 'file'}
-			<label class="field"
-				>Profile file
+			<label class="hc-field"
+				><span class="hc-label">Profile file</span>
 				<input type="file" accept=".toml,text/plain" onchange={readFile} />
-				{#if shared}<span class="hint">{shared.file}, ready to open in the editor</span>{/if}
+				{#if shared}<span class="hc-small">{shared.file}, ready to open in the editor</span>{/if}
 			</label>
 		{:else}
 			<div class="grid">
-				<label class="field"
-					>Name<input type="text" bind:value={name} /><span class="hint"
+				<label class="hc-field"
+					><span class="hc-label">Name</span><input
+						class="hc-input mono"
+						type="text"
+						bind:value={name}
+					/><span class="hc-small"
 						>One word; also the file’s name. Its devices:
 						<span class="mono"
 							>{slug(name) || 'name'}.{(matches[0] ?? 'kitchen').toLowerCase()}</span
 						></span
 					></label
 				>
-				<label class="field wide"
-					>Topic pattern<input
+				<label class="hc-field wide"
+					><span class="hc-label">Topic pattern</span><input
+						class="hc-input mono"
 						type="text"
 						bind:value={pattern}
 						placeholder="myfw/{'{device}'}/status"
-					/><span class="hint"
+					/><span class="hc-small"
 						>The part in braces names the device.{#if from === 'topic'}
 							{matches.length === 1
 								? `1 device matches now: ${matches[0]}`
@@ -164,12 +171,14 @@
 			</div>
 		{/if}
 
-		{#if error}<p class="error" role="alert">{error}</p>{/if}
+		{#if error}<div class="hc-notice bad" role="alert">
+				<span class="hc-notice-text">{error}</span>
+			</div>{/if}
 
 		<div class="actions">
-			<span class="quiet">Opens in the editor; it takes effect when you save it.</span>
-			<button type="button" class="plain" onclick={() => dialog?.close()}>Cancel</button>
-			<button type="button" class="done" onclick={draftIt}>Draft it</button>
+			<span class="hc-small note">Opens in the editor; it takes effect when you save it.</span>
+			<button type="button" class="hc-btn" onclick={() => dialog?.close()}>Cancel</button>
+			<button type="button" class="hc-btn go" onclick={draftIt}>Draft it</button>
 		</div>
 	</div>
 </dialog>
@@ -179,8 +188,8 @@
 		width: min(640px, calc(100vw - 32px));
 		max-height: calc(100vh - 64px);
 		padding: 0;
-		border: none;
-		border-radius: var(--radius);
+		border: 1px solid var(--line);
+		border-radius: var(--r-l);
 		background: var(--sheet);
 		color: var(--ink);
 	}
@@ -190,76 +199,65 @@
 	.box {
 		display: flex;
 		flex-direction: column;
-		gap: 18px;
-		padding: 22px;
-	}
-	h2 {
-		margin: 0;
-		font-size: 22px;
+		gap: var(--space-4);
+		padding: var(--space-5);
 	}
 	header p {
-		margin: 6px 0 0;
-		color: var(--ink-muted);
+		margin: var(--space-2) 0 0;
+	}
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: flex-end;
+		gap: var(--space-3);
 	}
 	.from {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-		gap: 8px;
+		gap: var(--space-2);
 		margin: 0;
 		padding: 0;
 		border: none;
 	}
 	.from legend {
-		margin-bottom: 8px;
-		font-weight: 700;
+		margin-bottom: var(--space-2);
 	}
-	.from label {
-		display: flex;
-		gap: 10px;
-		align-items: flex-start;
-		padding: 12px;
-		border: 1px solid var(--line);
-		border-radius: 12px;
-		background: var(--surface);
+	.from .hc-choice {
+		position: relative;
 		cursor: pointer;
 	}
-	.from label.on {
-		border-color: var(--accent);
-		box-shadow: inset 0 0 0 1px var(--accent);
-	}
+	/* The card is the control: the radio itself stays for the keyboard. */
 	.from input {
-		accent-color: var(--accent);
-		margin-top: 3px;
+		position: absolute;
+		opacity: 0;
+		pointer-events: none;
 	}
-	.from span {
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
+	.from .hc-choice:focus-within {
+		outline: 2px solid var(--accent);
+		outline-offset: 1px;
 	}
-	.from span span {
-		font-size: 13px;
-		color: var(--ink-muted);
+	.from .hc-choice:has(input:disabled) {
+		opacity: 0.5;
+		cursor: default;
 	}
 	.heard {
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
-		padding: 12px 14px;
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--card-line);
+		padding: var(--space-3) var(--space-4);
+	}
+	.heard h3 {
+		margin: 0;
 	}
 	.heard label {
 		display: flex;
 		align-items: center;
-		gap: 8px;
-		min-height: 32px;
+		gap: var(--space-2);
+		min-height: var(--control-s);
 	}
-	.over {
-		margin: 0;
-		font-size: 13px;
-		font-weight: 700;
-		color: var(--ink-muted);
+	.heard input {
+		accent-color: var(--accent);
 	}
 	.mono {
 		font-family: var(--font-num);
@@ -267,78 +265,20 @@
 		overflow-wrap: anywhere;
 	}
 	.last {
-		margin: 4px 0 0;
-		padding: 6px 8px;
-		border-radius: 8px;
+		margin: var(--space-1) 0 0;
+		padding: 6px var(--space-2);
+		border-radius: var(--r-s);
 		background: var(--bg);
 	}
 	.grid {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-		gap: 14px;
+		gap: var(--space-4);
 	}
 	.wide {
 		grid-column: 1 / -1;
 	}
-	.field {
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
-		font-weight: 700;
-		font-size: 14px;
-	}
-	.field input[type='text'] {
-		min-height: var(--target);
-		padding: 0 12px;
-		border-radius: 11px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font-family: var(--font-num);
-		font-size: 14px;
-	}
-	.hint {
-		font-weight: 400;
-		font-size: 13px;
-		color: var(--ink-muted);
-	}
-	.quiet {
-		font-size: 13px;
-		color: var(--ink-muted);
-	}
-	.error {
-		margin: 0;
-		padding: 10px 12px;
-		border-radius: 10px;
-		background: var(--alert-bg);
-		color: var(--alert);
-		font-weight: 600;
-	}
-	.actions {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: flex-end;
-		gap: 10px;
-	}
-	.actions .quiet {
+	.note {
 		flex: 1 1 200px;
-	}
-	.actions button {
-		min-height: var(--target);
-		padding: 0 18px;
-		border-radius: 11px;
-		font: inherit;
-		font-weight: 700;
-	}
-	.plain {
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-	}
-	.done {
-		border: 1px solid var(--accent);
-		background: var(--accent);
-		color: var(--accent-ink);
 	}
 </style>

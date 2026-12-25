@@ -88,6 +88,9 @@
 	});
 
 	const name = (id: string) => knownPluginName(id) ?? pluginLabel(id);
+	// A broker client by a name people know; its id shows small beside it.
+	const clientName = (id: string) =>
+		id === CORE_CLIENT ? 'homeCore' : id.startsWith('plugin.') ? name(id) : id;
 	const unwell = $derived(diag?.plugins.filter((p) => p.health && p.health.state !== 'ok') ?? []);
 	const silent = $derived(diag?.silent_devices.filter((s) => s.devices.length) ?? []);
 	const commands = $derived(diag ? commandsByPlugin(diag.commands) : []);
@@ -250,274 +253,313 @@
 			</section>
 
 			{#if unwell.length}
-				<section class="hc-panel card">
-					<h2>Plugins</h2>
-					{#each unwell as p (p.plugin_id)}
-						<div class="item">
-							<a class="title" href={`/settings/plugins/${encodeURIComponent(p.plugin_id)}`}
-								>{p.name ?? name(p.plugin_id)}</a
-							>
-							<span class="hc-state tag {p.health?.state === 'failing' ? 'bad' : 'on'}"
-								>{p.health?.state === 'failing' ? 'Not working' : 'Needs a look'}</span
-							>
-							<ul>
-								{#each p.health?.problems ?? [] as x (x.code)}
-									<li class={x.state}>
-										<strong>{x.message}</strong>{#if x.remedy}{' '}{x.remedy}{/if}
-									</li>
-								{/each}
-							</ul>
-							{#if p.health?.remediation}
-								<p class="sub">{remediationText(p.health.remediation, clock.now)}</p>
-							{/if}
-						</div>
-					{/each}
+				<section class="hc-panel">
+					<div class="hc-panel-head">
+						<h2 class="hc-section-title">Plugins</h2>
+					</div>
+					<div class="hc-panel-body body">
+						{#each unwell as p (p.plugin_id)}
+							<div class="item">
+								<a class="title" href={`/settings/plugins/${encodeURIComponent(p.plugin_id)}`}
+									>{p.name ?? name(p.plugin_id)}</a
+								>
+								<span class="hc-state tag {p.health?.state === 'failing' ? 'bad' : 'on'}"
+									>{p.health?.state === 'failing' ? 'Not working' : 'Needs a look'}</span
+								>
+								<ul>
+									{#each p.health?.problems ?? [] as x (x.code)}
+										<li class={x.state}>
+											<strong>{x.message}</strong>{#if x.remedy}{' '}{x.remedy}{/if}
+										</li>
+									{/each}
+								</ul>
+								{#if p.health?.remediation}
+									<p class="hc-small">{remediationText(p.health.remediation, clock.now)}</p>
+								{/if}
+							</div>
+						{/each}
+					</div>
 				</section>
 			{/if}
 
-			<section class="hc-panel card">
-				<div class="head">
-					<h2>The broker</h2>
+			<section class="hc-panel">
+				<div class="hc-panel-head">
+					<h2 class="hc-section-title">The broker</h2>
 					<a
+						class="hc-btn small quiet"
 						href={`${DOCS}/administration/troubleshooting#who-is-connected-to-the-broker`}
 						target="_blank"
 						rel="noreferrer">How it works</a
 					>
 				</div>
-				{#if !brokerHere}
-					<p class="sub">homeCore uses an external broker, so it can’t see who connects to it.</p>
-				{:else}
-					{#if enforced}
-						<label class="sub dur"
-							>A refusal lasts
-							<select class="hc-select" bind:value={secs}>
-								{#each DENY_DURATIONS as d (d.secs)}<option value={d.secs}>{d.label}</option>{/each}
-							</select>
-						</label>
-					{:else}
-						<p class="sub">
-							The broker asks for no logins (no clients are set in homeCore’s configuration), so it
-							can’t refuse anything.
+				<div class="hc-panel-body body">
+					{#if !brokerHere}
+						<p class="hc-small">
+							homeCore uses an external broker, so it can’t see who connects to it.
 						</p>
-					{/if}
-
-					{#if diag.broker.knocked_off.length}
-						<h3>Pushed off by another connection under the same id</h3>
-						{#each diag.broker.knocked_off as k (k.client_id)}
-							{@const peers = peersOf(broker, k.client_id)}
-							<div class="item">
-								<span class="title mono">{k.client_id}</span>
-								<span class="sub"
-									>{k.count === 1 ? 'once' : `${k.count} times`} between {timeOf(k.first)} and
-									{timeOf(k.last)}</span
-								>
-								{#if peers.length}
-									<ul>
-										{#each peers as p (p.host)}
-											<li class="row">
-												<span
-													>From <b class="mono">{p.host}</b>{p.live
-														? ', connected now'
-														: `, last seen ${timeOf(p.last, true)}`}{p.pushedOff
-														? ' · pushed off'
-														: ''}</span
-												>
-												{#if enforced && k.client_id !== CORE_CLIENT}
-													<button
-														type="button"
-														class="hc-btn small danger"
-														disabled={busy}
-														aria-label={`${refuseLabel({ client_id: k.client_id, peer: p.host })}`}
-														onclick={() =>
-															refuse(
-																{ client_id: k.client_id, peer: p.host },
-																p.live || peers.length === 1
-															)}>Refuse from this address</button
-													>
-												{/if}
-											</li>
-										{/each}
-									</ul>
-									<p class="sub">
-										Refuse the address that shouldn’t be there: the plugin itself keeps connecting
-										from its own.
-									</p>
-								{:else if enforced && k.client_id !== CORE_CLIENT}
-									<p class="sub">
-										{broker
-											? 'The broker didn’t log where these connections came from.'
-											: 'Where these connections come from can’t be read.'}
-									</p>
-									<button
-										type="button"
-										class="hc-btn small danger"
-										disabled={busy}
-										aria-label={`${refuseLabel({ client_id: k.client_id })}`}
-										onclick={() => refuse({ client_id: k.client_id })}
-										>Refuse this id everywhere</button
-									>
-								{/if}
-							</div>
-						{/each}
-					{/if}
-
-					{#if !broker}
-						<p class="sub">Who is connected now can’t be read.</p>
 					{:else}
-						<h3>Connected now · {live.length}</h3>
-						{#if live.length === 0}
-							<p class="sub">Nothing is connected.</p>
+						{#if enforced}
+							<label class="hc-small dur"
+								>A refusal lasts
+								<select class="hc-select" bind:value={secs}>
+									{#each DENY_DURATIONS as d (d.secs)}<option value={d.secs}>{d.label}</option
+										>{/each}
+								</select>
+							</label>
 						{:else}
-							<ul class="list">
-								{#each live as c (c.id)}
+							<p class="hc-small">
+								The broker asks for no logins (no clients are set in homeCore’s configuration), so
+								it can’t refuse anything.
+							</p>
+						{/if}
+
+						{#if diag.broker.knocked_off.length}
+							<h3 class="hc-eyebrow">Pushed off by another connection under the same id</h3>
+							{#each diag.broker.knocked_off as k (k.client_id)}
+								{@const peers = peersOf(broker, k.client_id)}
+								<div class="item">
+									<span class="title"
+										>{clientName(k.client_id)}{#if clientName(k.client_id) !== k.client_id}
+											<code class="hc-small">{k.client_id}</code>{/if}</span
+									>
+									<span class="hc-small"
+										>{k.count === 1 ? 'once' : `${k.count} times`} between {timeOf(k.first)} and
+										{timeOf(k.last)}</span
+									>
+									{#if peers.length}
+										<ul>
+											{#each peers as p (p.host)}
+												<li class="row">
+													<span
+														>From <b class="mono">{p.host}</b>{p.live
+															? ', connected now'
+															: `, last seen ${timeOf(p.last, true)}`}{p.pushedOff
+															? ' · pushed off'
+															: ''}</span
+													>
+													{#if enforced && k.client_id !== CORE_CLIENT}
+														<button
+															type="button"
+															class="hc-btn small danger"
+															disabled={busy}
+															aria-label={`${refuseLabel({ client_id: k.client_id, peer: p.host })}`}
+															onclick={() =>
+																refuse(
+																	{ client_id: k.client_id, peer: p.host },
+																	p.live || peers.length === 1
+																)}>Refuse from this address</button
+														>
+													{/if}
+												</li>
+											{/each}
+										</ul>
+										<p class="hc-small">
+											Refuse the address that shouldn’t be there: the plugin itself keeps connecting
+											from its own.
+										</p>
+									{:else if enforced && k.client_id !== CORE_CLIENT}
+										<p class="hc-small">
+											{broker
+												? 'The broker didn’t log where these connections came from.'
+												: 'Where these connections come from can’t be read.'}
+										</p>
+										<button
+											type="button"
+											class="hc-btn small danger"
+											disabled={busy}
+											aria-label={`${refuseLabel({ client_id: k.client_id })}`}
+											onclick={() => refuse({ client_id: k.client_id })}
+											>Refuse this id everywhere</button
+										>
+									{/if}
+								</div>
+							{/each}
+						{/if}
+
+						{#if !broker}
+							<p class="hc-small">Who is connected now can’t be read.</p>
+						{:else}
+							<h3 class="hc-eyebrow">Connected now <span class="n">{live.length}</span></h3>
+							{#if live.length === 0}
+								<p class="hc-small">Nothing is connected.</p>
+							{:else}
+								<ul class="list rows">
+									{#each live as c (c.id)}
+										<li class="row">
+											<span
+												><strong>{c.client_id ? clientName(c.client_id) : 'Not yet named'}</strong
+												>{#if c.client_id && clientName(c.client_id) !== c.client_id}
+													<code class="hc-small">{c.client_id}</code>{/if}
+												<span class="hc-small line">{connectionText(c, clock.now)}</span></span
+											>
+											{#if enforced && c.client_id && c.client_id !== CORE_CLIENT}
+												{@const t = { client_id: c.client_id, peer: c.peer ?? undefined }}
+												<button
+													type="button"
+													class="hc-btn small danger"
+													disabled={busy}
+													aria-label={`${refuseLabel(t)}`}
+													onclick={() => refuse(t, true)}
+													>{t.peer
+														? 'Refuse from this address'
+														: 'Refuse this id everywhere'}</button
+												>
+											{/if}
+										</li>
+									{/each}
+								</ul>
+							{/if}
+						{/if}
+
+						{#if deny?.entries.length}
+							<h3 class="hc-eyebrow">Refused for now</h3>
+							<ul class="list rows">
+								{#each deny.entries as e (e.id)}
 									<li class="row">
 										<span
-											><b class="mono">{c.client_id ?? 'not yet named'}</b>
-											<span class="sub">{connectionText(c, clock.now)}</span></span
+											><strong class="mono">{e.label}</strong>
+											<span class="hc-small line"
+												>{denyText(e, clock.now)}{e.reason ? ` · ${e.reason}` : ''}</span
+											></span
 										>
-										{#if enforced && c.client_id && c.client_id !== CORE_CLIENT}
-											{@const t = { client_id: c.client_id, peer: c.peer ?? undefined }}
-											<button
-												type="button"
-												class="hc-btn small danger"
-												disabled={busy}
-												aria-label={`${refuseLabel(t)}`}
-												onclick={() => refuse(t, true)}
-												>{t.peer ? 'Refuse from this address' : 'Refuse this id everywhere'}</button
-											>
-										{/if}
+										<button
+											type="button"
+											class="hc-btn small"
+											disabled={busy}
+											aria-label={`Let ${e.label} in`}
+											onclick={() => unrefuse(e)}>Let it in</button
+										>
 									</li>
 								{/each}
 							</ul>
 						{/if}
 					{/if}
-
-					{#if deny?.entries.length}
-						<h3>Refused for now</h3>
-						<ul class="list">
-							{#each deny.entries as e (e.id)}
-								<li class="row">
-									<span
-										><b class="mono">{e.label}</b>
-										<span class="sub"
-											>{denyText(e, clock.now)}{e.reason ? ` · ${e.reason}` : ''}</span
-										></span
-									>
-									<button
-										type="button"
-										class="hc-btn small"
-										disabled={busy}
-										aria-label={`Let ${e.label} in`}
-										onclick={() => unrefuse(e)}>Let it in</button
-									>
-								</li>
-							{/each}
-						</ul>
-					{/if}
-				{/if}
+				</div>
 			</section>
 
 			{#if silent.length}
-				<section class="hc-panel card">
-					<h2>Devices gone quiet</h2>
-					{#each silent as s (s.plugin_id)}
-						<div class="item">
-							<a class="title" href={`/settings/plugins/${encodeURIComponent(s.plugin_id)}`}
-								>{name(s.plugin_id)}</a
-							>
-							<ul>
-								{#each s.devices as d (d.device_id)}
-									<li>
-										<a href={`/settings/devices/${encodeURIComponent(d.device_id)}`}
-											>{d.name ?? d.device_id}</a
-										>
-										<span class="sub"
-											>{d.last_seen
-												? `last heard ${momentOf(d.last_seen, clock.now, true)}`
-												: 'never heard from'}</span
-										>
-									</li>
-								{/each}
-							</ul>
-						</div>
-					{/each}
+				<section class="hc-panel">
+					<div class="hc-panel-head">
+						<h2 class="hc-section-title">Devices gone quiet</h2>
+					</div>
+					<div class="hc-panel-body body">
+						{#each silent as s (s.plugin_id)}
+							<div class="item">
+								<a class="title" href={`/settings/plugins/${encodeURIComponent(s.plugin_id)}`}
+									>{name(s.plugin_id)}</a
+								>
+								<ul>
+									{#each s.devices as d (d.device_id)}
+										<li>
+											<a href={`/settings/devices/${encodeURIComponent(d.device_id)}`}
+												>{d.name ?? d.device_id}</a
+											>
+											<span class="hc-small"
+												>{d.last_seen
+													? `last heard ${momentOf(d.last_seen, clock.now, true)}`
+													: 'never heard from'}</span
+											>
+										</li>
+									{/each}
+								</ul>
+							</div>
+						{/each}
+					</div>
 				</section>
 			{/if}
 
 			{#if commands.length}
-				<section class="hc-panel card">
-					<h2>Commands not seen to work, last hour</h2>
-					{#each commands as g (g.plugin_id)}
-						<div class="item">
-							<span class="title">{g.plugin_id ? name(g.plugin_id) : 'Other'}</span>
-							<ul>
-								{#each g.list as c, i (i)}
-									<li class={c.status === 'failed' ? 'failing' : 'degraded'}>
-										<span class="t">{timeOf(c.sent_at, true)}</span>
-										{commandText(c)}
-									</li>
-								{/each}
-							</ul>
-						</div>
-					{/each}
+				<section class="hc-panel">
+					<div class="hc-panel-head">
+						<h2 class="hc-section-title">Commands not seen to work</h2>
+						<span class="hc-small">The last hour</span>
+					</div>
+					<div class="hc-panel-body body">
+						{#each commands as g (g.plugin_id)}
+							<div class="item">
+								<span class="title">{g.plugin_id ? name(g.plugin_id) : 'Other'}</span>
+								<ul>
+									{#each g.list as c, i (i)}
+										<li class={c.status === 'failed' ? 'failing' : 'degraded'}>
+											<span class="t">{timeOf(c.sent_at, true)}</span>
+											{commandText(c)}
+										</li>
+									{/each}
+								</ul>
+							</div>
+						{/each}
+					</div>
 				</section>
 			{/if}
 
 			{#if steps.length}
-				<section class="hc-panel card">
-					<h2>Automation steps with trouble, last 24 hours</h2>
-					{#each steps as g (g.rule_id)}
-						<div class="item">
-							<a class="title" href={`/settings/automations/${encodeURIComponent(g.rule_id)}`}
-								>{g.name}</a
-							>
-							<ul>
-								{#each g.steps as s, i (i)}
-									<li class={s.status === 'error' ? 'failing' : 'degraded'}>
-										<span class="t">{momentOf(s.run_at, clock.now)}</span>
-										{stepText(s)}
-									</li>
-								{/each}
-							</ul>
-						</div>
-					{/each}
+				<section class="hc-panel">
+					<div class="hc-panel-head">
+						<h2 class="hc-section-title">Automation steps with trouble</h2>
+						<span class="hc-small">The last 24 hours</span>
+					</div>
+					<div class="hc-panel-body body">
+						{#each steps as g (g.rule_id)}
+							<div class="item">
+								<a class="title" href={`/settings/automations/${encodeURIComponent(g.rule_id)}`}
+									>{g.name}</a
+								>
+								<ul>
+									{#each g.steps as s, i (i)}
+										<li class={s.status === 'error' ? 'failing' : 'degraded'}>
+											<span class="t">{momentOf(s.run_at, clock.now)}</span>
+											{stepText(s)}
+										</li>
+									{/each}
+								</ul>
+							</div>
+						{/each}
+					</div>
 				</section>
 			{/if}
 
 			{#if diag.restarts.length}
-				<section class="hc-panel card">
-					<h2>Restarts homeCore made</h2>
-					<ul class="list">
-						{#each diag.restarts as r, i (i)}
-							<li>
-								<a href={`/settings/plugins/${encodeURIComponent(r.plugin_id)}`}
-									>{name(r.plugin_id)}</a
-								>
-								<span class="sub">{restartText(r, clock.now)}</span>
-							</li>
-						{/each}
-					</ul>
+				<section class="hc-panel">
+					<div class="hc-panel-head">
+						<h2 class="hc-section-title">Restarts homeCore made</h2>
+					</div>
+					<div class="hc-panel-body body">
+						<ul class="list rows">
+							{#each diag.restarts as r, i (i)}
+								<li>
+									<a href={`/settings/plugins/${encodeURIComponent(r.plugin_id)}`}
+										>{name(r.plugin_id)}</a
+									>
+									<span class="hc-small line">{restartText(r, clock.now)}</span>
+								</li>
+							{/each}
+						</ul>
+					</div>
 				</section>
 			{/if}
 
-			<section class="hc-panel card">
-				<div class="head">
-					<h2>The log</h2>
-					<a href="/settings/logs?from=system">Open the live log</a>
+			<section class="hc-panel">
+				<div class="hc-panel-head">
+					<h2 class="hc-section-title">The log</h2>
+					<span class="hc-small"
+						>{diag.logs.counts.error} errors and {diag.logs.counts.warn} warnings lately</span
+					>
+					<a class="hc-btn small quiet" href="/settings/logs?from=system">Open the live log</a>
 				</div>
-				<p class="sub">
-					{diag.logs.counts.error} errors and {diag.logs.counts.warn} warnings lately.
-				</p>
-				{#if diag.logs.recent.length}
-					<ol class="log">
-						{#each diag.logs.recent as l, i (i)}
-							<li class={l.level.toLowerCase()}>
-								<span class="t">{timeOf(l.timestamp, true)}</span
-								>{l.message}{#each fieldsOf(l) as f (f)}<span class="field">{f}</span>{/each}
-							</li>
-						{/each}
-					</ol>
-				{/if}
+				<div class="hc-panel-body body">
+					{#if diag.logs.recent.length}
+						<ol class="log">
+							{#each diag.logs.recent as l, i (i)}
+								<li class={l.level.toLowerCase()}>
+									<span class="t">{timeOf(l.timestamp, true)}</span
+									>{l.message}{#each fieldsOf(l) as f (f)}<span class="field">{f}</span>{/each}
+								</li>
+							{/each}
+						</ol>
+					{:else}
+						<p class="hc-small">Nothing logged at warning or above lately.</p>
+					{/if}
+				</div>
 			</section>
 		</div>
 	{/if}
@@ -529,11 +571,13 @@
 		flex-direction: column;
 		gap: var(--space-4);
 	}
-	.card {
+	.body {
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-2);
-		padding: var(--space-4);
+		gap: var(--space-3);
+	}
+	.hc-panel-head .hc-small {
+		flex: 1;
 	}
 	.hc-stat-value.bad {
 		color: var(--state-bad-ink);
@@ -552,35 +596,31 @@
 	.hc-state.tag {
 		align-self: flex-start;
 	}
-	.card p {
+	.body p,
+	.body h3 {
 		margin: 0;
 	}
-	.head {
-		display: flex;
-		align-items: center;
-		gap: var(--space-3);
+	.body h3 {
+		margin-top: var(--space-2);
 	}
-	.head h2 {
-		flex: 1;
+	.body h3 .n {
+		font-family: var(--font-num);
+		color: var(--ink-2);
 	}
-	h2 {
-		margin: 0;
-		font-size: 16px;
-	}
-	h3 {
-		margin: var(--space-2) 0 0;
-		font-size: 14px;
-	}
-	a {
+	.body a:not(.hc-btn) {
 		color: var(--accent);
 		font-weight: 600;
 	}
 	.item {
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
-		padding-top: var(--space-2);
-		border-top: 1px solid var(--line);
+		gap: var(--space-1);
+		padding-top: var(--space-3);
+		border-top: 1px solid var(--card-line);
+	}
+	.item:first-child {
+		padding-top: 0;
+		border-top: 0;
 	}
 	.item ul,
 	.list {
@@ -590,15 +630,32 @@
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
+		font-size: var(--text-body);
 		line-height: 1.45;
 		overflow-wrap: anywhere;
+	}
+	.rows {
+		gap: 0;
+		border: 1px solid var(--line);
+		border-radius: var(--r-m);
+	}
+	.rows > li {
+		padding: var(--space-2) var(--space-3);
+		border-top: 1px solid var(--card-line);
+	}
+	.rows > li:first-child {
+		border-top: 0;
 	}
 	.title {
 		font-weight: 700;
 	}
+	code {
+		font-family: var(--font-num);
+		margin-left: 6px;
+	}
 	li.failing strong,
 	li.failing {
-		color: var(--alert);
+		color: var(--state-bad-ink);
 	}
 	li.degraded strong {
 		color: var(--state-on-ink);
@@ -614,13 +671,8 @@
 		flex: 1 1 260px;
 		min-width: 0;
 	}
-	.row .sub {
+	.line {
 		display: block;
-	}
-	.sub {
-		font-size: 13px;
-		color: var(--ink-muted);
-		line-height: 1.45;
 	}
 	.dur {
 		display: flex;
@@ -633,7 +685,7 @@
 	}
 	.t {
 		color: var(--ink-muted);
-		margin-right: 8px;
+		margin-right: var(--space-2);
 		font-family: var(--font-num);
 		font-size: 12.5px;
 	}
@@ -641,8 +693,9 @@
 		list-style: none;
 		margin: 0;
 		padding: var(--space-3);
-		border-radius: 10px;
-		background: var(--sheet);
+		border-radius: var(--r-m);
+		border: 1px solid var(--line);
+		background: var(--bg);
 		font-family: var(--font-num);
 		font-size: 12.5px;
 		line-height: 1.6;
@@ -653,13 +706,13 @@
 		overflow-wrap: anywhere;
 	}
 	.log .error {
-		color: var(--alert);
+		color: var(--state-bad-ink);
 	}
 	.log .warn {
 		color: var(--state-on-ink);
 	}
 	.field {
-		margin-left: 10px;
+		margin-left: var(--space-3);
 		color: var(--ink-muted);
 	}
 	.quiet {

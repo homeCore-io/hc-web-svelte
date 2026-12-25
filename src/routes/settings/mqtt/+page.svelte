@@ -11,6 +11,7 @@
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import Plus from '@lucide/svelte/icons/plus';
+	import RadioTower from '@lucide/svelte/icons/radio-tower';
 	import SettingsPage from '#lib/components/SettingsPage.svelte';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import { session } from '#lib/me.svelte.js';
@@ -113,11 +114,6 @@
 			view.shipped_off.length === 0 &&
 			view.off.length === 0
 	);
-	const initial = (s: string) =>
-		s
-			.replace(/[^A-Za-z0-9]/g, '')
-			.charAt(0)
-			.toUpperCase() || '?';
 </script>
 
 {#if !session.isAdmin}
@@ -234,7 +230,7 @@
 						{#each on as p (p.file)}
 							<li>
 								<a class="hc-item" href={`/settings/mqtt/${encodeURIComponent(p.name!)}`}>
-									<span class="hc-item-icon mark">{initial(ecosystemName(p.name!))}</span>
+									<span class="hc-item-icon"><RadioTower size={16} aria-hidden="true" /></span>
 									<span class="hc-item-body">
 										{ecosystemName(p.name!)}
 										<span class="hc-small"
@@ -272,7 +268,7 @@
 						{/each}
 						{#each view.off as o (o.file)}
 							<li class="hc-item">
-								<span class="hc-item-icon mark">{initial(ecosystemName(o.name ?? o.file))}</span>
+								<span class="hc-item-icon"><RadioTower size={16} aria-hidden="true" /></span>
 								<span class="hc-item-body">
 									{ecosystemName(o.name ?? o.file)}
 									<span class="hc-small">Kept as you left it</span>
@@ -295,7 +291,7 @@
 						{/each}
 						{#each view.shipped_off.filter((s) => !view?.off.some((o) => o.file === s.file)) as s (s.file)}
 							<li class="hc-item">
-								<span class="hc-item-icon mark">{initial(ecosystemName(s.name))}</span>
+								<span class="hc-item-icon"><RadioTower size={16} aria-hidden="true" /></span>
 								<span class="hc-item-body">
 									{ecosystemName(s.name)}
 									<span class="hc-small">Comes with homeCore</span>
@@ -432,9 +428,6 @@
 	.hc-item-body {
 		display: flex;
 		flex-direction: column;
-	}
-	.mark {
-		font-weight: 700;
 	}
 	.mark.bad {
 		background: var(--state-bad-bg);

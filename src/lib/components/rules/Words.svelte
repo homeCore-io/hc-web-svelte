@@ -33,8 +33,8 @@
 	}
 	.missing {
 		overflow-wrap: anywhere;
-		color: var(--alert);
-		text-decoration: underline wavy var(--alert);
+		color: var(--state-bad-ink);
+		text-decoration: underline wavy var(--state-bad-ink);
 		text-underline-offset: 3px;
 	}
 	code {

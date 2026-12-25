@@ -190,7 +190,7 @@ const colourLight = (mode: string): CoreDevice => ({
 
 it('offers a light its colour', () => {
 	const s = settingsOf(colourLight('xy'), Infinity).find((x) => x.attr === 'color_xy');
-	expect(s).toMatchObject({ kind: 'colour', label: 'Colour' });
+	expect(s).toMatchObject({ kind: 'colour', label: 'Color' });
 });
 
 it('takes a light’s colour, or its white, whichever it shows', () => {

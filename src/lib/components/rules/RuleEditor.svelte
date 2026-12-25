@@ -263,19 +263,19 @@
 				/></label
 			>
 		{/if}
-		<button type="button" class="plain" disabled={testing} onclick={runTest}
-			>{testing ? 'Testing…' : 'Test'}</button
+		<button type="button" class="hc-btn" disabled={testing} onclick={runTest}
+			>{testing ? 'Testing' : 'Test'}</button
 		>
-		<button type="button" class="plain" disabled={busy} onclick={discard}
+		<button type="button" class="hc-btn" disabled={busy} onclick={discard}
 			>{changed || unread ? 'Discard' : 'Close'}</button
 		>
-		<button type="button" class="go" disabled={busy || !(changed || unread)} onclick={save}
-			>{busy ? 'Saving…' : 'Save'}</button
+		<button type="button" class="hc-btn go" disabled={busy || !(changed || unread)} onclick={save}
+			>{busy ? 'Saving' : 'Save'}</button
 		>
 	</div>
 
 	{#if banner}{@render banner()}{/if}
-	{#if note}<p class="note bad" role="alert">{note}</p>{/if}
+	{#if note}<p class="hc-notice bad" role="alert">{note}</p>{/if}
 	{#if showProblems}
 		<ul class="problems">
 			{#each problems as p (p)}<li>{p}</li>{/each}
@@ -296,8 +296,10 @@
 					{/each}
 				</ol>
 			{:else}<span>{testNote}</span>{/if}
-			<button type="button" class="link" onclick={() => ((test = null), (testNote = null))}
-				>Close</button
+			<button
+				type="button"
+				class="hc-btn quiet small"
+				onclick={() => ((test = null), (testNote = null))}>Close</button
 			>
 		</div>
 	{/if}
@@ -308,6 +310,7 @@
 				>The rule as homeCore stores it. Anything the visual editor can’t draw is kept as written.</span
 			>
 			<textarea
+				class="hc-input"
 				rows="24"
 				spellcheck="false"
 				value={jsonText}
@@ -318,6 +321,7 @@
 			<label class="name">
 				<span>Name</span>
 				<input
+					class="hc-input"
 					value={draft.name}
 					placeholder="What it’s for"
 					oninput={(e) => (draft = { ...draft, name: e.currentTarget.value })}
@@ -354,10 +358,12 @@
 							oncancel={() => (adding = null)}
 						/>
 					{:else}
-						<button type="button" class="add" onclick={() => (adding = 'when')}>+ Or when…</button>
+						<button type="button" class="hc-btn quiet small add" onclick={() => (adding = 'when')}
+							>Or when</button
+						>
 					{/if}
 				{/if}
-				{#if whenHint}<p class="hint">{whenHint}</p>{/if}
+				{#if whenHint}<p class="hc-small">{whenHint}</p>{/if}
 			</section>
 
 			<section class="part">
@@ -389,7 +395,8 @@
 						oncancel={() => (adding = null)}
 					/>
 				{:else}
-					<button type="button" class="add" onclick={() => (adding = 'check')}>+ Add a check</button
+					<button type="button" class="hc-btn quiet small add" onclick={() => (adding = 'check')}
+						>Add a check</button
 					>
 				{/if}
 			</section>
@@ -413,7 +420,7 @@
 				<summary
 					>More: if it runs again while running, rests, priority, logging, expressions</summary
 				>
-				{#if !usesMore(draft)}<p class="quiet">
+				{#if !usesMore(draft)}<p class="hc-small">
 						None set. A rule that uses any of these opens with this section open.
 					</p>{/if}
 				<div class="fields">
@@ -609,16 +616,6 @@
 		font-size: 13px;
 		color: var(--ink-muted);
 	}
-	.at {
-		height: 34px;
-		padding: 0 8px;
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
-		font-size: 13px;
-	}
 	@media (max-width: 499px) {
 		.state {
 			font-size: 0;
@@ -632,42 +629,6 @@
 		.go {
 			padding: 0 12px;
 		}
-	}
-	.plain,
-	.go {
-		height: 38px;
-		padding: 0 16px;
-		border-radius: 19px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
-		font-weight: 700;
-	}
-	.go {
-		border: none;
-		background: var(--accent);
-		color: var(--accent-ink);
-	}
-	button:disabled {
-		opacity: 0.5;
-	}
-	.note {
-		margin: 0;
-		padding: var(--space-2) var(--space-3);
-		border-radius: 10px;
-		background: var(--alert-bg);
-		color: var(--alert);
-		font-weight: 600;
-	}
-	.problems {
-		margin: 0;
-		padding: var(--space-2) var(--space-3) var(--space-2) 30px;
-		border-radius: 10px;
-		background: var(--lit-bg);
-		color: var(--lit-ink);
-		font-size: 13.5px;
-		font-weight: 600;
 	}
 	.result {
 		display: flex;
@@ -691,21 +652,8 @@
 	.mark {
 		font-weight: 700;
 	}
-	.mark.good {
-		color: light-dark(#2f6b3a, #8fd19e);
-	}
 	.mark.bad {
-		color: var(--alert);
-	}
-	.link {
-		align-self: flex-start;
-		border: none;
-		background: none;
-		padding: 0;
-		color: var(--accent);
-		font: inherit;
-		font-weight: 700;
-		font-size: 13px;
+		color: var(--state-bad-ink);
 	}
 	.name {
 		display: flex;
@@ -714,17 +662,6 @@
 		font-size: 12px;
 		font-weight: 600;
 		color: var(--ink-muted);
-	}
-	.name input {
-		height: 44px;
-		padding: 0 12px;
-		border-radius: 12px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
-		font-size: 17px;
-		font-weight: 600;
 	}
 	.sentence {
 		margin: 0;
@@ -749,23 +686,6 @@
 		text-transform: none;
 		letter-spacing: 0;
 		font-weight: 500;
-	}
-	.hint {
-		margin: 0;
-		font-size: 13px;
-		color: var(--ink-muted);
-	}
-	.add {
-		align-self: flex-start;
-		height: 34px;
-		padding: 0 12px;
-		border-radius: 17px;
-		border: 1px dashed var(--line);
-		background: none;
-		color: var(--ink-muted);
-		font: inherit;
-		font-weight: 600;
-		font-size: 13px;
 	}
 	.more {
 		padding: var(--space-3) var(--space-4);
@@ -802,11 +722,6 @@
 		gap: var(--space-3);
 		margin-top: var(--space-3);
 	}
-	.quiet {
-		margin: var(--space-2) 0 0;
-		color: var(--ink-muted);
-		font-size: 13px;
-	}
 	.json {
 		display: flex;
 		flex-direction: column;
@@ -814,21 +729,41 @@
 		font-size: 13px;
 		color: var(--ink-muted);
 	}
+	em.bad {
+		font-style: normal;
+		color: var(--state-bad-ink);
+		font-weight: 600;
+	}
+	p.hc-small {
+		margin: 0;
+	}
+	.problems {
+		margin: 0;
+		padding: var(--space-2) var(--space-3) var(--space-2) 30px;
+		border-radius: var(--r-m);
+		border: 1px solid var(--line);
+		background: var(--surface-2);
+		color: var(--state-bad-ink);
+		font-size: 13px;
+	}
+	.mark.good {
+		color: var(--state-good-ink);
+	}
 	.json textarea {
+		height: auto;
 		min-height: 420px;
 		padding: var(--space-3);
-		border-radius: 12px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
 		font-family: var(--font-num);
 		font-size: 12.5px;
 		line-height: 1.5;
 		tab-size: 2;
 	}
-	em.bad {
-		font-style: normal;
-		color: var(--alert);
+	.name input {
+		height: 44px;
+		font-size: 17px;
 		font-weight: 600;
+	}
+	.add {
+		align-self: flex-start;
 	}
 </style>

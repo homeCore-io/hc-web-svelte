@@ -17,7 +17,7 @@
 		onchange,
 		enabled,
 		onenabled,
-		addLabel = '+ Add a step',
+		addLabel = 'Add a step',
 		openFirst = false
 	}: {
 		steps: Json[];
@@ -88,7 +88,9 @@
 			oncancel={() => (adding = false)}
 		/>
 	{:else}
-		<button type="button" class="add" onclick={() => (adding = true)}>{addLabel}</button>
+		<button type="button" class="hc-btn quiet small add" onclick={() => (adding = true)}
+			>{addLabel}</button
+		>
 	{/if}
 </div>
 
@@ -102,14 +104,5 @@
 	}
 	.add {
 		align-self: flex-start;
-		height: 34px;
-		padding: 0 12px;
-		border-radius: 17px;
-		border: 1px dashed var(--line);
-		background: none;
-		color: var(--ink-muted);
-		font: inherit;
-		font-weight: 600;
-		font-size: 13px;
 	}
 </style>

@@ -63,9 +63,9 @@
 		flex: none;
 		align-self: center;
 		font-size: 12px;
-		color: var(--lit-ink);
-		background: var(--lit-bg);
-		border: 1px solid color-mix(in srgb, var(--lit-ink) 40%, transparent);
+		color: var(--state-on-ink);
+		background: var(--state-on-bg);
+		border: 1px solid color-mix(in srgb, var(--state-on-ink) 40%, transparent);
 		padding: 3px 8px;
 		border-radius: 8px;
 		white-space: nowrap;

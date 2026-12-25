@@ -407,6 +407,8 @@
 	}
 	.sws {
 		flex: 1 1 220px;
+		/* Counted at its full width where the lights size their own panel (one page). */
+		min-width: 220px;
 		max-width: 340px;
 	}
 	.ch {

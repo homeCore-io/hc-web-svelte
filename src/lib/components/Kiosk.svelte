@@ -123,6 +123,19 @@
 
 	let unlocking = $state(false);
 
+	// What the frame itself takes of the screen's height: its top bar, its tabs
+	// and the space around the page. A page that fills the screen (Cameras, the
+	// views across every room) takes the rest, so nothing needs scrolling.
+	let headH = $state(0);
+	let tabsH = $state(0);
+	$effect(() => {
+		document.documentElement.style.setProperty(
+			'--header-h',
+			`${headH + (tabs.length > 1 ? tabsH : 0) + 16}px`
+		);
+		return () => document.documentElement.style.removeProperty('--header-h');
+	});
+
 	// ---- at rest (13 §7): where the look has a rest view, a while untouched settles into it ----
 	const rest = $derived(look.def.frame.rest);
 	// Its own, as the admin set it (design 15): a picture frame, a clock or dark.
@@ -159,7 +172,7 @@
 	</div>
 {:else}
 	<div class="kiosk">
-		<header>
+		<header bind:offsetHeight={headH}>
 			<span class="time">{time}</span>
 			<span class="title">{tabs.find((t) => t.href === pathname)?.label ?? ''}</span>
 			<span class="live" data-state={live.state} aria-hidden="true"></span>
@@ -177,7 +190,7 @@
 			{@render children()}
 		</main>
 		{#if tabs.length > 1}
-			<nav class="tabs" aria-label="Pages">
+			<nav class="tabs" aria-label="Pages" bind:offsetHeight={tabsH}>
 				{#each tabs as t (t.key)}
 					<a href={t.href} aria-current={t.href === pathname ? 'page' : undefined}>{t.label}</a>
 				{/each}
@@ -267,7 +280,7 @@
 	}
 	main {
 		flex: 1;
-		padding: var(--space-2) var(--space-5) var(--space-6);
+		padding: var(--space-2) var(--space-5);
 		touch-action: pan-y;
 	}
 	.tabs {

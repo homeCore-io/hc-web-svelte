@@ -669,6 +669,13 @@
 		font-weight: 500;
 		color: var(--ink-muted);
 	}
+	/* On a display the frame's own bar already names the page: the room goes to the picture. */
+	:global(.kiosk) .top {
+		display: none;
+	}
+	:global(.kiosk) .wall {
+		padding: var(--space-2) 0 0;
+	}
 	@media (max-height: 760px) {
 		.wall {
 			gap: 10px;

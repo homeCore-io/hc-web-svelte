@@ -1,7 +1,9 @@
 <!--
 	Displays (D7, M5): a kitchen panel, a hall tablet — each its own identity
-	in homeCore, made here. Its key is shown once, to type on the tablet at
-	/display. What it shows and how it behaves are kept by the UI server.
+	in homeCore, made here. A tablet is added by the short code it shows at
+	/display (no key typed), or made of the very screen an admin is at; a key
+	to paste is the other way. What it shows and how it behaves are kept by
+	the UI server.
 	Its name is homeCore's, and can be changed from homeCore 0.1.81.
 -->
 <script lang="ts">
@@ -28,6 +30,19 @@
 	import { displayPages } from '#lib/built.js';
 	import { household } from '#lib/household.svelte.js';
 	import { core } from '#lib/core.svelte.js';
+	import { page } from '$app/state';
+	import { browserOf } from '#lib/systemAdmin.js';
+	import QrCode from '#lib/components/QrCode.svelte';
+	import DisplayNew from '#lib/components/DisplayNew.svelte';
+	import {
+		askedAgo,
+		becomeDisplay,
+		codeFrom,
+		inOrder,
+		setupAddress,
+		spoken,
+		type WaitingScreen
+	} from '#lib/pairing.js';
 
 	interface Display {
 		id: string;
@@ -63,6 +78,88 @@
 		void reload();
 		return onReturn(reload);
 	});
+
+	// ---- screens waiting to be added (they show a code at /display) ----
+	let waiting = $state<WaitingScreen[]>([]);
+	/** Why the waiting screens couldn't be read; said once, not every few seconds. */
+	let unheard = $state<string | null>(null);
+	let heard = $state(false);
+	let now = $state(Date.now());
+	/** The screen a scanned link named (`?pair=CODE`): shown first. */
+	const asked = $derived(codeFrom(page.url.searchParams.get('pair')));
+	const queue = $derived(inOrder(waiting, asked));
+	/** What is being typed for each waiting screen, by its code. */
+	let drafts = $state<Record<string, { name: string; pages: string[] }>>({});
+	let answering = $state<string | null>(null);
+	async function hear() {
+		const res = await fetch('/ui/display/pairs').catch(() => null);
+		now = Date.now();
+		if (!res?.ok) {
+			const said = (await res?.json().catch(() => ({}))) as { error?: string };
+			unheard = said.error ?? 'Couldn’t ask for the screens waiting to be added. Still trying.';
+			return;
+		}
+		waiting = ((await res.json()) as { waiting: WaitingScreen[] }).waiting;
+		for (const w of waiting) drafts[w.code] ??= { name: '', pages: ['home'] };
+		unheard = null;
+		heard = true;
+	}
+	onMount(() => {
+		void hear();
+		// Only while the page is in front: a hidden tab asks nothing.
+		const t = setInterval(() => {
+			if (document.visibilityState === 'visible') void hear();
+		}, 3000);
+		return () => clearInterval(t);
+	});
+	async function answer(w: WaitingScreen, add: boolean) {
+		answering = w.code;
+		const draft = drafts[w.code];
+		const res = await fetch(`/ui/display/pairs/${w.code}/${add ? 'approve' : 'refuse'}`, {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify(add ? { name: draft?.name.trim(), pages: draft?.pages } : {})
+		}).catch(() => null);
+		const said = (await res?.json().catch(() => ({}))) as {
+			error?: string;
+			name?: string;
+			pages_kept?: boolean;
+		};
+		answering = null;
+		if (!res?.ok) trouble = said.error ?? 'The app’s server didn’t answer. Try again.';
+		else {
+			trouble =
+				add && said.pages_kept === false
+					? `${said.name} was added, but its pages could not be kept. Choose them under Set up.`
+					: null;
+			added = add ? (said.name ?? null) : null;
+			delete drafts[w.code];
+		}
+		await Promise.all([hear(), reload()]);
+	}
+	/** The display just added from a waiting screen, to say so. */
+	let added = $state<string | null>(null);
+
+	// ---- this very screen, for an admin standing at the tablet ----
+	let mine = $state({ name: '', pages: ['home'] });
+	let becoming = $state(false);
+	async function useThis() {
+		const yes = await ask({
+			title: `Make this screen ${mine.name.trim()}?`,
+			body: `This signs ${session.me?.username ?? 'you'} out here. The screen then shows only the pages chosen, with no sign-in.`,
+			go: 'Make it a display'
+		});
+		if (!yes) return;
+		becoming = true;
+		const done = await becomeDisplay(mine.name.trim(), mine.pages);
+		becoming = false;
+		if (done.ok) {
+			location.href = '/';
+			return;
+		}
+		trouble = done.error;
+		await reload();
+	}
 
 	// ---- a new display ----
 	let name = $state('');
@@ -172,7 +269,9 @@
 	const facts = $derived(
 		`Screens for the house that show only the pages you choose${
 			list ? ` · ${list.length === 1 ? 'one display' : `${list.length} displays`}` : ''
-		}${list?.some((d) => inUse(d.last_used_at)) ? ` · ${list.filter((d) => inUse(d.last_used_at)).length} in use now` : ''}`
+		}${list?.some((d) => inUse(d.last_used_at)) ? ` · ${list.filter((d) => inUse(d.last_used_at)).length} in use now` : ''}${
+			waiting.length > 0 ? ` · ${waiting.length === 1 ? 'one' : waiting.length} waiting` : ''
+		}`
 	);
 	const REST: { value: Rest['show']; label: string }[] = [
 		{ value: 'frame', label: 'A picture frame' },
@@ -199,10 +298,7 @@
 			placeholder="A name, like Hall tablet"
 			aria-label="New display's name"
 		/>
-		<button type="submit" class="hc-btn go" disabled={name.trim() === ''}>Make a display</button>
-		<button type="button" class="hc-btn quiet" onclick={() => ((adding = false), (name = ''))}
-			>Cancel</button
-		>
+		<button type="submit" class="hc-btn" disabled={name.trim() === ''}>Make a key</button>
 	</form>
 {/snippet}
 
@@ -214,7 +310,7 @@
 			<!-- Not offered when homeCore wouldn't list them: it would refuse a new one too. -->
 			{#if !unlisted}
 				<button type="button" class="hc-btn go" onclick={() => (adding = true)}
-					><Plus size={16} aria-hidden="true" />New display</button
+					><Plus size={16} aria-hidden="true" />Add a display</button
 				>
 			{/if}
 		{/snippet}
@@ -223,13 +319,113 @@
 			<div class="hc-notice bad" role="alert"><span class="hc-notice-text">{trouble}</span></div>
 		{/if}
 
+		{#if unheard}
+			<div class="hc-notice" role="alert"><span class="hc-notice-text">{unheard}</span></div>
+		{/if}
+
+		{#if asked && heard && !waiting.some((w) => w.code === asked) && added === null}
+			<div class="hc-notice" role="status">
+				<span class="hc-notice-text"
+					>No screen is waiting with the code <span class="mono">{spoken(asked)}</span>. It may have
+					run out: on the tablet, choose Get a new code.</span
+				>
+			</div>
+		{/if}
+
+		{#if added}
+			<div class="hc-notice" role="status">
+				<span class="hc-notice-text"
+					>{added} is added. The tablet opens its pages by itself in a few seconds.</span
+				>
+				<button type="button" class="hc-btn quiet" onclick={() => (added = null)}>OK</button>
+			</div>
+		{/if}
+
+		{#each queue as w (w.code)}
+			{@const draft = drafts[w.code]}
+			<section class="hc-panel waiting" aria-label={`Screen waiting with code ${spoken(w.code)}`}>
+				<div class="hc-panel-head">
+					<h2 class="hc-section-title">A screen is waiting</h2>
+					<span class="hc-state tag on">Asked {askedAgo(w.asked_at, now)}</span>
+				</div>
+				<div class="hc-panel-body pair">
+					<div class="who">
+						<span class="code">{spoken(w.code)}</span>
+						<span class="hc-small">Check it matches the code on the screen</span>
+						<span class="hc-small"
+							>{browserOf(w.agent)} · <span class="mono">{w.address}</span></span
+						>
+					</div>
+					{#if draft}
+						<div class="what">
+							<DisplayNew
+								bind:name={draft.name}
+								bind:pages={draft.pages}
+								{choices}
+								busy={answering === w.code}
+								go="Add this display"
+								onsubmit={() => answer(w, true)}
+							>
+								<button
+									type="button"
+									class="hc-btn quiet"
+									disabled={answering === w.code}
+									onclick={() => answer(w, false)}>Not mine</button
+								>
+							</DisplayNew>
+						</div>
+					{/if}
+				</div>
+			</section>
+		{/each}
+
 		{#if adding && !unlisted}
 			<section class="hc-panel">
 				<div class="hc-panel-head">
-					<h2 class="hc-section-title">New display</h2>
-					<span class="hc-small">Its key is shown once, to type on the tablet</span>
+					<h2 class="hc-section-title">Add a display</h2>
+					<button type="button" class="hc-btn quiet small" onclick={() => (adding = false)}
+						>Close</button
+					>
 				</div>
-				<div class="hc-panel-body">{@render newForm()}</div>
+				<div class="hc-panel-body how">
+					<ol class="steps">
+						<li>
+							On the tablet, open <code>{setupAddress(location.origin)}</code>, or scan this with
+							it. The sign-in page links there too.
+						</li>
+						<li>It shows a short code and appears on this page.</li>
+						<li>Name it, choose its pages, and add it. Nothing is typed on the tablet.</li>
+					</ol>
+					<QrCode
+						text={setupAddress(location.origin)}
+						label="The address to open on the tablet"
+						size={132}
+					/>
+				</div>
+				<div class="hc-panel-body mine">
+					<div>
+						<h3>Use this screen</h3>
+						<p class="hc-small">
+							If this is the screen you are mounting, make it the display now. You are signed out
+							here, and it shows only the pages chosen.
+						</p>
+					</div>
+					<DisplayNew
+						bind:name={mine.name}
+						bind:pages={mine.pages}
+						{choices}
+						busy={becoming}
+						go="Make this screen a display"
+						onsubmit={useThis}
+					/>
+				</div>
+				<details class="hc-panel-body other">
+					<summary>Other ways</summary>
+					<p class="hc-small">
+						Make a key and paste it on the tablet, under Other ways. It is shown once.
+					</p>
+					{@render newForm()}
+				</details>
 			</section>
 		{/if}
 
@@ -242,7 +438,7 @@
 				<div class="hc-panel-body steps">
 					<p>On the tablet, open</p>
 					<code>{location.origin}/display</code>
-					<p>and enter this key. It is shown only now.</p>
+					<p>choose Other ways, and enter this key. It is shown only now.</p>
 					<code class="token">{made.token}</code>
 					<div class="row">
 						<button
@@ -278,7 +474,7 @@
 					account and can never change settings.
 					{#if !adding}
 						<button type="button" class="hc-btn go" onclick={() => (adding = true)}
-							><Plus size={16} aria-hidden="true" />New display</button
+							><Plus size={16} aria-hidden="true" />Add a display</button
 						>
 					{/if}
 				</div>
@@ -567,6 +763,74 @@
 	}
 	.steps p {
 		margin: 0;
+	}
+	ol.steps {
+		flex: 1 1 300px;
+		margin: 0;
+		padding-left: var(--space-5);
+		font-size: var(--text-body);
+		line-height: 22px;
+	}
+	.waiting {
+		border-color: var(--state-on-ink);
+	}
+	.pair,
+	.how {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-start;
+		gap: var(--space-6);
+	}
+	.how {
+		align-items: center;
+	}
+	.who {
+		flex: 0 1 240px;
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-1);
+	}
+	.what {
+		flex: 1 1 320px;
+		min-width: 0;
+	}
+	.code {
+		font-family: var(--font-num);
+		font-size: var(--text-title);
+		line-height: 34px;
+		font-weight: 600;
+		letter-spacing: 0.06em;
+		white-space: nowrap;
+	}
+	.mono {
+		font-family: var(--font-num);
+	}
+	.mine {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-3);
+		border-top: 1px solid var(--card-line);
+	}
+	.mine h3 {
+		margin: 0;
+		font-size: var(--text-row);
+		font-weight: 600;
+	}
+	.mine p {
+		margin: 2px 0 0;
+		max-width: 520px;
+	}
+	.other {
+		border-top: 1px solid var(--card-line);
+	}
+	.other summary {
+		color: var(--accent);
+		font-size: var(--text-note);
+		font-weight: 600;
+		cursor: pointer;
+	}
+	.other p {
+		margin: var(--space-2) 0;
 	}
 	code {
 		padding: 6px var(--space-3);

@@ -536,9 +536,6 @@
 	"../src/routes/ask/+page.svelte": {
 		"size": 1
 	},
-	"../src/routes/display/+page.svelte": {
-		"size": 3
-	},
 	"../src/routes/login/+page.svelte": {
 		"size": 2
 	},

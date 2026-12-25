@@ -241,9 +241,6 @@
 	"../src/lib/components/plugins/ActionRun.svelte": {
 		"size": 4
 	},
-	"../src/lib/components/plugins/PluginSettings.svelte": {
-		"size": 7
-	},
 	"../src/lib/components/plugins/PublisherRefused.svelte": {
 		"size": 2
 	},
@@ -267,7 +264,7 @@
 		"size": 3
 	},
 	"../src/lib/components/rules/RuleEditor.svelte": {
-		"size": 6
+		"size": 5
 	},
 	"../src/lib/components/rules/StepEdit.svelte": {
 		"size": 3

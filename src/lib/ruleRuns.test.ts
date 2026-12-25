@@ -60,11 +60,11 @@ test('a skipped run says which check said no, and what it found', () => {
 	const run = runOf(h, rule('r-music-am'), skipped);
 	expect(run.outcome).toBe('Skipped');
 	expect(plain(run.summary)).toBe(
-		'Porch Door closed (was open), but a check said no: it’s between 06:00 and 12:00'
+		'Porch Door closed (was open), but a check said no: it’s between 6:00 AM and 12:00 PM'
 	);
 	expect(run.lines.map((l) => [l.label, plain(l.words), l.mark])).toEqual([
 		['When', 'Porch Door closed (was open)', ''],
-		['Check', 'it’s between 06:00 and 12:00', 'no, it was 05:04'],
+		['Check', 'it’s between 6:00 AM and 12:00 PM', 'no, it was 05:04'],
 		['', 'Nothing done.', '']
 	]);
 });

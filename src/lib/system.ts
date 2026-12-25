@@ -142,6 +142,55 @@ export function fieldsOf(l: Pick<LogLine, 'fields'>): string[] {
 		.map(([k, v]) => `${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`);
 }
 
+/**
+ * A line's message without what the log's own columns already say: a plugin's
+ * line read back from its output starts with its time, level and module
+ * ("2026-12-25T13:35:19.58Z  INFO hc_hue::api: Connected…"), which the row
+ * shows beside it.
+ */
+export function plainMessage(message: string): string {
+	const m =
+		/^\s*\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:[.,]\d+)?(?:Z|[+-]\d{2}:?\d{2})?\s+(?:TRACE|DEBUG|INFO|WARN|WARNING|ERROR)\s+(?:[A-Za-z_][\w-]*(?:::[\w-]+)*:\s+)?/.exec(
+			message
+		);
+	return m ? message.slice(m[0].length) : message;
+}
+
+/** What a line says, for telling a repeat: its words without the `key=value` tail. */
+const said = (message: string) =>
+	plainMessage(message)
+		.replace(/(?:\s+[\w.]+=(?:"[^"]*"|\S+))+\s*$/, '')
+		.trim();
+
+/**
+ * Log lines with each message plain, and each said once: a plugin's line can
+ * arrive twice, once as it logged it and once read back from its output, within
+ * the same second (not always side by side). The first place is kept; of the
+ * two, the copy whose fields came apart from its words.
+ */
+export function tidyLog<T extends Pick<LogLine, 'timestamp' | 'level' | 'message'>>(
+	lines: T[]
+): T[] {
+	const out: T[] = [];
+	const seen = new Map<string, number>();
+	for (const l of lines) {
+		const key = `${l.timestamp.slice(0, 19)} ${l.level.toLowerCase()} ${said(l.message)}`;
+		const at = seen.get(key);
+		if (at === undefined) {
+			seen.set(key, out.length);
+			out.push(l);
+		} else if (
+			plainMessage(l.message) === l.message &&
+			plainMessage(out[at]!.message) !== out[at]!.message
+		)
+			out[at] = l;
+	}
+	return out.map((l) => {
+		const message = plainMessage(l.message);
+		return message === l.message ? l : { ...l, message };
+	});
+}
+
 /** Whether a line is at `min` or worse. */
 export function atLeast(level: string, min: string): boolean {
 	const order = ['error', 'warn', 'info', 'debug', 'trace'];

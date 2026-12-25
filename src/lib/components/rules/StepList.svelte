@@ -4,6 +4,7 @@
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import Plus from '@lucide/svelte/icons/plus';
 	import StepEdit from './StepEdit.svelte';
 	import KindPicker from './KindPicker.svelte';
 	import { STEP_KINDS, newStep, offered, type StepKind } from '#lib/ruleEdit.js';
@@ -89,7 +90,7 @@
 		/>
 	{:else}
 		<button type="button" class="hc-btn quiet small add" onclick={() => (adding = true)}
-			>{addLabel}</button
+			><Plus size={14} aria-hidden="true" />{addLabel}</button
 		>
 	{/if}
 </div>

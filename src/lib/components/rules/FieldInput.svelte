@@ -84,6 +84,8 @@
 	<label class="check"
 		><input
 			type="checkbox"
+			role="switch"
+			class="hc-switch"
 			checked={value === true}
 			onchange={(e) => onchange(e.currentTarget.checked)}
 		/>

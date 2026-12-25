@@ -71,7 +71,7 @@
 	);
 </script>
 
-<Row words={checkPhrase(ctx.house, value)} bind:open {onremove}>
+<Row words={checkPhrase(ctx.house, value)} bind:open kind="check" {onremove}>
 	<label class="kind">
 		<span>Check</span>
 		<select

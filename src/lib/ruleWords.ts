@@ -14,7 +14,8 @@
  */
 import { cap, words } from './card.js';
 import { displayName, type AttributeSchema, type CoreDevice, type ParamSpec } from './devices.js';
-import { numberText, shown } from './units.js';
+import { numberText, shown, units } from './units.js';
+import { timeShown } from './timepick.js';
 import { removedId } from './removedDevices.js';
 
 /** One piece of a phrase: plain words, a device by name, or text as written. */
@@ -178,8 +179,9 @@ export function duration(secs: number): string {
 	return m === 0 ? `${h} h` : `${h} h ${m} min`;
 }
 
-/** "06:00:00" → "06:00". */
-const hhmm = (s: unknown) => (typeof s === 'string' ? s.replace(/^(\d\d:\d\d):00$/, '$1') : '');
+/** "18:00:00" on the person's clock: "6:00 PM" or "18:00". Anything else is left as written. */
+const hhmm = (s: unknown) =>
+	typeof s === 'string' ? timeShown(s, units().clock) || s.replace(/^(\d\d:\d\d):00$/, '$1') : '';
 
 const ms = (n: unknown) => (typeof n === 'number' ? duration(n / 1000) : '');
 

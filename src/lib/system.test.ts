@@ -15,7 +15,9 @@ import {
 	sourceOf,
 	type AuditEntry,
 	type EventHouse,
-	type EventRow
+	type EventRow,
+	plainMessage,
+	tidyLog
 } from './system.js';
 
 const text = (w: { t: string }[]) => w.map((x) => x.t).join('');
@@ -47,6 +49,47 @@ describe('log lines', () => {
 		expect(at('hc_core::timer_manager')).toBe('homeCore');
 		expect(at('rumqttd::router::routing')).toBe('the broker');
 		expect(at('hc_yolink::bridge', { plugin_id: 'plugin.yolink' })).toBe('YoLink');
+	});
+});
+
+describe('log lines, tidied', () => {
+	const raw =
+		'2026-12-25T13:35:19.580695Z  INFO hc_hue::hue::api: Connected to the bridge; changes are heard bridge=001788 failures_before=0';
+	const line = (timestamp: string, message: string, level = 'INFO') => ({
+		timestamp,
+		level,
+		message
+	});
+
+	it('takes the time, level and module off a message', () => {
+		expect(plainMessage(raw)).toBe(
+			'Connected to the bridge; changes are heard bridge=001788 failures_before=0'
+		);
+		expect(plainMessage('2026-12-25T13:35:19Z WARN Slow answer')).toBe('Slow answer');
+		expect(plainMessage('Connected to the bridge')).toBe('Connected to the bridge');
+		expect(plainMessage('At 2026-12-25T13:35:19Z INFO it said')).toBe(
+			'At 2026-12-25T13:35:19Z INFO it said'
+		);
+	});
+
+	it('says a line once when it came twice in a second', () => {
+		const clean = line('2026-12-25T13:35:19.581Z', 'Connected to the bridge; changes are heard');
+		const other = line('2026-12-25T13:35:19.300Z', 'Registered 1 bridge');
+		const got = tidyLog([line('2026-12-25T13:35:19.580Z', raw), other, clean]);
+		expect(got).toEqual([clean, other]);
+	});
+
+	it('keeps a line said again later, or at another level', () => {
+		const a = line('2026-12-25T13:35:19Z', 'Reading the bridge');
+		const b = line('2026-12-25T13:35:25Z', 'Reading the bridge');
+		const c = line('2026-12-25T13:35:25Z', 'Reading the bridge', 'WARN');
+		expect(tidyLog([a, b, c])).toEqual([a, b, c]);
+	});
+
+	it('makes a lone raw line plain', () => {
+		expect(tidyLog([line('2026-12-25T13:35:19Z', raw)])[0]!.message).toBe(
+			'Connected to the bridge; changes are heard bridge=001788 failures_before=0'
+		);
 	});
 });
 

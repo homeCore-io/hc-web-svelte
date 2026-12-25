@@ -6,6 +6,7 @@
 	without doing anything.
 -->
 <script lang="ts">
+	import Plus from '@lucide/svelte/icons/plus';
 	import DateTimeField from '#lib/components/pick/DateTimeField.svelte';
 	import { moreOf, sentence, tagOf, type Rule } from '#lib/ruleWords.js';
 	import { tested, type Tested } from '#lib/ruleRuns.js';
@@ -359,7 +360,7 @@
 						/>
 					{:else}
 						<button type="button" class="hc-btn quiet small add" onclick={() => (adding = 'when')}
-							>Or when</button
+							><Plus size={14} aria-hidden="true" />Or when</button
 						>
 					{/if}
 				{/if}
@@ -396,7 +397,7 @@
 					/>
 				{:else}
 					<button type="button" class="hc-btn quiet small add" onclick={() => (adding = 'check')}
-						>Add a check</button
+						><Plus size={14} aria-hidden="true" />Add a check</button
 					>
 				{/if}
 			</section>
@@ -416,14 +417,16 @@
 				{/if}
 			</section>
 
-			<details class="more" bind:open={moreOpen}>
-				<summary
-					>More: if it runs again while running, rests, priority, logging, expressions</summary
+			<details class="hc-panel more" bind:open={moreOpen}>
+				<summary class="hc-panel-head"
+					><span class="hc-section-title">More options</span><span class="hc-small"
+						>Running again while running, rests, priority, tags, logging, scripts</span
+					></summary
 				>
-				{#if !usesMore(draft)}<p class="hc-small">
-						None set. A rule that uses any of these opens with this section open.
-					</p>{/if}
 				<div class="fields">
+					{#if !usesMore(draft)}<p class="hc-small none">
+							None set. An automation that uses any of these opens with this section open.
+						</p>{/if}
 					<FieldInput
 						field={{
 							kind: 'choice',
@@ -625,10 +628,6 @@
 			font-size: 0;
 			gap: 0;
 		}
-		.plain,
-		.go {
-			padding: 0 12px;
-		}
 	}
 	.result {
 		display: flex;
@@ -687,11 +686,15 @@
 		letter-spacing: 0;
 		font-weight: 500;
 	}
-	.more {
-		padding: var(--space-3) var(--space-4);
-		border-radius: 12px;
-		background: var(--surface);
-		border: 1px solid var(--card-line);
+	.more > summary {
+		border-bottom: none;
+	}
+	.more[open] > summary {
+		border-bottom: 1px solid var(--line);
+	}
+	.more .hc-small {
+		flex: 1;
+		min-width: 0;
 	}
 	/* The app's own disclosure (#52): a chevron that turns, not the browser's ▶. */
 	summary {
@@ -716,11 +719,26 @@
 		transform: rotate(90deg);
 	}
 	.fields {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: flex-end;
-		gap: var(--space-3);
-		margin-top: var(--space-3);
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+		align-items: end;
+		gap: var(--space-4);
+		padding: var(--space-4);
+	}
+	/* Scripts and JSON here are code: the mono face. */
+	.fields :global(textarea) {
+		font-family: var(--font-num);
+		font-size: var(--text-note);
+	}
+	.fields > :global(.wide),
+	.fields > .none {
+		grid-column: 1 / -1;
+	}
+	.fields :global(.field),
+	.fields :global(.field > input),
+	.fields :global(.field > select) {
+		min-width: 0;
+		width: 100%;
 	}
 	.json {
 		display: flex;

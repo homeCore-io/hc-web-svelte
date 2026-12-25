@@ -187,23 +187,74 @@ export function remediationText(r: Remediation, now = Date.now()): string {
 	}
 }
 
-/** A plugin's diagnostics as facts: each key in words, nested values brief. */
-export function diagnosticFacts(d: Record<string, unknown> | undefined): Fact[] {
+/** "last_good_refresh" → "Last good refresh". */
+const inWords = (k: string) => k.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+
+const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
+const isObject = (v: unknown): v is Record<string, unknown> =>
+	typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** One value in words: no value, yes or no, a time as a moment, a list by commas. */
+function sayValue(v: unknown, now: number): string {
+	if (v === null || v === undefined || v === '') return 'None';
+	if (typeof v === 'boolean') return v ? 'Yes' : 'No';
+	if (typeof v === 'string')
+		return ISO_TIME.test(v) && Number.isFinite(Date.parse(v)) ? momentOf(v, now) : v;
+	if (Array.isArray(v)) return v.length ? v.map((x) => sayValue(x, now)).join(', ') : 'None';
+	if (isObject(v)) {
+		const parts = Object.entries(v).map(
+			([k, x]) => `${inWords(k).toLowerCase()} ${sayValue(x, now)}`
+		);
+		return parts.length ? parts.join(', ') : 'None';
+	}
+	return String(v);
+}
+
+/** An object's keys as facts, one level of nesting told as "Outer, inner". */
+function factsOf(o: Record<string, unknown>, now: number, lead = ''): Fact[] {
+	return Object.entries(o).flatMap(([k, v]) => {
+		const label = lead ? `${lead}, ${inWords(k).toLowerCase()}` : inWords(k);
+		return isObject(v) && !lead && Object.keys(v).length
+			? factsOf(v, now, label)
+			: [{ label, value: sayValue(v, now) }];
+	});
+}
+
+/** A plugin's diagnostics as facts: each key in words, nothing as raw JSON. */
+export function diagnosticFacts(d: Record<string, unknown> | undefined, now = Date.now()): Fact[] {
+	return d ? factsOf(d, now) : [];
+}
+
+export interface FactGroup {
+	/** Empty for the plain facts at the top. */
+	title: string;
+	facts: Fact[];
+}
+
+/**
+ * A plugin's diagnostics in groups: its plain values first, then one group for
+ * each thing it tells of by name (a bridge, a hub), headed "Bridges: 001788…"
+ * when the key holds several.
+ */
+export function diagnosticGroups(
+	d: Record<string, unknown> | undefined,
+	now = Date.now()
+): FactGroup[] {
 	if (!d) return [];
-	const say = (v: unknown): string =>
-		v === null || v === undefined
-			? '—'
-			: typeof v === 'boolean'
-				? v
-					? 'yes'
-					: 'no'
-				: typeof v === 'object'
-					? JSON.stringify(v)
-					: String(v);
-	return Object.entries(d).map(([k, v]) => ({
-		label: k.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()),
-		value: say(v)
-	}));
+	const plain: Record<string, unknown> = {};
+	const groups: FactGroup[] = [];
+	for (const [k, v] of Object.entries(d)) {
+		const each = isObject(v) ? Object.entries(v) : [];
+		if (each.length && each.every(([, x]) => isObject(x)))
+			for (const [name, x] of each)
+				groups.push({
+					title: `${inWords(k)}: ${name}`,
+					facts: factsOf(x as Record<string, unknown>, now)
+				});
+		else plain[k] = v;
+	}
+	const top = factsOf(plain, now);
+	return top.length ? [{ title: '', facts: top }, ...groups] : groups;
 }
 
 /** The address without its port: "10.0.0.5:51234" → "10.0.0.5", "[::1]:80" → "::1". */

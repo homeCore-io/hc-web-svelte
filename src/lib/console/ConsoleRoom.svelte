@@ -43,7 +43,7 @@
 	import { isPlayer } from './media.js';
 	import { RoomNow } from './roomNow.svelte.js';
 	import HeaderPills from './HeaderPills.svelte';
-	import { tabToShow } from './layout.js';
+	import { tabToShow, tabWith } from './layout.js';
 	import type { TabId } from './room.js';
 	import type { Component } from 'svelte';
 	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
@@ -138,8 +138,15 @@
 	const fader = $derived(r.fader);
 	const sw = $derived(r.sw);
 	const may = $derived(r.may);
+	const choose = r.choose;
 	// Each device's "⋯": where it shows, for the household (Placer).
-	const placing = providePlacer(new Placing(r.width));
+	const placing = providePlacer(
+		new Placing(r.width, (moved) => {
+			// Shown as tabs, the room goes to the tab the device is on now.
+			const to = tabWith(model.byTab, arranged.shown, moved);
+			if (!board && to && to !== tab) choose(to);
+		})
+	);
 	$effect(() => {
 		void id;
 		return () => placing.close();
@@ -174,7 +181,6 @@
 
 	// ---- what the room's cameras saw lately, as pills ----
 	$effect(() => camEvents.follow(r.roomCams));
-	const choose = r.choose;
 	let tabBox = $state<HTMLElement>();
 	const keys = (e: KeyboardEvent) => r.tabKeys(e, tab, tabBox);
 </script>

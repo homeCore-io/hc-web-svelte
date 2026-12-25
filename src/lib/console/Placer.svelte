@@ -9,6 +9,7 @@
 -->
 <script lang="ts">
 	import { tick } from 'svelte';
+	import { pressedInside } from '#lib/pressed.js';
 	import { devices } from '#lib/devices.svelte.js';
 	import { rooms } from '#lib/rooms.svelte.js';
 	import { household } from '#lib/household.svelte.js';
@@ -72,7 +73,10 @@
 	async function put(tab: TabId | undefined) {
 		trouble = null;
 		try {
-			await setDeviceTab(id, tab);
+			const moving = id;
+			await setDeviceTab(moving, tab);
+			await tick();
+			p.moved?.(moving);
 			// Put back goes quiet once done: the keyboard moves to the tab it's on.
 			if (tab === undefined) {
 				await tick();
@@ -89,12 +93,15 @@
 		p.close();
 	}
 	function leave(e: FocusEvent) {
+		// A press on one of its own buttons is not leaving it (pressed.ts).
+		if (pressedInside(box)) return;
 		const to = e.relatedTarget as Node | null;
 		if (to && !box?.contains(to) && !p.open?.from.contains(to)) p.close();
 	}
 	// Focus that left for the browser's own bar, then came back elsewhere on
 	// the page, never passed through it: closing waits for where it lands.
 	function landed(e: FocusEvent) {
+		if (pressedInside(box)) return;
 		const t = e.target as Node;
 		if (p.open && !box?.contains(t) && !p.open.from.contains(t)) p.close();
 	}
@@ -118,6 +125,7 @@
 		class="placer"
 		role="dialog"
 		aria-labelledby="placer-h"
+		tabindex="-1"
 		bind:this={box}
 		bind:offsetWidth={w}
 		bind:offsetHeight={h}

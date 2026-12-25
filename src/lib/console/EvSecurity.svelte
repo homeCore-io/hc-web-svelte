@@ -11,6 +11,7 @@
 	sensors are in Water, not here.
 -->
 <script lang="ts">
+	import { pressedInside } from '#lib/pressed.js';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import LockIcon from '@lucide/svelte/icons/lock';
@@ -90,6 +91,8 @@
 	}
 	// Tabbing out of the menu, or anywhere else, closes it.
 	function menuLeave(e: FocusEvent) {
+		// A press on one of its own items is not leaving it (pressed.ts).
+		if (pressedInside(e.currentTarget as HTMLElement)) return;
 		const to = e.relatedTarget as Node | null;
 		if (menu !== null && !(e.currentTarget as HTMLElement).contains(to)) shut(false);
 	}

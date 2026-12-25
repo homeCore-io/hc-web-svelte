@@ -64,7 +64,7 @@
 		{/if}
 	</div>
 	{#if tabs.length}
-		<div class="hc-tabs" role="tablist">
+		<div class="hc-tabs" data-scroll-x role="tablist">
 			{#each tabs as t (t.id)}
 				{#if t.href}
 					<a

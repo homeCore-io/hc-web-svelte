@@ -1,7 +1,9 @@
 <!--
-	One plugin (A4): running or not, restart and stop; a newer version; what
-	it says is wrong; its actions, talking back as they work; its settings;
-	its log; its devices; how much it logs; turning it off or removing it.
+	One plugin (A4), in the frame every plugin shares (design 16): its name
+	and state, then Overview (what it says is wrong, a newer version, its own
+	screen or its figures and actions), Devices, Settings, Log, and About
+	(version, where it runs, its connection, and the rare things: turning it
+	off, removing its devices, uninstalling it).
 -->
 <script lang="ts">
 	import { whileShown } from '#lib/refresh.js';
@@ -12,13 +14,15 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
-	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import { session } from '#lib/me.svelte.js';
 	import { heading } from '#lib/heading.svelte.js';
 	import { clock } from '#lib/clock.svelte.js';
 	import { live } from '#lib/live.svelte.js';
 	import { ask } from '#lib/confirm.svelte.js';
 	import { devices } from '#lib/devices.svelte.js';
+	import { alerts } from '#lib/alerts.svelte.js';
+	import SettingsPage from '#lib/components/SettingsPage.svelte';
+	import type { PageTab, StateKind } from '#lib/components/PageHead.svelte';
 	import { displayName } from '#lib/devices.js';
 	import { ago, cap, kindOf } from '#lib/card.js';
 	import { kindLabel, knownPluginName, pluginLabel } from '#lib/inventory.js';
@@ -249,9 +253,12 @@
 	const name = $derived(
 		plugin ? nameOf(plugin, reg) : (knownPluginName(id) ?? reg?.name ?? pluginLabel(id))
 	);
-	$effect(() => heading.show(name, { href: '/settings/plugins', label: 'Plugins' }));
+	$effect(() => heading.show(null, { href: '/settings/plugins', label: 'Plugins' }));
 	const health = $derived(plugin ? stateOf(plugin, clock.now) : null);
 	const update = $derived(plugin ? updateOf(plugin, reg, core.version) : undefined);
+	const size = $derived(
+		plugin && reg && versionOf(plugin) ? sizeOf(reg, versionOf(plugin)!) : undefined
+	);
 	const actions = $derived(
 		plugin?.capabilities?.actions?.filter(
 			(a) =>
@@ -494,68 +501,94 @@
 	// each is and what it has, and nothing to press; its log is admins' (logs).
 	const canWrite = $derived(session.isAdmin || session.can('plugins:write'));
 	const mayRead = $derived(session.isAdmin || session.can('plugins:read'));
-	const TABS_ALL = [
+	const TABS = $derived<PageTab[]>([
 		{ id: 'overview', label: 'Overview' },
-		{ id: 'settings', label: 'Settings' },
-		{ id: 'logs', label: 'Log' },
-		{ id: 'devices', label: 'Devices' }
-	];
-	const TABS = $derived(
-		TABS_ALL.filter(
-			(t) => (t.id !== 'settings' || canWrite) && (t.id !== 'logs' || session.isAdmin)
-		)
+		{ id: 'devices', label: 'Devices', count: mine.length },
+		...(canWrite ? [{ id: 'settings', label: 'Settings' }] : []),
+		...(session.isAdmin ? [{ id: 'logs', label: 'Log' }] : []),
+		{ id: 'about', label: 'About' }
+	]);
+	// An address for a tab that isn't there (or isn't theirs) shows Overview.
+	const shown = $derived(TABS.some((t) => t.id === tab) ? tab : 'overview');
+
+	// ---- the frame's title line ----
+	const tag = $derived.by((): { kind: StateKind; word: string } | undefined => {
+		if (!plugin || !health) return undefined;
+		if (health.tone === 'bad') return { kind: 'bad', word: health.word };
+		if (plugin.enabled && plugin.status === 'starting') return { kind: 'info', word: health.word };
+		if (health.tone !== 'good') return { kind: 'off', word: health.word };
+		return update && !incoming
+			? { kind: 'on', word: 'Update ready' }
+			: { kind: 'good', word: health.word };
+	});
+	const where = $derived(runsOn ? `Runs in ${runsOn.name}` : 'Runs on homeCore');
+	const heard = $derived(
+		plugin?.last_heartbeat ? `${ago(clock.now - Date.parse(plugin.last_heartbeat))} ago` : undefined
 	);
+	const factsLine = $derived(
+		plugin && health
+			? [
+					versionOf(plugin) ? `Version ${versionOf(plugin)}` : null,
+					`${mine.length} ${mine.length === 1 ? 'device' : 'devices'}`,
+					where,
+					health.detail ? `${health.word} ${health.detail}` : null,
+					heard && !health.detail.startsWith('last heard') ? `Heard ${heard}` : null
+				]
+					.filter(Boolean)
+					.join(' · ')
+			: undefined
+	);
+
+	// ---- a plugin with no screen of its own: its figures, its devices by kind ----
+	const offline = $derived(mine.filter((d) => !d.available).length);
+	const raised = $derived(
+		alerts.list.filter((a) => a.plugin_id === id || a.device_plugin_id === id).length
+	);
+	const kinds = $derived.by(() => {
+		const by: Record<string, { label: string; n: number; off: number }> = {};
+		for (const d of mine) {
+			const label = kindLabel(kindOf(d));
+			const k = (by[label] ??= { label, n: 0, off: 0 });
+			k.n += 1;
+			if (!d.available) k.off += 1;
+		}
+		return Object.values(by).sort((a, b) => b.n - a.n || a.label.localeCompare(b.label));
+	});
+	const LEVEL_KIND: Record<string, StateKind> = {
+		error: 'bad',
+		warn: 'on',
+		info: 'info',
+		debug: 'off',
+		trace: 'off'
+	};
+	// A button says what it does, without the dots.
+	const pressOf = (a: Parameters<typeof buttonOf>[0]) => buttonOf(a).replace('…', '');
 </script>
 
-{#if !mayRead}
-	<p class="quiet">Plugins are for the house’s admins.</p>
-{:else if failed}
-	<p class="quiet">{failed} <a href="/settings/plugins">All plugins</a></p>
-{:else if !plugin || !health}
-	<p class="quiet">Loading…</p>
-{:else}
-	<div class="page">
-		<header class="top">
-			<div class="line">
-				<span class="state {health.tone}"><b>{health.word}</b> {health.detail}</span>
-				{#if !canWrite}
-					<!-- Look, don't touch. -->
-				{:else if runsOn}
-					<!-- Its runtime runs it for as long as it is placed there: no
-					     stop, but homeCore can ask the runtime to restart it. -->
-					<button type="button" class="plain" disabled={busy} onclick={() => act('restart')}
-						>Restart</button
-					>
-				{:else if plugin.enabled}
-					<button type="button" class="plain" disabled={busy} onclick={() => act('restart')}
-						>Restart</button
-					>
-					<!-- Stopped, or crashed and given up on: start it. -->
-					{#if !running}
-						<button type="button" class="go" disabled={busy} onclick={() => act('start')}
-							>Start</button
-						>
-					{:else}
-						<button type="button" class="plain" disabled={busy} onclick={() => act('stop')}
-							>Stop</button
-						>
-					{/if}
-				{:else}
-					<button type="button" class="go" disabled={busy} onclick={() => turn(true)}
-						>Turn on</button
-					>
-				{/if}
+<SettingsPage
+	title={name}
+	state={tag}
+	facts={factsLine}
+	actions={plugin && health && mayRead && canWrite ? headActions : undefined}
+	tabs={plugin && health && mayRead ? TABS : []}
+	tab={shown}
+	ontab={setTab}
+>
+	{#if !mayRead}
+		<section class="hc-panel">
+			<div class="hc-empty">
+				<strong>For the house’s admins</strong>
+				Plugins are looked after by the people who run the house.
 			</div>
-			{#if reg?.description}<p class="what">{reg.description}</p>{/if}
-			<div class="tabs" data-scroll-x role="tablist">
-				{#each TABS as t (t.id)}
-					<button role="tab" aria-selected={tab === t.id} onclick={() => setTab(t.id)}
-						>{t.label}{t.id === 'devices' ? ` · ${mine.length}` : ''}</button
-					>
-				{/each}
-			</div>
-		</header>
-
+		</section>
+	{:else if failed}
+		<div class="hc-notice bad" role="alert">
+			<span class="hc-notice-text">{failed}</span>
+			<a class="hc-btn small" href="/settings/plugins">All plugins</a>
+		</div>
+	{:else if !plugin || !health}
+		<p class="hc-small">Loading…</p>
+	{:else}
 		{#if refused}
 			<PublisherRefused
 				conflict={refused.conflict}
@@ -565,261 +598,249 @@
 				ondismiss={() => (refused = null)}
 			/>
 		{/if}
-		{#if note}<p class="note" role="status">{note}</p>{/if}
+		{#if note}
+			<div class="hc-notice" role="status"><span class="hc-notice-text">{note}</span></div>
+		{/if}
 		{#if page_ && pageFailed}
-			<!-- Never a silent swap: this generic page stands in only when its own didn't load. -->
-			<p class="note" role="alert">
-				{name}’s own page didn’t load, so this is the general one.
-				<button type="button" class="reload" onclick={() => location.reload()}>Reload</button>
-			</p>
+			<!-- Never a silent swap: the general page stands in only when its own didn't load. -->
+			<div class="hc-notice bad" role="alert">
+				<span class="hc-notice-text"
+					>{name}’s own page didn’t load, so this is the general one.</span
+				>
+				<button type="button" class="hc-btn small" onclick={() => location.reload()}>Reload</button>
+			</div>
 		{/if}
 
-		{#if tab === 'settings' && canWrite}
+		{#if shown === 'settings'}
 			{#if core.since('0.3.2')}
-				<section class="card naming">
-					<label for="plugin-name">Name</label>
-					<p class="quiet">
-						What it’s called in the app. Useful when you run more than one copy of a plugin: “Z-Wave
-						upstairs”, “Z-Wave garage”.
-					</p>
-					<div class="name-row">
-						<input
-							id="plugin-name"
-							maxlength="64"
-							value={naming ?? plugin.display_name ?? ''}
-							placeholder={name}
-							oninput={(e) => (naming = e.currentTarget.value)}
-						/>
-						<button
-							type="button"
-							class="go"
-							disabled={naming === null || naming.trim() === (plugin.display_name ?? '')}
-							onclick={saveName}>Save</button
-						>
+				<section class="hc-panel">
+					<div class="hc-panel-head"><h2 class="hc-eyebrow">Name</h2></div>
+					<div class="hc-panel-body stack">
+						<label class="hc-field">
+							<span class="hc-label">What it’s called in the app</span>
+							<span class="name-row">
+								<input
+									class="hc-input"
+									class:bad={!!nameNote}
+									maxlength="64"
+									value={naming ?? plugin.display_name ?? ''}
+									placeholder={name}
+									oninput={(e) => (naming = e.currentTarget.value)}
+								/>
+								<button
+									type="button"
+									class="hc-btn go"
+									disabled={naming === null || naming.trim() === (plugin.display_name ?? '')}
+									onclick={saveName}>Save</button
+								>
+							</span>
+						</label>
+						<p class="hc-small">
+							Useful when you run more than one copy of a plugin: “Z-Wave upstairs”, “Z-Wave
+							garage”.
+						</p>
+						{#if nameNote}<p class="trouble" role="alert">{nameNote}</p>{/if}
 					</div>
-					{#if nameNote}<p class="trouble">{nameNote}</p>{/if}
 				</section>
 			{/if}
 			<!-- Read again when it restarts: a new version can bring a new form. -->
 			{#key started}
 				<PluginSettings pluginId={id} {name} running={plugin.enabled} runtime={runsOn?.name} />
 			{/key}
-		{:else if tab === 'logs' && session.isAdmin}
-			<section class="logs">
-				<label class="lvl">
-					Show
-					<select bind:value={logLevel}
-						>{#each LEVELS as l (l)}<option value={l}>{l} and above</option>{/each}</select
-					>
-				</label>
-				{#if logNote}<p class="trouble">{logNote}</p>{/if}
-				{#if lines === null}{#if !logNote}<p class="quiet">Loading…</p>{/if}
-				{:else if lines.length === 0}<p class="quiet">Nothing at this level yet.</p>
+		{:else if shown === 'logs'}
+			<div class="hc-toolbar">
+				<div class="hc-seg" role="group" aria-label="Show lines at this level and above">
+					{#each LEVELS as l (l)}
+						<button type="button" aria-pressed={logLevel === l} onclick={() => (logLevel = l)}
+							>{cap(l)}</button
+						>
+					{/each}
+				</div>
+				<span class="hc-small">{cap(logLevel)} and above, newest first</span>
+			</div>
+			{#if logNote}
+				<div class="hc-notice bad" role="alert"><span class="hc-notice-text">{logNote}</span></div>
+			{/if}
+			<section class="hc-panel">
+				{#if lines === null}
+					{#if !logNote}<p class="hc-small pad">Loading…</p>{/if}
+				{:else if lines.length === 0}
+					<div class="hc-empty">
+						<strong>Nothing at this level yet</strong>
+						Lines show here as {name} writes them. Try a wider level, such as Debug.
+					</div>
 				{:else}
-					<ol class="log">
+					<ol class="hc-list feed">
 						{#each lines as l, i (i)}
-							<li class={l.level.toLowerCase()}>
-								<span class="t">{time(l.timestamp)}</span><span class="lv"
-									>{l.level.toLowerCase()}</span
-								>{l.message}{#each fieldsOf(l) as f (f)}<span class="field">{f}</span>{/each}
+							{@const lv = l.level.toLowerCase()}
+							<li class={`hc-item row ${lv}`}>
+								<span class="at">{time(l.timestamp)}</span>
+								<span class={`hc-state lv ${LEVEL_KIND[lv] ?? 'off'}`}>{lv}</span>
+								<span class="msg"
+									>{l.message}{#each fieldsOf(l) as f (f)}<span class="field">{f}</span
+										>{/each}</span
+								>
 							</li>
 						{/each}
 					</ol>
 				{/if}
 			</section>
-		{:else if tab === 'devices'}
-			<section class="card">
+			<p class="hc-small foot">
+				The last 300 lines are held here; older ones are in its log files.
+			</p>
+		{:else if shown === 'devices'}
+			<section class="hc-panel">
 				{#if mine.length === 0}
-					<p class="quiet">
+					<div class="hc-empty">
+						<strong>No devices</strong>
 						{name} reports no devices{plugin.device_count
 							? `, though it says it has ${plugin.device_count}`
 							: ''}.
-					</p>
+					</div>
 				{:else}
-					<ul class="devices">
+					<ul class="hc-list rows">
 						{#each mine as d (d.device_id)}
 							<li>
 								<a
+									class="hc-item"
 									href={`/settings/devices/${encodeURIComponent(d.device_id)}?from=${encodeURIComponent(`plugin:${id}`)}`}
-									><span>{displayName(d)}</span><span class="muted"
-										>{[kindLabel(kindOf(d)), roomOf(d, rooms.list)?.name]
-											.filter(Boolean)
-											.join(' · ')}</span
-									><ChevronRight size={16} aria-hidden="true" /></a
 								>
+									<span class="hc-item-body"
+										>{displayName(d)}<span class="hc-small line"
+											>{[kindLabel(kindOf(d)), roomOf(d, rooms.list)?.name]
+												.filter(Boolean)
+												.join(' · ')}</span
+										></span
+									>
+									<span class={`hc-state ${d.available ? 'good' : 'bad'}`}
+										>{d.available ? 'Online' : 'Offline'}</span
+									>
+									<ChevronRight size={16} aria-hidden="true" />
+								</a>
 							</li>
 						{/each}
 					</ul>
-					<!-- Its own size, at the end — not a full-width red bar over the list (#113). -->
-					<button type="button" class="plain danger end" onclick={clearDevices}
-						>Delete all its devices…</button
-					>
 				{/if}
 			</section>
-		{:else}
-			{#if incoming}
-				<div class="banner info" role="status">
-					<span
-						><strong>Updating to {incoming} in {runsOn?.name ?? 'its runtime'}…</strong>
-						{runsOn?.now
-							? 'It’s installing it now.'
-							: 'It installs the next time the runtime checks in, usually within a minute.'} This page
-						says when it's done.</span
-					>
-				</div>
-			{:else if update}
-				<div class="banner lit">
-					<span
-						><strong>Version {update} is in the registry.</strong> You have {versionOf(plugin)}. {name}
-						restarts to update.</span
-					>
-					<button type="button" class="go" disabled={busy} onclick={doUpdate}>Update</button>
-				</div>
-			{/if}
-			{#each noticesOf(plugin) as n (n.code)}
-				<div class="banner {n.level === 'error' ? 'bad' : n.level === 'warning' ? 'lit' : 'info'}">
-					<span
-						><strong>{n.message}</strong>{#if n.remedy}{' '}{n.remedy}{/if}</span
-					>
-				</div>
-			{/each}
-
-			{#if page_ && !pageFailed}
-				<PluginSlot
-					pluginId={id}
-					ui={page_.ui}
-					slot={page_.slot}
-					onfail={() => (pageFailed = true)}
-				/>
-			{/if}
-
-			{#if !settled}
-				<!-- Just installed: its own page or its settings follow once it has started. -->
-				<p class="quiet">Starting {name}…</p>
-			{:else if actions.length && canWrite && !ownPanel}
-				<section class="actions">
-					<h2>Actions</h2>
-					{#each actions as a (a.id)}
-						{@const isOpen = opened === a.id}
-						<div class="act" class:open={isOpen}>
-							<button
-								type="button"
-								class="head"
-								aria-expanded={isOpen}
-								onclick={() => (opened = isOpen ? null : a.id)}
-							>
-								<span class="txt"
-									><strong class:danger={dangerous(a)}>{a.label}</strong>{#if a.description}<span
-											>{a.description}</span
-										>{/if}</span
-								>
-								<span class="btn">{isOpen ? '' : buttonOf(a)}</span>
-								{#if isOpen}<ChevronDown size={16} aria-hidden="true" />{:else}<ChevronRight
-										size={16}
-										aria-hidden="true"
-									/>{/if}
-							</button>
-							{#if isOpen}<div class="body">
-									<ActionRun pluginId={id} pluginName={name} action={a} />
-								</div>{/if}
-						</div>
-					{/each}
+		{:else if shown === 'about'}
+			{#if reg?.description}<p class="what">{reg.description}</p>{/if}
+			<div class="cols">
+				<section class="hc-panel">
+					<div class="hc-panel-head"><h2 class="hc-eyebrow">Version</h2></div>
+					<dl class="hc-kv">
+						<dt>Version</dt>
+						<dd>
+							{versionOf(plugin)
+								? `${versionOf(plugin)}${reg && latestOf(reg, core.version) && !update ? ' · the latest' : ''}`
+								: 'Not known'}
+						</dd>
+						<dt>Package</dt>
+						<dd><code>{packageOf(plugin)}</code></dd>
+						{#if publisher}<dt>Publisher</dt>
+							<dd>{publisherOf(publisher)}</dd>{/if}
+						{#if size}<dt>Size</dt>
+							<dd>{size}</dd>{/if}
+						<dt>Id</dt>
+						<dd><code>{id}</code></dd>
+					</dl>
 				</section>
-			{/if}
-
-			<section class="card facts">
-				<dl>
-					<dt>Version</dt>
-					<dd>
-						{versionOf(plugin)
-							? `${versionOf(plugin)}${reg && latestOf(reg, core.version) && !update ? ' · the latest' : ''}`
-							: 'Not known'}
-					</dd>
-					{#if publisher}<dt>Publisher</dt>
-						<dd>{publisherOf(publisher)}</dd>{/if}
-					<dt>Runs on</dt>
-					<dd>
-						{#if runsOn}<a href="/settings/plugins/runtimes">{runsOn.name}</a>, a plugin runtime{:else}homeCore{/if}
-					</dd>
-					<dt>Devices</dt>
-					<dd>{mine.length}</dd>
-					<dt>Last heard</dt>
-					<dd>
-						{plugin.last_heartbeat
-							? `${ago(clock.now - Date.parse(plugin.last_heartbeat))} ago`
-							: '—'}
-					</dd>
-					<dt>Restarts</dt>
-					<dd>{plugin.restart_count}</dd>
-					<dt>Id</dt>
-					<dd class="mono">{id}</dd>
-				</dl>
-				<label class="lvl">
-					How much it logs
-					<select
-						value={level}
-						onchange={(e) => setLevel(e.currentTarget.value)}
-						disabled={!running || !canWrite}
-					>
-						{#if level === ''}<option value="">As its settings say</option>{/if}
-						<!-- A finer rule ("hc_sonos=debug,info") is shown as it is, not as a blank box. -->
-						{#if level !== '' && !(LEVELS as readonly string[]).includes(level)}<option
-								value={level}>Custom: {level}</option
-							>{/if}
-						{#each LEVELS as l (l)}<option value={l}>{l}</option>{/each}
-					</select>
-					<span class="quiet"
-						>{levelKept
-							? 'Kept in its settings, so it starts at this level too.'
-							: 'Until it restarts; to keep it, change its settings.'}</span
-					>
-				</label>
-			</section>
-
-			{#if showConnection}
-				<section class="card connection">
-					<h2>Connection</h2>
-					{#if remedied}
-						<p
-							class="remedied"
-							class:bad={remedied.result === 'restart_failed' ||
-								remedied.result === 'knock_offs_continued'}
-						>
-							{remediationText(remedied, clock.now)}
-							{#if remedied.result === 'knock_offs_continued' && session.isAdmin}
-								<a href="/settings/system/diagnostics">Open Diagnostics</a>
-							{/if}
+				<section class="hc-panel">
+					<div class="hc-panel-head"><h2 class="hc-eyebrow">Running</h2></div>
+					<dl class="hc-kv">
+						<dt>State</dt>
+						<dd>{health.word} {health.detail}</dd>
+						<dt>Runs on</dt>
+						<dd>
+							{#if runsOn}<a href="/settings/plugins/runtimes">{runsOn.name}</a>, a plugin runtime{:else}homeCore{/if}
+						</dd>
+						<dt>Devices</dt>
+						<dd>{mine.length}</dd>
+						<dt>Last heard</dt>
+						<dd>{heard ?? 'Not yet'}</dd>
+						<dt>Restarts</dt>
+						<dd>{plugin.restart_count}</dd>
+					</dl>
+				</section>
+				<section class="hc-panel">
+					<div class="hc-panel-head"><h2 class="hc-eyebrow">Logging</h2></div>
+					<div class="hc-panel-body stack">
+						<label class="hc-field">
+							<span class="hc-label">How much it logs</span>
+							<select
+								class="hc-select"
+								value={level}
+								onchange={(e) => setLevel(e.currentTarget.value)}
+								disabled={!running || !canWrite}
+							>
+								{#if level === ''}<option value="">As its settings say</option>{/if}
+								<!-- A finer rule ("hc_sonos=debug,info") is shown as it is, not as a blank box. -->
+								{#if level !== '' && !(LEVELS as readonly string[]).includes(level)}<option
+										value={level}>Custom: {level}</option
+									>{/if}
+								{#each LEVELS as l (l)}<option value={l}>{l}</option>{/each}
+							</select>
+						</label>
+						<p class="hc-small">
+							{levelKept
+								? 'Kept in its settings, so it starts at this level too.'
+								: 'Until it restarts; to keep it, change its settings.'}
 						</p>
-					{/if}
-					{#if facts.length}
-						<dl>
-							{#each facts as f (f.label)}
-								<dt>{f.label}</dt>
-								<dd class:mono={f.label === 'Copy id'}>{f.value}</dd>
-							{/each}
-						</dl>
-					{/if}
-					{#if copies.length}
-						<div>
-							<p class="trouble">
-								{copies.length} copies of {name} are running under one id, and they push each other off
-								the broker. Stop the one that shouldn’t be running.
-							</p>
-							<ul class="conns">
-								{#each copies as c (c.instance_id)}
-									<li>
-										<span class="mono">{c.instance_id}</span>
-										{c.pid !== undefined ? ` · process ${c.pid}` : ''} · first heard {timeOf(
-											c.first_seen
-										)}, last {timeOf(c.last_seen, true)}
-									</li>
+					</div>
+				</section>
+
+				{#if remedied || facts.length || copies.length}
+					<section class="hc-panel">
+						<div class="hc-panel-head"><h2 class="hc-eyebrow">Connection</h2></div>
+						{#if remedied}
+							<div class="hc-panel-body">
+								<p
+									class="remedied"
+									class:bad={remedied.result === 'restart_failed' ||
+										remedied.result === 'knock_offs_continued'}
+								>
+									{remediationText(remedied, clock.now)}
+									{#if remedied.result === 'knock_offs_continued' && session.isAdmin}
+										<a href="/settings/system/diagnostics">Open Diagnostics</a>
+									{/if}
+								</p>
+							</div>
+						{/if}
+						{#if facts.length}
+							<dl class="hc-kv">
+								{#each facts as f (f.label)}
+									<dt>{f.label}</dt>
+									<dd>
+										{#if f.label === 'Copy id'}<code>{f.value}</code>{:else}{f.value}{/if}
+									</dd>
 								{/each}
-							</ul>
+							</dl>
+						{/if}
+						{#if copies.length}
+							<div class="hc-panel-body stack">
+								<p class="trouble">
+									{copies.length} copies of {name} are running under one id, and they push each other
+									off the broker. Stop the one that shouldn’t be running.
+								</p>
+								<ul class="conns">
+									{#each copies as c (c.instance_id)}
+										<li>
+											<code>{c.instance_id}</code>
+											{c.pid !== undefined ? ` · process ${c.pid}` : ''} · first heard {timeOf(
+												c.first_seen
+											)}, last {timeOf(c.last_seen, true)}
+										</li>
+									{/each}
+								</ul>
+							</div>
+						{/if}
+					</section>
+				{/if}
+				{#if conns.live.length || conns.recent.length}
+					<section class="hc-panel">
+						<div class="hc-panel-head">
+							<h2 class="hc-eyebrow">On the broker, as <code>{id}</code></h2>
 						</div>
-					{/if}
-					{#if conns.live.length || conns.recent.length}
-						<div>
-							<h3>On the broker, as {id}</h3>
+						<div class="hc-panel-body stack">
 							{#if conns.knocked}
 								<p class="trouble">
 									Pushed off {conns.knocked.count === 1 ? 'once' : `${conns.knocked.count} times`}
@@ -839,366 +860,399 @@
 								{/each}
 							</ul>
 						</div>
-					{/if}
-					{#if diag.length}
-						<div>
-							<h3>What {name} reports about itself</h3>
-							<dl>
-								{#each diag as f (f.label)}
-									<dt>{f.label}</dt>
-									<dd>{f.value}</dd>
-								{/each}
-							</dl>
+					</section>
+				{/if}
+				{#if diag.length}
+					<section class="hc-panel">
+						<div class="hc-panel-head">
+							<h2 class="hc-eyebrow">What {name} reports about itself</h2>
 						</div>
-					{/if}
-				</section>
-			{/if}
+						<dl class="hc-kv">
+							{#each diag as f (f.label)}
+								<dt>{f.label}</dt>
+								<dd>{f.value}</dd>
+							{/each}
+						</dl>
+					</section>
+				{/if}
+			</div>
 
 			{#if canWrite}
-				<section class="card danger-zone">
-					<h2>{plugin.enabled && !runsOn ? 'Turn off or uninstall' : 'Uninstall'}</h2>
-					<p class="quiet">
-						{#if runsOn}It runs in {runsOn.name} for as long as it's installed there.
-						{:else if plugin.enabled}Turning it off keeps its settings and stays off through
-							restarts{mine.length ? `; ${its(mine.length, 'goes', 'go')} quiet` : ''}.
-						{/if}{' '}Uninstalling it deletes its program and its devices; rules that use them are
-						turned off.
-					</p>
-					<div class="buttons">
-						{#if plugin.enabled && !runsOn}<button
-								type="button"
-								class="plain"
-								disabled={busy}
-								onclick={() => turn(false)}>Turn off</button
-							>{/if}
-						<button type="button" class="plain danger" disabled={busy} onclick={remove}
-							>Uninstall…</button
-						>
+				<section class="hc-panel">
+					<div class="hc-panel-head">
+						<h2 class="hc-eyebrow">Upkeep</h2>
+						<span class="hc-small">Rarely needed. Each one asks first.</span>
 					</div>
+					<ul class="hc-list">
+						{#if plugin.enabled && !runsOn}
+							<li class="hc-item">
+								<span class="hc-item-body"
+									>Turn it off<span class="hc-small line"
+										>Keeps its settings and stays off through restarts{mine.length
+											? `; ${its(mine.length, 'goes', 'go')} quiet`
+											: ''}.</span
+									></span
+								>
+								<button type="button" class="hc-btn" disabled={busy} onclick={() => turn(false)}
+									>Turn off</button
+								>
+							</li>
+						{/if}
+						{#if mine.length}
+							<li class="hc-item">
+								<span class="hc-item-body"
+									>Remove its devices<span class="hc-small line"
+										>{name} keeps running; any it still reports come back as new, without their names
+										and rooms.</span
+									></span
+								>
+								<button type="button" class="hc-btn danger" disabled={busy} onclick={clearDevices}
+									>Remove devices</button
+								>
+							</li>
+						{/if}
+						<li class="hc-item">
+							<span class="hc-item-body"
+								>Uninstall<span class="hc-small line"
+									>{#if runsOn}It runs in {runsOn.name} for as long as it’s installed there.{' '}{/if}Deletes
+									its program and its devices; automations that use them are turned off.</span
+								></span
+							>
+							<button type="button" class="hc-btn danger" disabled={busy} onclick={remove}
+								>Uninstall</button
+							>
+						</li>
+					</ul>
 				</section>
 			{/if}
+		{:else}
+			{#if incoming}
+				<div class="hc-notice" role="status">
+					<span class="hc-notice-text"
+						>Updating to {incoming} in {runsOn?.name ?? 'its runtime'}.
+						<span class="more"
+							>{runsOn?.now
+								? 'It’s installing it now.'
+								: 'It installs the next time the runtime checks in, usually within a minute.'} This page
+							says when it’s done.</span
+						></span
+					>
+				</div>
+			{:else if update}
+				<div class="hc-notice">
+					<span class="hc-notice-text"
+						>Version {update} is in the registry.
+						<span class="more">You have {versionOf(plugin)}. {name} restarts to update.</span></span
+					>
+					{#if canWrite}
+						<button type="button" class="hc-btn go small" disabled={busy} onclick={doUpdate}
+							>Update</button
+						>
+					{/if}
+				</div>
+			{/if}
+			{#each noticesOf(plugin) as n (n.code)}
+				<div class="hc-notice" class:bad={n.level === 'error'}>
+					<span class="hc-notice-text"
+						>{n.message}{#if n.remedy}{' '}<span class="more">{n.remedy}</span>{/if}</span
+					>
+				</div>
+			{/each}
+
+			{#if page_ && !pageFailed}
+				<PluginSlot
+					pluginId={id}
+					ui={page_.ui}
+					slot={page_.slot}
+					onfail={() => (pageFailed = true)}
+				/>
+			{/if}
+
+			{#if !settled}
+				<!-- Just installed: its own page or its settings follow once it has started. -->
+				<p class="hc-small">Starting {name}…</p>
+			{:else if !ownPanel}
+				<div class="hc-stats">
+					<button type="button" class="hc-stat" onclick={() => setTab('devices')}>
+						<span class="hc-eyebrow">Devices</span>
+						<span class="hc-stat-value">{mine.length}</span>
+						<span class="hc-small"
+							>{mine.length === 0
+								? 'None reported yet'
+								: kinds
+										.slice(0, 3)
+										.map((k) => `${k.n} ${k.label.toLowerCase()}`)
+										.join(', ')}</span
+						>
+					</button>
+					<button
+						type="button"
+						class="hc-stat"
+						class:bad={offline > 0}
+						onclick={() => setTab('devices')}
+					>
+						<span class="hc-eyebrow">Offline</span>
+						<span class="hc-stat-value">{offline}</span>
+						<span class="hc-small"
+							>{mine.length === 0
+								? 'Nothing to hear from'
+								: offline
+									? 'Not answering now'
+									: 'All answering'}</span
+						>
+					</button>
+					<a class="hc-stat" class:bad={raised > 0} href="/alerts">
+						<span class="hc-eyebrow">Alerts</span>
+						<span class="hc-stat-value">{raised}</span>
+						<span class="hc-small"
+							>{raised ? `Raised by ${name} or its devices` : 'Nothing raised'}</span
+						>
+					</a>
+				</div>
+
+				{#if actions.length && canWrite}
+					<section class="hc-panel">
+						<div class="hc-panel-head"><h2 class="hc-eyebrow">Actions</h2></div>
+						<ul class="hc-list">
+							{#each actions as a (a.id)}
+								{@const isOpen = opened === a.id}
+								<li class="act" class:open={isOpen}>
+									<div class="hc-item">
+										<span class="hc-item-body"
+											>{a.label}{#if a.description}<span class="hc-small line">{a.description}</span
+												>{/if}</span
+										>
+										<button
+											type="button"
+											class="hc-btn small"
+											class:danger={dangerous(a)}
+											aria-expanded={isOpen}
+											onclick={() => (opened = isOpen ? null : a.id)}
+											>{isOpen ? 'Close' : pressOf(a)}</button
+										>
+									</div>
+									{#if isOpen}
+										<div class="run">
+											<ActionRun pluginId={id} pluginName={name} action={a} />
+										</div>
+									{/if}
+								</li>
+							{/each}
+						</ul>
+					</section>
+				{/if}
+
+				{#if kinds.length}
+					<section class="hc-panel">
+						<div class="hc-panel-head">
+							<h2 class="hc-eyebrow">Its devices</h2>
+							<button type="button" class="hc-btn quiet small" onclick={() => setTab('devices')}
+								>See all {mine.length}</button
+							>
+						</div>
+						<ul class="hc-list">
+							{#each kinds as k (k.label)}
+								<li class="hc-item">
+									<span class="hc-item-body">{k.label}</span>
+									<span class="hc-small">{k.n}</span>
+									<span class={`hc-state ${k.off ? 'bad' : 'good'}`}
+										>{k.off ? `${k.off} offline` : 'All answering'}</span
+									>
+								</li>
+							{/each}
+						</ul>
+					</section>
+				{/if}
+			{/if}
 		{/if}
-	</div>
-{/if}
+	{/if}
+</SettingsPage>
+
+{#snippet headActions()}
+	{#if plugin}
+		{#if update && !incoming}
+			<button type="button" class="hc-btn go" disabled={busy} onclick={doUpdate}>Update</button>
+		{/if}
+		{#if runsOn}
+			<!-- Its runtime runs it for as long as it is placed there: no
+			     stop, but homeCore can ask the runtime to restart it. -->
+			<button type="button" class="hc-btn" disabled={busy} onclick={() => act('restart')}
+				>Restart</button
+			>
+		{:else if plugin.enabled}
+			<!-- Stopped, or crashed and given up on: start it. -->
+			{#if !running}
+				<button type="button" class="hc-btn go" disabled={busy} onclick={() => act('start')}
+					>Start</button
+				>
+			{:else}
+				<button type="button" class="hc-btn" disabled={busy} onclick={() => act('stop')}
+					>Stop</button
+				>
+			{/if}
+			<button type="button" class="hc-btn" disabled={busy} onclick={() => act('restart')}
+				>Restart</button
+			>
+		{:else}
+			<button type="button" class="hc-btn go" disabled={busy} onclick={() => turn(true)}
+				>Turn on</button
+			>
+		{/if}
+	{/if}
+{/snippet}
 
 <style>
-	.page {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-4);
-		max-width: 1100px;
-	}
-	.top {
+	.stack {
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-3);
 	}
-	.line {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-2) var(--space-3);
-	}
-	.state {
-		flex: 1;
-		color: var(--ink-muted);
-	}
-	.state b {
-		color: var(--ink);
-	}
-	.state.good b {
-		color: light-dark(#2f6b3a, #8fd19e);
-	}
-	.state.bad b {
-		color: var(--alert);
+	.stack p {
+		margin: 0;
 	}
 	.what {
 		margin: 0;
-		color: var(--ink-muted);
+		max-width: 760px;
+		color: var(--ink-2);
+		font-size: var(--text-body);
+		line-height: 20px;
 	}
-	.tabs {
-		display: flex;
-		gap: 2px;
-		border-bottom: 1px solid var(--line);
-		overflow-x: auto;
+	.cols {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+		gap: var(--space-4);
+		align-items: start;
 	}
-	.tabs button {
-		height: 40px;
-		padding: 0 14px;
-		border: none;
-		border-bottom: 2px solid transparent;
-		background: none;
-		color: var(--ink-muted);
-		font: inherit;
-		font-weight: 600;
-		white-space: nowrap;
+	code {
+		font-family: var(--font-num);
+		font-size: 12.5px;
+		overflow-wrap: anywhere;
 	}
-	.tabs button[aria-selected='true'] {
-		color: var(--ink);
-		border-bottom-color: var(--accent);
+	.hc-eyebrow code {
+		text-transform: none;
+		letter-spacing: 0;
 	}
-	.plain,
-	.go {
-		height: 36px;
-		padding: 0 16px;
-		border-radius: 18px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
-		font-weight: 700;
-		white-space: nowrap;
+	.line {
+		display: block;
 	}
-	.go {
-		border: none;
-		background: var(--accent);
-		color: var(--accent-ink);
+	.more {
+		font-weight: 500;
+		color: var(--ink-2);
 	}
-	.danger {
-		color: var(--alert);
-	}
-	button:disabled {
-		opacity: 0.5;
-	}
-	.note {
+	.pad {
 		margin: 0;
-		padding: var(--space-2) var(--space-3);
-		border-radius: 10px;
-		background: var(--lit-bg);
-		color: var(--lit-ink);
-		font-weight: 600;
+		padding: var(--space-4);
 	}
-	.banner {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-2) var(--space-3);
-		padding: 10px 14px;
-		border-radius: 12px;
-		line-height: 1.45;
+	.foot {
+		margin: 0;
 	}
-	.banner span {
-		flex: 1 1 300px;
-	}
-	.banner.lit {
-		background: var(--lit-bg);
-		color: var(--lit-ink);
-	}
-	.banner.info {
-		background: var(--surface-2);
-		color: var(--ink);
-	}
-	.banner.bad {
-		background: var(--alert-bg);
-		color: var(--alert);
-	}
-	h2 {
-		margin: 0 0 var(--space-2);
-		font-size: 12px;
-		font-weight: 600;
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-		color: var(--ink-muted);
-	}
-	.actions {
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
-	}
-	.act {
-		border-radius: 12px;
-		background: var(--surface);
-		border: 1px solid var(--card-line);
-	}
-	.act.open {
-		border-color: var(--accent);
-	}
-	.act .head {
-		width: 100%;
-		display: flex;
-		align-items: center;
-		gap: var(--space-3);
-		padding: 10px var(--space-4);
-		border: none;
-		background: none;
-		color: var(--ink);
+
+	/* A figure that opens something is still a figure. */
+	.hc-stat:is(a, button) {
+		color: inherit;
 		font: inherit;
 		text-align: left;
+		text-decoration: none;
+		cursor: pointer;
 	}
-	.txt {
-		flex: 1;
-		min-width: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
+	.hc-stat:is(a, button):hover {
+		border-color: var(--line-strong);
 	}
-	.txt span {
-		color: var(--ink-muted);
-		font-size: 13px;
-		line-height: 1.4;
+
+	/* Its devices: each row a link. */
+	.rows li + li {
+		border-top: 1px solid var(--card-line);
 	}
-	.btn {
-		color: var(--accent);
-		font-weight: 700;
-		font-size: 13px;
-	}
-	.act .head :global(svg) {
-		color: var(--ink-muted);
-		flex: none;
-	}
-	.body {
-		padding: var(--space-3) var(--space-4) var(--space-4);
-		border-top: 1px solid var(--line);
-	}
-	.card {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-3);
-		padding: var(--space-4);
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--card-line);
-	}
-	dl {
-		display: grid;
-		grid-template-columns: max-content 1fr;
-		gap: 6px var(--space-4);
-		margin: 0;
-	}
-	dt {
-		color: var(--ink-muted);
-	}
-	dd {
-		margin: 0;
-	}
-	.mono {
-		font-family: var(--font-num);
-		font-size: 13px;
-	}
-	.lvl {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-2);
-		color: var(--ink-muted);
-		font-size: 13px;
-	}
-	select {
-		height: 36px;
-		padding: 0 8px;
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
-	}
-	.buttons {
-		display: flex;
-		gap: var(--space-2);
-	}
-	.devices {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-	}
-	.devices li + li {
-		border-top: 1px solid var(--line);
-	}
-	.devices a {
-		display: flex;
-		align-items: center;
-		gap: var(--space-3);
-		min-height: 44px;
+	.rows a {
 		color: var(--ink);
 		text-decoration: none;
 	}
-	.devices a span:first-child {
-		flex: 1;
+	.rows a:hover {
+		background: var(--surface-2);
 	}
-	.muted {
+	.rows a :global(svg) {
+		flex: none;
 		color: var(--ink-muted);
-		font-size: 13px;
 	}
-	.logs {
+
+	/* An action, and what it says back when it's open. */
+	.act + .act {
+		border-top: 1px solid var(--card-line);
+	}
+	.run {
+		padding: var(--space-3) var(--space-4) var(--space-4);
+		border-top: 1px solid var(--card-line);
+		background: var(--surface-2);
+	}
+
+	.name-row {
 		display: flex;
-		flex-direction: column;
-		gap: var(--space-3);
+		flex-wrap: wrap;
+		gap: var(--space-2);
 	}
-	.log {
-		list-style: none;
-		margin: 0;
-		padding: var(--space-3);
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--card-line);
-		font-family: var(--font-num);
-		font-size: 12.5px;
-		line-height: 1.6;
+	.name-row .hc-input {
+		flex: 1 1 200px;
+		min-width: 0;
+	}
+
+	/* The log: the Logs page's feed, for one plugin. */
+	.feed {
 		max-height: 70vh;
-		overflow: auto;
+		overflow-y: auto;
 	}
-	.log li {
-		overflow-wrap: anywhere;
+	.row {
+		flex-wrap: nowrap;
+		align-items: flex-start;
+		min-height: var(--row);
 	}
-	.t {
+	.at {
+		flex: none;
+		width: 84px;
+		padding-top: 2px;
+		white-space: nowrap;
+		font-variant-numeric: tabular-nums;
+		font-size: var(--text-small);
 		color: var(--ink-muted);
-		margin-right: 8px;
 	}
 	.lv {
-		display: inline-block;
-		width: 48px;
-		color: var(--ink-muted);
+		flex: none;
+		width: 60px;
+		padding-top: 1px;
+		font-size: var(--text-small);
+	}
+	.msg {
+		flex: 1;
+		min-width: 0;
+		font-family: var(--font-num);
+		font-size: 13px;
+		line-height: 20px;
+		overflow-wrap: anywhere;
+		white-space: pre-wrap;
 	}
 	.field {
 		margin-left: 10px;
 		color: var(--ink-muted);
 	}
-	.log .error {
-		color: var(--alert);
+	.debug .msg,
+	.trace .msg {
+		color: var(--ink-muted);
 	}
-	.log .warn {
-		color: var(--lit-ink);
-	}
+
 	.trouble {
 		margin: 0;
-		color: var(--alert);
+		color: var(--state-bad-ink);
 		font-weight: 600;
-	}
-	.quiet {
-		margin: 0;
-		color: var(--ink-muted);
-		font-size: 13px;
-	}
-	.reload {
-		padding: 0;
-		border: none;
-		background: none;
-		color: var(--accent);
-		font: inherit;
-		font-weight: 600;
-	}
-	.end {
-		align-self: flex-start;
-		margin-top: var(--space-2);
-	}
-	h3 {
-		margin: 0 0 6px;
-		font-size: 14px;
-		font-weight: 700;
 	}
 	.remedied {
 		margin: 0;
 		padding: var(--space-2) var(--space-3);
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		background: var(--surface-2);
 		line-height: 1.45;
 	}
 	.remedied.bad {
-		background: var(--alert-bg);
-		color: var(--alert);
-	}
-	.connection .trouble {
-		margin-bottom: 6px;
+		background: var(--state-bad-bg);
+		color: var(--state-bad-ink);
 	}
 	.conns {
 		list-style: none;
@@ -1206,31 +1260,27 @@
 		padding: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
+		gap: var(--space-1);
 		font-size: 13.5px;
 		line-height: 1.45;
 		overflow-wrap: anywhere;
 	}
-	.naming {
-		margin-bottom: var(--space-3);
+	.muted {
+		color: var(--ink-muted);
 	}
-	.naming label {
-		font-weight: 600;
-	}
-	.name-row {
-		display: flex;
-		gap: var(--space-2);
-		flex-wrap: wrap;
-	}
-	.name-row input {
-		flex: 1 1 200px;
-		min-width: 0;
-		height: 36px;
-		padding: 0 12px;
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
+	@media (max-width: 700px) {
+		.row {
+			flex-wrap: wrap;
+			gap: var(--space-1) var(--space-2);
+		}
+		.at {
+			width: auto;
+		}
+		.lv {
+			width: auto;
+		}
+		.msg {
+			flex-basis: 100%;
+		}
 	}
 </style>

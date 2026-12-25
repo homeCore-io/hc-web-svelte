@@ -224,6 +224,16 @@
 	grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
 	gap: var(--space-4);
 }
+/* A phone shows figures two across, not one tall tile each. */
+@media (max-width: 640px) {
+	.hc-stats {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: var(--space-3);
+	}
+	.hc-stats > .hc-stat {
+		padding: var(--space-3);
+	}
+}
 .hc-stat {
 	display: flex;
 	flex-direction: column;
@@ -529,12 +539,20 @@
 }
 .hc-tabs {
 	display: flex;
-	flex-wrap: wrap;
 	gap: 0 var(--space-6);
 	border-bottom: 1px solid var(--line);
+	/* One line always: on a phone the row scrolls instead of wrapping. */
+	overflow-x: auto;
+	overflow-y: hidden;
+	scrollbar-width: none;
+}
+.hc-tabs::-webkit-scrollbar {
+	display: none;
 }
 .hc-tab {
 	display: inline-flex;
+	flex: none;
+	white-space: nowrap;
 	align-items: baseline;
 	gap: 6px;
 	padding: var(--space-2) 0 var(--space-3);

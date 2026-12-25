@@ -20,13 +20,15 @@ import { fromShown, readingText, shown, units } from '../units.js';
 import { timeShown } from '../timepick.js';
 import type { Alert, Device, ExtensionHost, Host, Result, StreamHandle } from './types.js';
 import kit from './kit.css?raw';
+import parts from '../parts.css?raw';
 import { look } from '../look.svelte.js';
 
 let sheet: CSSStyleSheet | undefined;
 function theSheet(): CSSStyleSheet {
 	if (!sheet) {
 		sheet = new CSSStyleSheet();
-		sheet.replaceSync(kit);
+		// The kit's own classes, then the parts the app's pages share (design 16).
+		sheet.replaceSync(`${kit}\n${parts}`);
 	}
 	return sheet;
 }

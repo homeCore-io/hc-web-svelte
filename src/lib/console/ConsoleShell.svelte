@@ -411,7 +411,7 @@
 				id="main"
 				tabindex="-1"
 				class:editing={editingHere}
-				class:bleed={heading.owned && !editingHere}
+				class:bleed={heading.owned && !editingHere && !inSettings}
 			>
 				{#if editingHere}<EditBar key={key!} />{/if}
 				{#if key !== null && !editingHere && household.trouble}<p class="trouble" role="alert">
@@ -661,6 +661,10 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+	.src {
+		scrollbar-width: thin;
+		scrollbar-color: var(--line-strong) transparent;
 	}
 	.find {
 		display: flex;

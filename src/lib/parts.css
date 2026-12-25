@@ -517,6 +517,7 @@
 }
 .hc-page-head-facts {
 	margin: var(--space-1) 0 0;
+	overflow-wrap: anywhere;
 	font-size: 13px;
 	line-height: 18px;
 	color: var(--ink-muted);

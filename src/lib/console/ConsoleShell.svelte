@@ -710,6 +710,10 @@
 		background: #ffc46b;
 		box-shadow: 0 0 8px #ffc46b;
 	}
+	/* The rail has no room for a count's words: the page says them. */
+	.folded .src .status.bad {
+		display: none;
+	}
 	.folded .seeing {
 		position: absolute;
 		top: 8px;

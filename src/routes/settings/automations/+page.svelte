@@ -1040,7 +1040,10 @@
 	}
 	.under {
 		flex: 1 1 100%;
+		min-width: 0;
 		margin: 0;
+		white-space: normal;
+		overflow-wrap: anywhere;
 		text-decoration: none;
 	}
 	.under.by {

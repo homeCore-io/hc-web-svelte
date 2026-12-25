@@ -8,6 +8,7 @@ import { lookKey, pageChanges, withoutChanges } from './look.svelte.js';
 import { Synced } from './synced.svelte.js';
 import { followUnits, unitsOf, type Units, type UnitsChoice } from './units.js';
 import { houseUnits } from './houseUnits.svelte.js';
+import { household } from './household.svelte.js';
 
 class Personal extends Synced<PersonDoc> {
 	constructor() {
@@ -64,18 +65,33 @@ export const personal = new Personal();
 // The same answer, the same object, until one of the three changes: every
 // reading asks, and a new object each time would look like a change.
 let lastUnits:
-	{ chosen: UnitsChoice | undefined; house: unknown; lang: string; units: Units } | undefined;
+	| {
+			chosen: UnitsChoice | undefined;
+			house: unknown;
+			houseClock: unknown;
+			lang: string;
+			units: Units;
+	  }
+	| undefined;
 followUnits(() => {
 	const chosen = personal.doc.units;
 	const house = houseUnits.temperature;
+	const houseClock = household.doc.units?.clock;
 	const lang = typeof navigator === 'undefined' ? 'en-US' : navigator.language;
 	if (
 		lastUnits !== undefined &&
 		lastUnits.chosen === chosen &&
 		lastUnits.house === house &&
+		lastUnits.houseClock === houseClock &&
 		lastUnits.lang === lang
 	)
 		return lastUnits.units;
-	lastUnits = { chosen, house, lang, units: unitsOf(chosen, undefined, house) };
+	lastUnits = {
+		chosen,
+		house,
+		houseClock,
+		lang,
+		units: unitsOf(chosen, undefined, house, houseClock)
+	};
 	return lastUnits.units;
 });

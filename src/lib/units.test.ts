@@ -11,6 +11,7 @@ import {
 	shownUnit,
 	toShown,
 	unitsOf,
+	withHouseClock,
 	type Units
 } from './units.js';
 
@@ -43,6 +44,16 @@ describe('the units a person reads in', () => {
 		expect(localeClock('en-US')).toBe('12h');
 		expect(localeClock('de-DE')).toBe('24h');
 		expect(unitsOf(undefined, 'en-GB')).toEqual(METRIC);
+	});
+
+	it('the household’s clock before the browser’s, theirs before both', () => {
+		expect(unitsOf(undefined, 'en-US', undefined, '24h').clock).toBe('24h');
+		expect(unitsOf({ clock: '12h' }, 'en-US', undefined, '24h').clock).toBe('12h');
+		const doc: { version: number; units?: { clock?: '12h' | '24h' } } = { version: 1 };
+		expect(withHouseClock(doc, '24h')).toEqual({ version: 1, units: { clock: '24h' } });
+		expect(withHouseClock({ version: 1, units: { clock: '24h' as const } }, undefined)).toEqual({
+			version: 1
+		});
 	});
 
 	it('the household’s temperature before the browser’s, theirs before both', () => {

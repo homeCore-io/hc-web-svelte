@@ -73,7 +73,24 @@ export interface Status {
 	history_retention_days?: number;
 	timezone: string;
 	last_backup_at: string | null;
+	/** Memory homeCore holds now. With the four below, missing before core 0.3.17. */
+	memory_bytes?: number | null;
+	/** A note of it every five minutes, a day at most, oldest first. */
+	memory_history?: { at: string; bytes: number }[];
+	/** The disk the data lives on. */
+	disk?: { total_bytes: number; free_bytes: number } | null;
+	/** What the backups homeCore keeps by itself take on it. */
+	backups_bytes?: number | null;
+	/** The address another device on the network reaches the house at. */
+	lan_address?: string | null;
 }
+
+/** Whether a port is free to listen on (core 0.3.17); asked before a port setting is saved. */
+export const checkPort = (port: number) =>
+	call<{ port: number; free: boolean; reason?: string | null }>(
+		'GET',
+		`/system/port-check?port=${port}`
+	);
 
 export const loadStatus = () => call<Status>('GET', '/system/status');
 /** The household's temperature unit; `chosen` false while nobody has set it. */

@@ -34,6 +34,21 @@ export const PICTURE_CHOICES: readonly { id: PictureChoice; name: string }[] = [
 	{ id: 'plain', name: 'Plain' }
 ];
 
+/**
+ * How a room shows what's in it. `auto` (the default): everything on one
+ * page, a panel for each kind in the tabs' order, where that fits the screen
+ * it is on, else one kind at a time behind tabs; so the same room can be one
+ * page on a desktop and tabbed on a tablet. `board` and `tabs` keep it one
+ * way on every screen.
+ */
+export type RoomView = 'auto' | 'board' | 'tabs';
+
+export const ROOM_VIEWS: readonly { id: RoomView; name: string }[] = [
+	{ id: 'auto', name: 'Fit the screen' },
+	{ id: 'board', name: 'One page' },
+	{ id: 'tabs', name: 'Tabs' }
+];
+
 /** How far a spot's glow reaches on a photo. */
 export type GlowSize = 's' | 'm' | 'l';
 
@@ -63,6 +78,8 @@ export interface RoomLayout {
 	hidden?: TabId[];
 	/** The tab the room opens on. */
 	opens?: TabId;
+	/** One page, tabs, or whichever fits the screen; unsaid, whichever fits. */
+	view?: RoomView;
 	/** The Lights tab's columns' order, by their keys (`blocksOf`). */
 	columns?: string[];
 	/** Lights and switches left off the room, by device id. */
@@ -134,6 +151,7 @@ export function layoutOf(v: unknown): RoomLayout {
 	const hidden = strings(o.hidden)?.filter(isTab);
 	if (hidden?.length) out.hidden = hidden;
 	if (isTab(o.opens)) out.opens = o.opens;
+	if (o.view === 'auto' || o.view === 'board' || o.view === 'tabs') out.view = o.view;
 	const columns = strings(o.columns);
 	if (columns?.length) out.columns = columns;
 	const off = strings(o.off);
@@ -195,6 +213,7 @@ export interface Resolved {
 	tabs?: TabId[];
 	hidden: TabId[];
 	opens?: TabId;
+	view: RoomView;
 	columns?: string[];
 	off: string[];
 	picture: PictureChoice;
@@ -220,6 +239,7 @@ export function resolve(
 		tabs: m.tabs ?? house.tabs,
 		hidden: m.hidden ?? house.hidden ?? [],
 		opens: m.opens ?? house.opens,
+		view: m.view ?? house.view ?? 'auto',
 		columns: m.columns ?? house.columns,
 		off: m.off ?? house.off ?? [],
 		picture: house.picture ?? 'drawn',

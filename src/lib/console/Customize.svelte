@@ -70,6 +70,7 @@
 		ordered,
 		MAX_SPOTS,
 		PICTURE_CHOICES,
+		ROOM_VIEWS,
 		resolve,
 		roomIn,
 		withoutRoom,
@@ -679,7 +680,39 @@
 
 			{#if tabKeys.length > 0}
 				<div class="zone" role="group" aria-label="Tabs, being arranged">
-					<span class="ztag">Tabs · order, hide, and which one the room opens on</span>
+					<span class="ztag"
+						>{view.view === 'tabs'
+							? 'Tabs · order, hide, and which one the room opens on'
+							: 'Panels and tabs · order, hide, and the tab it opens on'}</span
+					>
+					<div class="viewpick">
+						<span class="vl">Show the room as</span>
+						<div
+							class="seg"
+							style:--n={ROOM_VIEWS.length}
+							role="radiogroup"
+							aria-label="Show the room as"
+							tabindex="-1"
+							onkeydown={moveInRadios}
+						>
+							{#each ROOM_VIEWS as o (o.id)}
+								<button
+									type="button"
+									role="radio"
+									aria-checked={view.view === o.id}
+									tabindex={view.view === o.id ? 0 : -1}
+									onclick={() => setLayout({ view: o.id })}>{o.name}</button
+								>
+							{/each}
+						</div>
+						<span class="vl"
+							>{view.view === 'auto'
+								? 'One page where it all fits this screen, tabs where it doesn’t.'
+								: view.view === 'board'
+									? 'Everything on one page, on every screen.'
+									: 'One kind at a time, on every screen.'}</span
+						>
+					</div>
 					<div class="row tabs" use:reorder={dragging('tabs', tabKeys, keepTabs)}>
 						{#each shown('tabs', tabKeys) as t, i (t)}
 							{@const nm = tabNames.get(t) ?? t}
@@ -1109,6 +1142,22 @@
 		margin: 2px 0 0;
 		font-size: 11.5px;
 		color: var(--ink-muted);
+	}
+	.viewpick {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: var(--space-3);
+		margin-bottom: var(--space-3);
+	}
+	.viewpick .vl {
+		font-size: var(--text-small);
+		color: var(--ink-muted);
+	}
+	.viewpick .seg {
+		width: 330px;
+		max-width: 100%;
+		flex: none;
 	}
 	.czbar .seg {
 		width: 210px;

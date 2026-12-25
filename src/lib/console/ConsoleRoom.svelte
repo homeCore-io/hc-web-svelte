@@ -44,6 +44,7 @@
 	import { RoomNow } from './roomNow.svelte.js';
 	import HeaderPills from './HeaderPills.svelte';
 	import { tabToShow } from './layout.js';
+	import type { TabId } from './room.js';
 	import type { Component } from 'svelte';
 	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
 	import { household } from '#lib/household.svelte.js';
@@ -63,6 +64,64 @@
 	const model = $derived(r.model);
 	const arranged = $derived(r.arranged);
 	const tab = $derived(tabToShow(arranged, page.url.searchParams.get('tab')));
+
+	// ---- one page: a panel for each kind, in the tabs' order (the default) ----
+	// Unless chosen one way: one page where the whole room fits this screen,
+	// else tabs. Tried as one page first, and again when the window changes.
+	let whole = $state<HTMLElement>();
+	let fits = $state(true);
+	let measured = $state(false);
+	const board = $derived(lay.view === 'board' || (lay.view === 'auto' && fits));
+	$effect(() => {
+		void id;
+		if (lay.view !== 'auto') return;
+		fits = true;
+		measured = false;
+		const again = () => {
+			fits = true;
+			measured = false;
+		};
+		window.addEventListener('resize', again);
+		return () => window.removeEventListener('resize', again);
+	});
+	$effect(() => {
+		const el = whole;
+		if (!el || lay.view !== 'auto' || !fits) return;
+		// Judged once the page has settled: the lights lay themselves out for the
+		// width they find, and are taller for a moment before they do.
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const look = () => {
+			clearTimeout(timer);
+			timer = setTimeout(() => {
+				// The page is at least the screen's height; taller means scrolling.
+				const room = parseFloat(getComputedStyle(el).minHeight) || window.innerHeight;
+				if (el.offsetHeight > room + 0.5) fits = false;
+				measured = true;
+			}, 150);
+		};
+		const seen = new ResizeObserver(look);
+		seen.observe(el);
+		look();
+		return () => {
+			clearTimeout(timer);
+			seen.disconnect();
+		};
+	});
+	/** The lights and the switches share a panel, where the first of them stands. */
+	const panels = $derived.by(() => {
+		const ids = arranged.shown.map((t) => t.id);
+		const both = ids.includes('lights') && ids.includes('switches');
+		return arranged.shown.filter((t) => !(both && t.id === 'switches'));
+	});
+	const withSwitches = $derived(
+		arranged.shown.some((t) => t.id === 'lights') && arranged.shown.some((t) => t.id === 'switches')
+	);
+	// An asked-for kind (`?tab=`, as a camera's pill asks) is brought into view.
+	$effect(() => {
+		const asked = page.url.searchParams.get('tab');
+		if (board && asked)
+			document.getElementById(`room-panel-${asked}`)?.scrollIntoView({ block: 'nearest' });
+	});
 
 	// ---- Customize, in the address; loaded the first time it's asked for ----
 	const customizing = $derived(page.url.searchParams.has('customize'));
@@ -120,6 +179,47 @@
 	const keys = (e: KeyboardEvent) => r.tabKeys(e, tab, tabBox);
 </script>
 
+{#snippet kind(tab: TabId | undefined)}
+	{#if tab === 'lights'}
+		<LightsTab
+			tab={model.lights}
+			order={lay.columns}
+			room={room?.name ?? ''}
+			{fader}
+			{sw}
+			{may}
+			dock={model.byTab.media.length > 0}
+		/>
+	{:else if tab === 'media'}
+		<MediaTab
+			screens={players.screens}
+			speakers={players.speakers}
+			room={room?.name ?? ''}
+			{may}
+			{fader}
+			{audio}
+			{audioNote}
+			onstep={volStep}
+			onmute={volMute}
+			extras={model.byTab.media.filter((d) => !isPlayer(d))}
+		/>
+	{:else if tab === 'climate'}
+		<ClimateTab list={model.byTab.climate} room={room?.name ?? ''} {fader} {sw} {may} />
+	{:else if tab === 'doors'}
+		<DoorsTab list={model.byTab.doors} room={room?.name ?? ''} {may} />
+	{:else if tab === 'water'}
+		<WaterTab list={model.byTab.water} room={room?.name ?? ''} {may} />
+	{:else if tab === 'sensors'}
+		<SensorsTab list={model.byTab.sensors} all={list} room={room?.name ?? ''} />
+	{:else if tab === 'switches'}
+		<SwitchesTab list={model.byTab.switches} room={room?.name ?? ''} {may} />
+	{:else if tab === 'timers'}
+		<SwitchesTab list={model.byTab.timers} room={room?.name ?? ''} {may} />
+	{:else if tab === 'cameras'}
+		<CamerasTab list={model.byTab.cameras} room={room?.name ?? ''} {may} {sw} />
+	{/if}
+{/snippet}
+
 {#if !devices.loaded || !household.loaded}
 	<p class="quiet pad">Loading the house</p>
 {:else if room === undefined}
@@ -127,7 +227,7 @@
 {:else if customizing}
 	{#if Customize}<Customize {id} />{:else}<p class="quiet pad">Opening Customize</p>{/if}
 {:else}
-	<div class="croom">
+	<div class="croom" bind:this={whole}>
 		<section class="hero" aria-label={room.name}>
 			{#if photo}<RoomPhoto
 					src={photo.src}
@@ -207,6 +307,30 @@
 		{/if}
 		{#if arranged.shown.length === 0}
 			<p class="quiet pad">Nothing in {room.name} yet.</p>
+		{:else if board}
+			<div
+				class="board"
+				bind:clientWidth={across}
+				style:visibility={lay.view === 'auto' && !measured ? 'hidden' : undefined}
+			>
+				{#each panels as t (t.id)}
+					<section
+						class="bp"
+						class:wide={t.id === 'cameras' || t.id === 'media'}
+						id={`room-panel-${t.id}`}
+						aria-label={t.id === 'lights' && withSwitches ? 'Lights and switches' : t.name}
+						class:lights={t.id === 'lights'}
+					>
+						<h2 class="bh">
+							{t.id === 'lights' && withSwitches ? 'Lights and switches' : t.name}
+						</h2>
+						{@render kind(t.id)}
+						{#if t.id === 'lights' && withSwitches}
+							<div class="more">{@render kind('switches')}</div>
+						{/if}
+					</section>
+				{/each}
+			</div>
 		{:else}
 			<!-- svelte-ignore a11y_interactive_supports_focus -->
 			<div
@@ -240,44 +364,7 @@
 				bind:clientWidth={across}
 				aria-labelledby={`tab-${tab}`}
 			>
-				{#if tab === 'lights'}
-					<LightsTab
-						tab={model.lights}
-						order={lay.columns}
-						room={room.name}
-						{fader}
-						{sw}
-						{may}
-						dock={model.byTab.media.length > 0}
-					/>
-				{:else if tab === 'media'}
-					<MediaTab
-						screens={players.screens}
-						speakers={players.speakers}
-						room={room.name}
-						{may}
-						{fader}
-						{audio}
-						{audioNote}
-						onstep={volStep}
-						onmute={volMute}
-						extras={model.byTab.media.filter((d) => !isPlayer(d))}
-					/>
-				{:else if tab === 'climate'}
-					<ClimateTab list={model.byTab.climate} room={room.name} {fader} {sw} {may} />
-				{:else if tab === 'doors'}
-					<DoorsTab list={model.byTab.doors} room={room.name} {may} />
-				{:else if tab === 'water'}
-					<WaterTab list={model.byTab.water} room={room.name} {may} />
-				{:else if tab === 'sensors'}
-					<SensorsTab list={model.byTab.sensors} all={list} room={room.name} />
-				{:else if tab === 'switches'}
-					<SwitchesTab list={model.byTab.switches} room={room.name} {may} />
-				{:else if tab === 'timers'}
-					<SwitchesTab list={model.byTab.timers} room={room.name} {may} />
-				{:else if tab === 'cameras'}
-					<CamerasTab list={model.byTab.cameras} room={room.name} {may} {sw} />
-				{/if}
+				{@render kind(tab)}
 			</div>
 		{/if}
 
@@ -553,6 +640,43 @@
 		font: 500 11px var(--font-num);
 		color: var(--ink-muted);
 	}
+	/* One page: a panel for each kind, side by side where they fit. */
+	.board {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: stretch;
+		gap: var(--space-3);
+		margin: var(--space-4) var(--space-6) 18px;
+	}
+	.bp {
+		flex: 1 1 300px;
+		min-width: 0;
+		max-width: 100%;
+		box-sizing: border-box;
+		padding: var(--space-3) var(--space-1) var(--space-4) 0;
+		border-radius: 16px;
+		background: color-mix(in srgb, var(--ink) 6%, transparent);
+	}
+	/* The lights take the width they need, and the rest sit beside them. */
+	.bp.lights {
+		flex: 0 1 auto;
+		width: max-content;
+	}
+	.bp.wide {
+		flex-basis: 520px;
+	}
+	.bh {
+		margin: 0 0 var(--space-3);
+		padding: 0 var(--space-5);
+		font-size: var(--text-label);
+		font-weight: 700;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--ink-muted);
+	}
+	.more {
+		margin-top: var(--space-4);
+	}
 	.panel {
 		margin: 0 var(--space-6) 18px;
 		padding: 18px var(--space-1) 18px 0;
@@ -575,6 +699,9 @@
 		}
 		.panel {
 			margin: 0 var(--space-4) var(--space-4);
+		}
+		.board {
+			margin: var(--space-3) var(--space-4) var(--space-4);
 		}
 	}
 	/* A shorter window: a slimmer header, so the tab below keeps its room. */

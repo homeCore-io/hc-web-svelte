@@ -147,6 +147,7 @@ describe('the person’s layer over the household’s over the defaults', () => 
 			tabs: undefined,
 			hidden: [],
 			opens: undefined,
+			view: 'auto',
 			columns: undefined,
 			off: [],
 			picture: 'drawn',
@@ -311,5 +312,20 @@ describe('arranging', () => {
 			'device:b',
 			'scene:x'
 		]);
+	});
+});
+
+describe('how a room shows what’s in it', () => {
+	it('fits the screen unless someone chose one way', () => {
+		expect(resolve(undefined, {}).view).toBe('auto');
+		expect(resolve({}, { view: 'tabs' }).view).toBe('tabs');
+	});
+	it('is the person’s choice over the household’s', () => {
+		expect(resolve({ view: 'board' }, { view: 'tabs' }).view).toBe('board');
+		expect(resolve({ view: 'auto' }, { view: 'tabs' }).view).toBe('auto');
+	});
+	it('keeps only the choices it knows', () => {
+		expect(layoutOf({ view: 'tabs' })).toEqual({ view: 'tabs' });
+		expect(layoutOf({ view: 'carousel' })).toEqual({});
 	});
 });

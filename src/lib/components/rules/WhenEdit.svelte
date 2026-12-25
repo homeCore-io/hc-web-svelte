@@ -109,7 +109,11 @@
 <Row words={whenPhrase(ctx.house, value)} bind:open {onremove} {badge}>
 	<label class="kind">
 		<span>When</span>
-		<select value={kind} onchange={(e) => onchange(newWhen(e.currentTarget.value as WhenKind))}>
+		<select
+			class="hc-select"
+			value={kind}
+			onchange={(e) => onchange(newWhen(e.currentTarget.value as WhenKind))}
+		>
 			{#each offered(WHEN_KINDS, ctx.features, kind) as k (k.kind)}<option value={k.kind}
 					>{k.label}</option
 				>{/each}
@@ -121,7 +125,11 @@
 		{#if device}
 			<label class="kind">
 				<span>{displayName(device)}…</span>
-				<select value={now?.key ?? ''} onchange={(e) => setMoment(e.currentTarget.value)}>
+				<select
+					class="hc-select"
+					value={now?.key ?? ''}
+					onchange={(e) => setMoment(e.currentTarget.value)}
+				>
 					{#if !moment}<option value={now?.key ?? ''} disabled>Choose what happens…</option>{/if}
 					{#each moments as m (m.key)}<option value={m.key}>{m.label}</option>{/each}
 				</select>
@@ -285,28 +293,28 @@
 				<span>Its name (the end of the address)</span>
 				<span class="row">
 					<input
-						class="mono"
+						class="hc-input mono"
 						value={hookName}
 						spellcheck="false"
 						oninput={(e) => set('path', e.currentTarget.value.trim())}
 					/>
-					<button type="button" class="plain" onclick={() => set('path', webhookName())}
+					<button type="button" class="hc-btn" onclick={() => set('path', webhookName())}
 						>New name</button
 					>
 				</span>
 			</label>
-			{#if hookProblem}<p class="warn" role="alert">{hookProblem}</p>{/if}
+			{#if hookProblem}<p class="hc-notice bad" role="alert">{hookProblem}</p>{/if}
 			<div class="address">
 				<span>The address to call</span>
 				<code>{hookAddress}</code>
-				<button type="button" class="plain" onclick={copy} disabled={!!hookProblem && !hookName}
+				<button type="button" class="hc-btn" onclick={copy} disabled={!!hookProblem && !hookName}
 					>{copied === 'yes' ? 'Copied' : 'Copy'}</button
 				>
 			</div>
-			{#if copied === 'no'}<p class="warn" role="alert">
+			{#if copied === 'no'}<p class="hc-notice bad" role="alert">
 					The browser wouldn’t copy it. Select the address and copy it by hand.
 				</p>{/if}
-			<p class="quiet">
+			<p class="hc-small">
 				Anyone who can reach this address can start the rule. It asks for no password, so the name
 				is its secret. Give it only to the service that calls it; a new name stops the old address
 				working once you save.
@@ -316,7 +324,7 @@
 				<pre class="mono">curl -X POST '{hookAddress}?who=doorbell' \
   -H 'content-type: application/json' \
   -d '&#123;"pressed": true&#125;'</pre>
-				<p class="quiet">
+				<p class="hc-small">
 					It must be a POST. What’s sent arrives as the trigger’s value, and anything after “?” as
 					its extras, for the rule’s steps to use.
 				</p>
@@ -328,7 +336,7 @@
 		{#if ctx.vocab}
 			<Other {value} {onchange} specs={ctx.vocab.triggers} />
 		{:else}
-			<p class="quiet">homeCore didn’t say what else it has. Change it in the JSON tab.</p>
+			<p class="hc-small">homeCore didn’t say what else it has. Change it in the JSON tab.</p>
 		{/if}
 	{/if}
 </Row>
@@ -343,28 +351,11 @@
 		font-weight: 600;
 		color: var(--ink-muted);
 	}
-	select {
-		height: 40px;
-		max-width: 100%;
-		padding: 0 8px;
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
-		font-size: 14px;
-		font-weight: 500;
-	}
 	.more {
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-3);
 		flex-basis: 100%;
-	}
-	.quiet {
-		margin: 0;
-		color: var(--ink-muted);
-		font-size: 13px;
 	}
 	.hook {
 		flex-basis: 100%;
@@ -411,30 +402,12 @@
 		background: var(--surface-2);
 		color: var(--ink);
 		font-family: var(--font-num);
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 500;
-	}
-	.plain {
-		height: 36px;
-		padding: 0 14px;
-		border-radius: 18px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
-		font-size: 13px;
-		font-weight: 700;
-		white-space: nowrap;
-	}
-	.warn {
-		margin: 0;
-		color: var(--alert);
-		font-size: 13px;
-		font-weight: 600;
 	}
 	details summary {
 		cursor: pointer;
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 		color: var(--accent);
 	}
@@ -449,5 +422,8 @@
 	}
 	.mono {
 		font-family: var(--font-num);
+	}
+	p.hc-small {
+		margin: 0;
 	}
 </style>

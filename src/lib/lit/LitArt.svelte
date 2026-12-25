@@ -109,7 +109,7 @@
 		flex-direction: column;
 		justify-content: flex-end;
 		min-height: 190px;
-		padding: 16px;
+		padding: var(--space-4);
 		box-sizing: border-box;
 		border-radius: var(--feel-card-radius);
 		background: var(--surface-2);
@@ -131,7 +131,7 @@
 	}
 	.logo img {
 		object-fit: contain;
-		padding: 20px 20px 90px;
+		padding: var(--space-5) var(--space-5) 90px;
 		box-sizing: border-box;
 	}
 	.shade {
@@ -151,7 +151,7 @@
 		background: none;
 		color: rgba(255, 255, 255, 0.85);
 		font: inherit;
-		font-size: 12px;
+		font-size: var(--text-small);
 	}
 	.what {
 		position: relative;
@@ -177,7 +177,7 @@
 		height: 38px;
 		padding: 0;
 		border: none;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: rgba(255, 255, 255, 0.16);
 		color: #fff;
 	}

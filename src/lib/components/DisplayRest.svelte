@@ -161,7 +161,7 @@
 		flex-direction: column;
 		align-items: center;
 		justify-content: center;
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	.clock .d {
 		color: rgba(255, 255, 255, 0.6);

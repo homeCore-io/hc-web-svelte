@@ -73,7 +73,7 @@
 		width: 48px;
 		height: 48px;
 		flex: none;
-		border-radius: 10px;
+		border-radius: var(--r-m);
 	}
 	.preview {
 		position: relative;
@@ -83,7 +83,7 @@
 		inset: 0;
 		display: grid;
 		place-items: center;
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
 	video,

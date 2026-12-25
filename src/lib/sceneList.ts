@@ -54,6 +54,16 @@ export interface SceneRow {
 	core: boolean;
 	/** A Hue scene in several rooms: each room's copy. */
 	copies?: SceneRow[];
+	/** The colors it sets, where its plugin says (a `palette` of hex colors). */
+	colors?: string[];
+}
+
+/** A scene device's `palette`, as far as it is a list of hex colors. */
+export function paletteOf(d: CoreDevice): string[] | undefined {
+	const p = d.attributes?.palette;
+	if (!Array.isArray(p)) return undefined;
+	const hex = p.filter((c): c is string => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c));
+	return hex.length > 0 ? hex.slice(0, 5) : undefined;
 }
 
 /** "Phantom button 80", "Keypad scene", "Office (room)"; blank where a plugin says nothing. */
@@ -110,7 +120,8 @@ export function deviceSceneRow(d: CoreDevice, rooms: Room[], home: Set<string>):
 		lastRun: lastRunOf(d),
 		onHome: home.has(r),
 		href: `/settings/devices/${encodeURIComponent(d.device_id)}`,
-		core: false
+		core: false,
+		colors: paletteOf(d)
 	};
 }
 

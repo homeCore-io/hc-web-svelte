@@ -122,7 +122,7 @@
 		left: 8px;
 		right: 8px;
 		bottom: 7px;
-		font-size: 12px;
+		font-size: var(--text-small);
 		font-weight: 700;
 		text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
 		white-space: nowrap;
@@ -147,7 +147,7 @@
 		left: 8px;
 		top: 7px;
 		padding: 2px 7px;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: rgba(255, 196, 107, 0.92);
 		color: #1a0f05;
 		font-size: 10.5px;
@@ -174,7 +174,7 @@
 		inset: 0;
 		display: grid;
 		place-items: center;
-		font-size: 11px;
+		font-size: var(--text-label);
 		color: #7d8594;
 	}
 	.off {
@@ -183,7 +183,7 @@
 		display: grid;
 		place-items: center;
 		background: rgba(5, 6, 10, 0.6);
-		font-size: 12px;
+		font-size: var(--text-small);
 		font-weight: 600;
 		color: #ffb3a8;
 	}

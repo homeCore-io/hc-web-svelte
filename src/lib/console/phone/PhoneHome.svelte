@@ -109,7 +109,7 @@
 	.phome {
 		position: relative;
 		isolation: isolate;
-		padding-bottom: 20px;
+		padding-bottom: var(--space-5);
 	}
 	.hglow {
 		position: absolute;
@@ -125,14 +125,14 @@
 		opacity: 0.5;
 	}
 	.quiet {
-		padding: 24px 16px;
+		padding: var(--space-6) var(--space-4);
 		color: var(--ink-muted);
 	}
 	.sub,
 	.line {
 		margin: 2px 0 0;
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 500;
 	}
 	.line {
@@ -143,19 +143,19 @@
 	.issues {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px;
-		padding: 12px 16px 0;
+		gap: var(--space-2);
+		padding: var(--space-3) var(--space-4) 0;
 	}
 	.ipill {
 		display: inline-flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-2);
 		max-width: 100%;
 		min-height: 44px;
 		box-sizing: border-box;
 		padding: 0 6px 0 14px;
 		border: 0;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: rgba(255, 91, 91, 0.16);
 		color: #ff9a9a;
 		font: 600 13px var(--font);
@@ -176,17 +176,17 @@
 	.ipill b {
 		flex: none;
 		padding: 6px 11px;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: #ff6b6b;
 		color: #1a0505;
-		font-size: 12px;
+		font-size: var(--text-small);
 	}
 	.ipill.rest b {
 		background: color-mix(in srgb, var(--ink) 12%, transparent);
 		color: var(--ink);
 	}
 	.cams {
-		padding: 0 16px;
+		padding: 0 var(--space-4);
 	}
 	.cams :global(.camchip) {
 		height: 44px;
@@ -195,8 +195,8 @@
 	/* ---- favorites, across ---- */
 	.favs {
 		display: flex;
-		gap: 8px;
-		padding: 12px 16px 2px;
+		gap: var(--space-2);
+		padding: var(--space-3) var(--space-4) 2px;
 		overflow-x: auto;
 		scroll-snap-type: x proximity;
 		scrollbar-width: none;
@@ -212,9 +212,9 @@
 		display: flex;
 		align-items: center;
 		gap: 10px;
-		padding: 0 12px;
+		padding: 0 var(--space-3);
 		border: 0;
-		border-radius: 16px;
+		border-radius: var(--r-l);
 		scroll-snap-align: start;
 		background: color-mix(in srgb, var(--ink) 5%, transparent);
 		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 6%, transparent);
@@ -237,7 +237,7 @@
 		flex: none;
 		width: 30px;
 		height: 30px;
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		display: grid;
 		place-items: center;
 		background: color-mix(in srgb, var(--ink) 8%, transparent);
@@ -259,21 +259,21 @@
 	}
 	.ft small {
 		color: var(--ink-muted);
-		font-size: 11px;
+		font-size: var(--text-label);
 		font-weight: 500;
 		margin-top: 2px;
 	}
 	.trouble {
-		margin: 8px 16px 0;
+		margin: var(--space-2) var(--space-4) 0;
 		color: var(--alert);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 
 	/* ---- every room ---- */
 	.sh {
 		margin: 0;
-		padding: 18px 16px 8px;
-		font-size: 11px;
+		padding: 18px var(--space-4) var(--space-2);
+		font-size: var(--text-label);
 		font-weight: 700;
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
@@ -283,6 +283,6 @@
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: 10px;
-		padding: 0 16px;
+		padding: 0 var(--space-4);
 	}
 </style>

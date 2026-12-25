@@ -68,7 +68,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 10px;
-		padding: 14px 16px;
+		padding: 14px var(--space-4);
 		border: 1px solid var(--card-line);
 		border-radius: var(--radius);
 		background: var(--surface);
@@ -78,14 +78,14 @@
 		display: flex;
 		justify-content: space-between;
 		align-items: baseline;
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	h3 {
 		margin: 0;
-		font-size: 14px;
+		font-size: var(--text-body);
 	}
 	.from {
-		font-size: 12px;
+		font-size: var(--text-small);
 		color: var(--ink-muted);
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -109,7 +109,7 @@
 	.readings {
 		display: flex;
 		flex-direction: column;
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-family: var(--font-num);
 	}
 	.label {
@@ -126,13 +126,13 @@
 		border-top: 1px solid var(--line);
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(64px, 1fr));
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	.forecast li {
 		display: flex;
 		flex-direction: column;
 		gap: 2px;
-		font-size: 12px;
+		font-size: var(--text-small);
 		min-width: 0;
 	}
 	.day {
@@ -144,7 +144,7 @@
 	}
 	.hl {
 		font-family: var(--font-num);
-		font-size: 14px;
+		font-size: var(--text-body);
 	}
 	.low,
 	.cond,

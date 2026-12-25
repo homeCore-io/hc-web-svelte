@@ -8,11 +8,15 @@
 	import { onMount } from 'svelte';
 	import { core } from '#lib/core.svelte.js';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import Plug from '@lucide/svelte/icons/plug';
+	import Plus from '@lucide/svelte/icons/plus';
+	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+	import SettingsPage from '#lib/components/SettingsPage.svelte';
 	import { session } from '#lib/me.svelte.js';
-	import { wide } from '#lib/wide.svelte.js';
 	import { clock } from '#lib/clock.svelte.js';
 	import { live } from '#lib/live.svelte.js';
 	import { devices } from '#lib/devices.svelte.js';
+	import { kindsBy } from '#lib/pluginKinds.js';
 	import {
 		heldBy,
 		incomingVersion,
@@ -58,14 +62,17 @@
 		failed = null;
 		list = res.data;
 	}
+	// Read again now and then, and on coming back to the tab, so a version
+	// published while the page was open shows up without a reload.
+	const readRegistry = () =>
+		void loadRegistry().then((r) => {
+			if (r.ok) {
+				registry = r.data.plugins;
+				noRegistry = null;
+			} else noRegistry = r.error;
+		});
 	onMount(() => {
 		void load();
-		// Read again now and then, and on coming back to the tab, so a version
-		// published while the page was open shows up without a reload.
-		const readRegistry = () =>
-			void loadRegistry().then((r) =>
-				r.ok ? (registry = r.data.plugins) : (noRegistry = r.error)
-			);
 		readRegistry();
 		const regEvery = whileShown(readRegistry, 5 * 60_000);
 		if (session.can('plugins:write'))
@@ -102,6 +109,8 @@
 
 	// The devices homeCore holds for each: the count its own page shows.
 	const held = $derived(devices.loaded ? heldBy(Object.values(devices.byId)) : null);
+	// With no description from the registry, a row says what it holds.
+	const holds = $derived(devices.loaded ? kindsBy(Object.values(devices.byId)) : {});
 	const rows = $derived(
 		list ? withHeld(rowsOf(list, registry, clock.now, core.version), held) : []
 	);
@@ -118,6 +127,59 @@
 	const updatable = $derived(rows.filter((r) => r.update && !arriving.has(r.id)));
 	const updates = $derived(updatable.length);
 	const href = (id: string) => `/settings/plugins/${encodeURIComponent(id)}`;
+
+	// ---- the row's state as a dot and a word, and which rows show ----
+	type Row = (typeof rows)[number];
+	const kindOf = (r: Row) =>
+		r.state.tone === 'good'
+			? 'good'
+			: r.state.tone === 'bad'
+				? 'bad'
+				: r.state.word === 'Starting'
+					? 'info'
+					: 'off';
+	const troubled = (r: Row) => r.state.tone === 'bad' || !!r.notice;
+	const hasUpdate = (r: Row) => !!r.update || arriving.has(r.id) || behind.has(r.id);
+	type Chip = 'all' | 'running' | 'stopped' | 'updates' | 'trouble';
+	let chip = $state<Chip>('all');
+	const tally = $derived({
+		all: rows.length,
+		running,
+		stopped: rows.length - running,
+		updates: rows.filter(hasUpdate).length,
+		trouble: rows.filter(troubled).length
+	});
+	const CHIPS: { id: Chip; label: string }[] = [
+		{ id: 'all', label: 'All' },
+		{ id: 'running', label: 'Running' },
+		{ id: 'stopped', label: 'Not running' },
+		{ id: 'updates', label: 'Updates' },
+		{ id: 'trouble', label: 'Trouble' }
+	];
+	const shown = $derived(
+		rows.filter((r) =>
+			chip === 'running'
+				? r.state.word === 'Running'
+				: chip === 'stopped'
+					? r.state.word !== 'Running'
+					: chip === 'updates'
+						? hasUpdate(r)
+						: chip === 'trouble'
+							? troubled(r)
+							: true
+		)
+	);
+	const facts = $derived(
+		list === null
+			? 'What connects homeCore to devices'
+			: [
+					rows.length === 1 ? 'One plugin' : `${rows.length} plugins`,
+					`${running} running`,
+					updates ? `${updates} ${updates === 1 ? 'update' : 'updates'}` : ''
+				]
+					.filter(Boolean)
+					.join(' · ')
+	);
 
 	// ---- every update at once, one plugin at a time ----
 	let updating = $state(false);
@@ -139,7 +201,7 @@
 		updating = true;
 		said = null;
 		const done = await updateAll(list, (i, p) => {
-			said = { ok: true, text: `Updating ${i + 1} of ${list.length}: ${p.name}…` };
+			said = { ok: true, text: `Updating ${i + 1} of ${list.length}: ${p.name}` };
 		});
 		updating = false;
 		const failed = done.filter((d) => d.error);
@@ -164,291 +226,237 @@
 {#if !(session.isAdmin || session.can('plugins:read'))}
 	<p class="quiet">Plugins are for the house’s admins.</p>
 {:else}
-	<div class="page">
-		<div class="tools">
-			<span class="sum">
-				{running} running{updates ? ` · ${updates} ${updates === 1 ? 'update' : 'updates'}` : ''}
-			</span>
+	<SettingsPage title="Plugins" {facts}>
+		{#snippet actions()}
 			{#if session.can('plugins:write')}
-				<a class="plain" href="/settings/plugins/runtimes"
-					>Plugin runtimes{runtimes === null ? '' : ` · ${runtimes || 'none'}`}{#if behind.size}
-						· <span class="tag">{updateWord(behindKind)}</span>{/if}</a
+				<a class="hc-btn" href="/settings/plugins/runtimes"
+					>Runtimes{runtimes === null ? '' : ` · ${runtimes || 'none'}`}{#if behind.size}<span
+							class="hc-state on">{updateWord(behindKind)}</span
+						>{/if}</a
 				>
 			{/if}
 			{#if updates > 1 && session.can('plugins:write')}
-				<button type="button" class="go" disabled={updating} onclick={updateEvery}
+				<button type="button" class="hc-btn" disabled={updating} onclick={updateEvery}
 					>Update all ({updates})</button
 				>
 			{/if}
 			{#if session.isAdmin || session.can('plugins:write')}
-				<a class="go" href="/settings/plugins/add">Catalog</a>
+				<a class="hc-btn go" href="/settings/plugins/add"
+					><Plus size={16} aria-hidden="true" />Add a plugin</a
+				>
 			{/if}
-		</div>
+		{/snippet}
 
 		{#if said}
-			<p class="said" class:bad={!said.ok} role="status">{said.text}</p>
+			<div class="hc-notice" class:bad={!said.ok} role="status">
+				<span class="hc-notice-text">{said.text}</span>
+			</div>
+		{/if}
+		{#if noRegistry}
+			<div class="hc-notice" role="status">
+				<TriangleAlert size={18} aria-hidden="true" />
+				<span class="hc-notice-text"
+					>The plugin registry could not be reached
+					<span class="hc-small"
+						>Installed plugins keep working. Updates and new plugins show once it answers.</span
+					>
+					<details class="raw">
+						<summary>What homeCore said</summary>
+						<code>{noRegistry}</code>
+					</details>
+				</span>
+				<button type="button" class="hc-btn small" onclick={readRegistry}>Try again</button>
+			</div>
 		{/if}
 		{#if failed}
-			<p class="note bad" role="alert">{failed}</p>
+			<div class="hc-notice bad" role="alert"><span class="hc-notice-text">{failed}</span></div>
 		{:else if list === null}
 			<p class="quiet">Loading…</p>
 		{:else if rows.length === 0}
-			<p class="quiet">No plugins yet. Add one to connect homeCore to your devices.</p>
-		{:else if wide.current}
-			<div class="table" role="table" aria-label="Plugins">
-				<div class="row head" role="row">
-					<span role="columnheader">Plugin</span>
-					<span role="columnheader">Version</span>
-					<span role="columnheader">Devices</span>
-					<span role="columnheader">Running</span>
-				</div>
-				{#each rows as r (r.id)}
-					<a class="row" role="row" href={href(r.id)}>
-						<span role="cell" class="who">
-							<strong>{r.name}</strong>
-							<span class="what">{r.notice ? r.notice.message : r.what || r.id}</span>
-						</span>
-						<span role="cell" class="ver">
-							{r.version ?? '—'}
-							{#if arriving.has(r.id)}<span class="upd coming"
-									>Updating to {arriving.get(r.id)}…</span
-								>{:else if r.update}<span class="upd">Update to {r.update}</span
-								>{:else if behind.has(r.id)}<span class="upd">{updateWord(behind.get(r.id))}</span
-								>{/if}
-						</span>
-						<span role="cell" class="num">{r.devices}</span>
-						<span role="cell" class="state {r.state.tone}"
-							><b>{r.state.word}</b> {r.state.detail}</span
+			<section class="hc-panel">
+				<div class="hc-empty">
+					<strong>No plugins yet</strong>
+					Add one to connect homeCore to your devices.
+					{#if session.isAdmin || session.can('plugins:write')}
+						<a class="hc-btn go" href="/settings/plugins/add"
+							><Plus size={16} aria-hidden="true" />Add a plugin</a
 						>
-					</a>
+					{/if}
+				</div>
+			</section>
+		{:else}
+			<div class="hc-toolbar" role="group" aria-label="Show">
+				{#each CHIPS as c (c.id)}
+					{#if c.id === 'all' || c.id === 'running' || tally[c.id] > 0}
+						<button
+							type="button"
+							class="hc-chip"
+							class:on={chip === c.id}
+							aria-pressed={chip === c.id}
+							onclick={() => (chip = c.id)}>{c.label} <span class="n">{tally[c.id]}</span></button
+						>
+					{/if}
 				{/each}
 			</div>
-		{:else}
-			<ul class="list">
-				{#each rows as r (r.id)}
-					<li>
-						<a href={href(r.id)}>
-							<span class="text">
-								<strong>{r.name}</strong>
-								<span class="sub {r.state.tone}"
-									>{r.state.word} · {r.devices} devices{r.version ? ` · ${r.version}` : ''}</span
-								>
-								{#if r.notice}<span class="sub bad">{r.notice.message}</span>{/if}
-							</span>
-							{#if arriving.has(r.id)}<span class="upd coming">Updating…</span
-								>{:else if r.update}<span class="upd">Update</span>{:else if behind.has(r.id)}<span
-									class="upd">{updateWord(behind.get(r.id))}</span
-								>{/if}
-							<ChevronRight size={18} aria-hidden="true" />
-						</a>
-					</li>
-				{/each}
-			</ul>
+			<section class="hc-panel">
+				{#if shown.length === 0}
+					<div class="hc-empty">
+						<strong>None like that</strong>
+						<button type="button" class="hc-btn small" onclick={() => (chip = 'all')}
+							>Show them all</button
+						>
+					</div>
+				{:else}
+					<ul class="hc-list" aria-label="Plugins">
+						{#each shown as r (r.id)}
+							<li>
+								<a class="hc-item row" href={href(r.id)}>
+									<span class="hc-item-icon" class:trouble={troubled(r)} aria-hidden="true"
+										><Plug size={16} strokeWidth={1.9} /></span
+									>
+									<span class="hc-item-body who">
+										<span>{r.name}</span>
+										<span class="hc-small what" class:bad={!!r.notice}
+											>{r.notice
+												? r.notice.message
+												: r.what || holds[r.id] || 'No devices yet'}</span
+										>
+									</span>
+									<span class="ver">
+										<span>{r.version ?? 'No version'}</span>
+										{#if arriving.has(r.id)}<span class="hc-state info"
+												>Updating to {arriving.get(r.id)}</span
+											>{:else if r.update}<span class="hc-state on">Update to {r.update}</span
+											>{:else if behind.has(r.id)}<span class="hc-state on"
+												>{updateWord(behind.get(r.id))}</span
+											>{/if}
+									</span>
+									<span class="num hc-small"
+										>{r.devices === 1 ? 'One device' : `${r.devices} devices`}</span
+									>
+									<span class="state">
+										<span class={`hc-state ${kindOf(r)}`}>{r.state.word}</span>
+										{#if r.state.detail}<span class="hc-small">{r.state.detail}</span>{/if}
+									</span>
+									<ChevronRight size={18} aria-hidden="true" />
+								</a>
+							</li>
+						{/each}
+					</ul>
+				{/if}
+			</section>
 		{/if}
 
 		{#if behind.size}
-			<p class="quiet">
+			<p class="hc-small">
 				Update all covers plugin versions only. A {behindKind ? kindName(behindKind) : 'language'}
 				update restarts every plugin on that version in a runtime, so it's applied from
 				<a href="/settings/plugins/runtimes">the runtime's card</a>, one runtime at a time.
 			</p>
 		{/if}
-		{#if noRegistry}
-			<p class="quiet">The registry: {noRegistry}</p>
-		{/if}
-	</div>
+	</SettingsPage>
 {/if}
 
 <style>
-	.page {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-4);
+	.n {
+		opacity: 0.7;
+		font-variant-numeric: tabular-nums;
 	}
-	.tools {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-2) var(--space-3);
+	li + li .row {
+		border-top: 1px solid var(--card-line);
 	}
-	.sum {
-		flex: 1;
-		color: var(--ink-muted);
-	}
-	.plain,
-	.go {
-		height: 36px;
-		padding: 0 14px;
-		border-radius: 18px;
-		display: inline-flex;
-		align-items: center;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font-weight: 700;
-		font-size: 13px;
-		text-decoration: none;
-	}
-	.go {
-		border: none;
-		background: var(--accent);
-		color: var(--accent-ink);
-	}
-	button.go {
-		font: inherit;
-		font-weight: 700;
-		font-size: 13px;
-		cursor: pointer;
-	}
-	button.go:disabled {
-		opacity: 0.6;
-		cursor: default;
-	}
-	.tag {
-		display: inline-flex;
-		align-items: center;
-		height: 22px;
-		margin-left: 6px;
-		padding: 0 8px;
-		border-radius: 11px;
-		background: var(--lit-bg);
-		color: var(--lit-ink);
-		font-size: 12px;
-	}
-	.said {
-		margin: 0;
-		font-weight: 600;
-	}
-	.said.bad {
-		color: var(--alert);
-	}
-	.table {
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--card-line);
-		overflow: hidden;
+	li:first-child .row {
+		border-top: 0;
 	}
 	.row {
-		display: grid;
-		grid-template-columns: minmax(0, 3fr) minmax(0, 1.1fr) 80px minmax(0, 1.3fr);
-		align-items: center;
-		gap: var(--space-3);
-		padding: 10px var(--space-4);
+		flex-wrap: nowrap;
 		color: var(--ink);
 		text-decoration: none;
 	}
-	.row + .row {
-		border-top: 1px solid var(--line);
+	.row:hover {
+		background: var(--surface-2);
 	}
-	a.row:hover {
-		background: color-mix(in srgb, var(--surface-2) 40%, var(--surface));
-	}
-	.head {
-		font-size: 12px;
-		font-weight: 700;
-		text-transform: uppercase;
-		letter-spacing: 0.04em;
+	.row > :global(svg) {
+		flex: none;
 		color: var(--ink-muted);
 	}
 	.who {
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
-		min-width: 0;
+		flex: 3 1 200px;
 	}
 	.what {
-		color: var(--ink-muted);
-		font-size: 13px;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
+	.what.bad {
+		color: var(--state-bad-ink);
+	}
+	.trouble {
+		background: var(--state-bad-bg);
+		color: var(--state-bad-ink);
+	}
 	.ver {
 		display: flex;
 		flex-direction: column;
+		align-items: flex-start;
 		gap: 2px;
+		flex: 1 1 130px;
+		min-width: 0;
 		font-family: var(--font-num);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
-	.upd.coming {
-		background: var(--surface-2);
-		color: var(--ink-muted);
-	}
-	.upd {
-		align-self: flex-start;
-		padding: 2px 8px;
-		border-radius: 10px;
-		background: var(--lit-bg);
-		color: var(--lit-ink);
+	.ver .hc-state {
 		font-family: var(--font);
-		font-size: 12px;
-		font-weight: 700;
 	}
 	.num {
-		font-family: var(--font-num);
+		flex: 0 0 90px;
 	}
 	.state {
-		font-size: 13px;
-		color: var(--ink-muted);
-	}
-	.state b {
-		color: var(--ink);
-	}
-	/* Running reads the same here as on the plugin's own page. */
-	.state.good b {
-		color: light-dark(#2f6b3a, #8fd19e);
-	}
-	.state.bad b,
-	.sub.bad,
-	.bad {
-		color: var(--alert);
-	}
-	.list {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--card-line);
-		overflow: hidden;
-	}
-	.list li + li {
-		border-top: 1px solid var(--line);
-	}
-	.list a {
-		display: flex;
-		align-items: center;
-		gap: var(--space-2);
-		min-height: 58px;
-		padding: 8px var(--space-3) 8px var(--space-4);
-		color: var(--ink);
-		text-decoration: none;
-	}
-	.list :global(svg) {
-		color: var(--ink-muted);
-		flex: none;
-	}
-	.text {
-		flex: 1;
-		min-width: 0;
 		display: flex;
 		flex-direction: column;
 		gap: 2px;
+		flex: 1 1 150px;
+		min-width: 0;
 	}
-	.sub {
-		font-size: 13px;
+	.raw {
+		margin-top: 6px;
+		font-size: var(--text-small);
+		font-weight: 500;
 		color: var(--ink-muted);
+	}
+	.raw code {
+		display: block;
+		margin-top: 4px;
+		overflow-wrap: anywhere;
+	}
+	.hc-notice-text .hc-small {
+		display: block;
+		font-weight: 500;
 	}
 	.quiet {
 		margin: 0;
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
-	.note {
-		margin: 0;
-		padding: var(--space-2) var(--space-3);
-		border-radius: 10px;
-		background: var(--alert-bg);
-		font-weight: 600;
+	@media (max-width: 760px) {
+		.row {
+			flex-wrap: wrap;
+		}
+		.who {
+			flex: 1 1 60%;
+		}
+		.num {
+			display: none;
+		}
+		.ver,
+		.state {
+			flex: 1 1 40%;
+			padding-left: 44px;
+		}
+		.state {
+			padding-left: 0;
+		}
 	}
 </style>

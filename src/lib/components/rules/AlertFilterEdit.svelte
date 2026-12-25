@@ -61,7 +61,7 @@
 <div class="filter">
 	<label>
 		<span>From</span>
-		<select value={from} onchange={(e) => setFrom(e.currentTarget.value)}>
+		<select class="hc-select" value={from} onchange={(e) => setFrom(e.currentTarget.value)}>
 			<option value="">Anywhere</option>
 			<option value="core">homeCore</option>
 			<option value="plugins">Any plugin</option>
@@ -74,14 +74,22 @@
 	{#if from === 'core'}
 		<label>
 			<span>Kind</span>
-			<select value={f.kind} onchange={(e) => set({ kind: e.currentTarget.value })}>
+			<select
+				class="hc-select"
+				value={f.kind}
+				onchange={(e) => set({ kind: e.currentTarget.value })}
+			>
 				{#each BUILT_IN_KINDS as k (k.value)}<option value={k.value}>{k.label}</option>{/each}
 			</select>
 		</label>
 	{:else if typeof f.plugin_id === 'string'}
 		<label>
 			<span>Kind</span>
-			<select value={f.topic ?? ''} onchange={(e) => set({ topic: e.currentTarget.value })}>
+			<select
+				class="hc-select"
+				value={f.topic ?? ''}
+				onchange={(e) => set({ topic: e.currentTarget.value })}
+			>
 				<option value="">Any of its alerts</option>
 				{#each topics as k (k.topic)}<option value={k.topic}>{k.label}</option>{/each}
 				{#if typeof f.topic === 'string' && !topics.some((k) => k.topic === f.topic)}
@@ -93,6 +101,7 @@
 	<label>
 		<span>On</span>
 		<select
+			class="hc-select"
 			value={deviceId}
 			onchange={(e) =>
 				set({ device_ids: e.currentTarget.value ? [e.currentTarget.value] : undefined })}
@@ -112,6 +121,7 @@
 	<label>
 		<span>At least</span>
 		<select
+			class="hc-select"
 			value={f.min_severity ?? ''}
 			onchange={(e) => set({ min_severity: e.currentTarget.value })}
 		>
@@ -124,7 +134,7 @@
 	{#if typeof f.key === 'string'}
 		<label>
 			<span>About</span>
-			<input value={f.key} onchange={(e) => set({ key: e.currentTarget.value })} />
+			<input class="hc-input" value={f.key} onchange={(e) => set({ key: e.currentTarget.value })} />
 		</label>
 	{/if}
 </div>
@@ -143,18 +153,5 @@
 		font-size: 12px;
 		font-weight: 600;
 		color: var(--ink-muted);
-	}
-	select,
-	input {
-		height: 40px;
-		max-width: 100%;
-		padding: 0 8px;
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
-		font-size: 15px;
-		font-weight: 400;
 	}
 </style>

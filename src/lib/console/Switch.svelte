@@ -143,7 +143,7 @@
 	.nm small {
 		display: block;
 		color: var(--ink-muted);
-		font-size: 11px;
+		font-size: var(--text-label);
 		font-weight: 500;
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -153,7 +153,7 @@
 	.precision {
 		width: 66px;
 		height: 38px;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: linear-gradient(180deg, var(--well-a), var(--well-b));
 		box-shadow:
 			inset 0 2px 5px rgba(0, 0, 0, 0.8),
@@ -196,7 +196,7 @@
 		width: 100%;
 		min-width: 0;
 		height: 58px;
-		border-radius: 14px;
+		border-radius: var(--radius);
 		padding: 0 18px;
 		display: flex;
 		align-items: center;

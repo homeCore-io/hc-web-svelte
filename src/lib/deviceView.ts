@@ -60,7 +60,7 @@ export function readingsOf(
 				said?.value ??
 				answerOf(raw, label, spec) ??
 				reading(d.attributes, schema, attr) ??
-				(raw === null || raw === undefined ? '—' : JSON.stringify(raw));
+				(raw === null || raw === undefined ? 'Not reported' : JSON.stringify(raw));
 			return {
 				attr,
 				label,

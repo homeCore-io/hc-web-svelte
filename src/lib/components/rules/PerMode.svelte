@@ -81,14 +81,14 @@
 			{/if}
 			<button
 				type="button"
-				class="x"
+				class="hc-btn icon x"
 				aria-label="Remove this mode"
 				onclick={() => setRows(rows.filter((_, j) => j !== i))}>×</button
 			>
 		</div>
 	{/each}
-	<button type="button" class="add" onclick={() => setRows([...rows, fresh()])}
-		>+ In another mode</button
+	<button type="button" class="hc-btn quiet small add" onclick={() => setRows([...rows, fresh()])}
+		>In another mode</button
 	>
 	<div class="row other">
 		<span class="lbl">In any other mode</span>
@@ -117,7 +117,7 @@
 				onchange={setDefault}
 			/>
 			{#if body.default_state !== undefined}
-				<button type="button" class="link" onclick={() => setDefault(undefined)}
+				<button type="button" class="hc-btn quiet small" onclick={() => setDefault(undefined)}
 					>Do nothing then</button
 				>
 			{/if}
@@ -153,24 +153,7 @@
 	}
 	.sub {
 		margin: 0;
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
-	}
-	.x {
-		height: 40px;
-		width: 40px;
-		border: 1px solid var(--line);
-		border-radius: 10px;
-		background: var(--surface);
-		font-size: 18px;
-	}
-	.add,
-	.link {
-		align-self: flex-start;
-		border: none;
-		background: none;
-		padding: 2px 0;
-		color: var(--accent);
-		font-weight: 600;
 	}
 </style>

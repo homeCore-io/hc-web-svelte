@@ -12,6 +12,10 @@
 	import { household } from '#lib/household.svelte.js';
 	import { session } from '#lib/me.svelte.js';
 	import { withAsk, type Ask } from '#lib/layers.js';
+	import { kindLabel } from '#lib/inventory.js';
+	import { rooms } from '#lib/rooms.svelte.js';
+	import { roomOf } from '#lib/summary.js';
+	import SettingsPage from '#lib/components/SettingsPage.svelte';
 
 	const all = $derived(Object.values(devices.byId));
 	const commandable = (d: CoreDevice) =>
@@ -40,7 +44,22 @@
 	const set = (by: 'devices' | 'kinds', key: string, ask: Ask | undefined) =>
 		household.change((d) => withAsk(d, by, key, ask));
 
-	const label = (k: string) => k.replace(/_/g, ' ');
+	// A device that says no kind still takes commands: it is named, not left blank.
+	const label = (k: string) => (k === '' ? 'Devices of no kind' : kindLabel(k));
+	const where = (d: CoreDevice) =>
+		`${kindLabel(kindOf(d))} · ${roomOf(d, rooms.list)?.name ?? 'no room'}`;
+	const changed = $derived(
+		kinds.filter(([k]) => byKind[k] !== undefined).length + overridden.length
+	);
+	const facts = $derived(
+		`Whether a command asks “are you sure?” before it goes · ${
+			changed === 0
+				? 'every device decides for itself'
+				: changed === 1
+					? 'one choice of your own'
+					: `${changed} choices of your own`
+		}`
+	);
 	const CHOICES: { value: Ask | undefined; label: string }[] = [
 		{ value: undefined, label: 'Device decides' },
 		{ value: 'always', label: 'Always ask' },
@@ -54,9 +73,9 @@
 	pick: (a: Ask | undefined) => void,
 	options = CHOICES
 )}
-	<div class="segmented" role="radiogroup" aria-label={name}>
+	<div class="hc-seg" role="group" aria-label={name}>
 		{#each options as c (c.label)}
-			<button role="radio" aria-checked={current === c.value} onclick={() => pick(c.value)}
+			<button type="button" aria-pressed={current === c.value} onclick={() => pick(c.value)}
 				>{c.label}</button
 			>
 		{/each}
@@ -66,32 +85,58 @@
 {#if !session.can('content:write')}
 	<p class="quiet">Settings are for people who may change the house.</p>
 {:else}
-	<div class="stack">
-		<p class="quiet">
-			Unless you say otherwise, a device asks where it says it should, and unlocking doesn't ask.
-		</p>
+	<SettingsPage title="Asking first" {facts}>
+		{#if household.trouble}
+			<div class="hc-notice bad" role="alert">
+				<span class="hc-notice-text">{household.trouble}</span>
+			</div>
+		{/if}
+		<div class="cols">
+			<section class="hc-panel">
+				<div class="hc-panel-head">
+					<h2 class="hc-section-title">By kind</h2>
+					<span class="hc-small"
+						>Left alone, a device asks where it says it should, and unlocking doesn't ask</span
+					>
+				</div>
+				{#if kinds.length === 0}
+					<div class="hc-empty">
+						<strong>Nothing takes commands yet</strong>
+						Kinds show here once the house has devices that can be switched or set.
+					</div>
+				{:else}
+					<ul class="hc-list">
+						{#each kinds as [k, n] (k)}
+							<li class="hc-item">
+								<span class="hc-item-body">
+									{label(k)}
+									<span class="hc-small">{n === 1 ? 'One device' : `${n} devices`}</span>
+								</span>
+								{@render choice(byKind[k], `Asking for ${label(k)}`, (a) => set('kinds', k, a))}
+							</li>
+						{/each}
+					</ul>
+				{/if}
+			</section>
 
-		<section>
-			<h2 class="section-label">By kind</h2>
-			<ul>
-				{#each kinds as [k, n] (k)}
-					<li>
-						<span class="name">{label(k)} <span class="count">{n}</span></span>
-						{@render choice(byKind[k], `Asking for ${label(k)}`, (a) => set('kinds', k, a))}
-					</li>
-				{/each}
-			</ul>
-		</section>
-
-		<section>
-			<h2 class="section-label">For one device</h2>
-			<p class="quiet">Wins over its kind: always ask before unlocking the front door, say.</p>
-			{#if overridden.length > 0}
-				<ul>
-					{#each overridden as d (d.device_id)}
-						<li>
-							<span class="name">{displayName(d)}</span>
-							<div class="row">
+			<section class="hc-panel">
+				<div class="hc-panel-head">
+					<h2 class="hc-section-title">For one device</h2>
+					<span class="hc-small">Wins over its kind</span>
+				</div>
+				{#if overridden.length === 0}
+					<div class="hc-empty">
+						<strong>No device has its own choice</strong>
+						Add one to always ask before unlocking the front door, say.
+					</div>
+				{:else}
+					<ul class="hc-list">
+						{#each overridden as d (d.device_id)}
+							<li class="hc-item">
+								<span class="hc-item-body">
+									{displayName(d)}
+									<span class="hc-small">{where(d)}</span>
+								</span>
 								{@render choice(
 									byDevice[d.device_id],
 									`Asking for ${displayName(d)}`,
@@ -99,134 +144,60 @@
 									CHOICES.slice(1)
 								)}
 								<button
-									class="clear"
+									type="button"
+									class="hc-btn icon quiet"
+									title="Back to its kind"
 									aria-label={`${displayName(d)}: back to its kind`}
 									onclick={() => set('devices', d.device_id, undefined)}><X size={16} /></button
 								>
-							</div>
-						</li>
-					{/each}
-				</ul>
-			{/if}
-			<label class="add">
-				<span>Add</span>
-				<select
-					value=""
-					onchange={(e) => {
-						const v = e.currentTarget.value;
-						if (v) void set('devices', v, 'always');
-						e.currentTarget.value = '';
-					}}
-				>
-					<option value="" disabled>Choose a device…</option>
-					{#each addable as d (d.device_id)}<option value={d.device_id}>{displayName(d)}</option
-						>{/each}
-				</select>
-			</label>
-		</section>
-		{#if household.trouble}<p class="trouble" role="alert">{household.trouble}</p>{/if}
-	</div>
+							</li>
+						{/each}
+					</ul>
+				{/if}
+				<div class="add">
+					<select
+						class="hc-select"
+						aria-label="Add a device"
+						value=""
+						onchange={(e) => {
+							const v = e.currentTarget.value;
+							if (v) void set('devices', v, 'always');
+							e.currentTarget.value = '';
+						}}
+					>
+						<option value="" disabled>Add a device…</option>
+						{#each addable as d (d.device_id)}<option value={d.device_id}
+								>{displayName(d)} · {roomOf(d, rooms.list)?.name ?? 'no room'}</option
+							>{/each}
+					</select>
+				</div>
+			</section>
+		</div>
+	</SettingsPage>
 {/if}
 
 <style>
-	.stack {
-		max-width: 680px;
+	.cols {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+		gap: var(--space-4);
+		align-items: start;
+	}
+	.hc-item-body {
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-5);
-		margin-top: var(--space-2);
-	}
-	section {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-2);
-	}
-	ul {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
-	}
-	li {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: 6px 12px;
-		padding: 6px 6px 6px 12px;
-		border-radius: 12px;
-		background: var(--surface);
-		border: 1px solid var(--card-line);
-	}
-	.name {
-		font-weight: 600;
-		text-transform: capitalize;
-	}
-	.count {
-		font-family: var(--font-num);
-		font-size: 12px;
-		font-weight: 400;
-		color: var(--ink-muted);
-	}
-	.row {
-		display: flex;
-		align-items: center;
-		gap: 4px;
-	}
-	.segmented {
-		display: flex;
-		gap: 2px;
-		padding: 3px;
-		border-radius: 20px;
-		background: var(--surface-2);
-	}
-	.segmented button {
-		height: 34px;
-		padding: 0 12px;
-		border: none;
-		border-radius: 17px;
-		background: none;
-		font-size: 13px;
-		font-weight: 600;
-		color: var(--ink-muted);
-	}
-	.segmented button[aria-checked='true'] {
-		background: var(--surface);
-		color: var(--ink);
-		box-shadow: var(--shadow);
-	}
-	.clear {
-		width: 36px;
-		height: 36px;
-		border: none;
-		background: none;
-		border-radius: 8px;
-		display: flex;
-		align-items: center;
-		justify-content: center;
 	}
 	.add {
-		display: flex;
-		align-items: center;
-		gap: 10px;
+		padding: var(--space-3) var(--space-4);
+		border-top: 1px solid var(--card-line);
 	}
-	.add select {
-		flex: 1;
-		min-height: var(--target);
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		padding: 0 10px;
+	.add .hc-select {
+		width: 100%;
+		max-width: 360px;
 	}
 	.quiet {
 		margin: 0;
 		color: var(--ink-muted);
-		font-size: 13px;
-	}
-	.trouble {
-		margin: 0;
-		color: var(--alert);
+		font-size: var(--text-note);
 	}
 </style>

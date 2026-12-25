@@ -63,6 +63,9 @@
 	import { everyRoom, placesOf, statusOf } from './everywhere.js';
 	import { tabChoicesOf } from './room.js';
 	import { MediaQuery } from 'svelte/reactivity';
+	import { SETTINGS, mayOpen } from '#lib/settings.js';
+	import { SETTINGS_ICONS } from '#lib/settingsIcons.js';
+	import { houseDevices } from '#lib/inventory.js';
 
 	let { children }: { children: Snippet } = $props();
 
@@ -72,7 +75,24 @@
 		pathname.startsWith('/rooms/') && page.url.searchParams.has('customize')
 	);
 	const title = $derived(heading.text ?? titleFor(pathname));
-	const back = $derived(heading.back ?? backFor(pathname));
+	// In Settings the sidebar is Settings' own list (design 16), so the way back
+	// to Settings above a page's title isn't drawn; a page deeper keeps its own.
+	const inSettings = $derived(pathname === '/settings' || pathname.startsWith('/settings/'));
+	const rawBack = $derived(heading.back ?? backFor(pathname));
+	const back = $derived(inSettings && rawBack?.href === '/settings' ? null : rawBack);
+	let settingQuery = $state('');
+	const settingsList = $derived(
+		SETTINGS.filter(
+			(i) =>
+				mayOpen(i, (sc) => session.can(sc), session.isAdmin) &&
+				`${i.label} ${i.words}`.toLowerCase().includes(settingQuery.trim().toLowerCase())
+		)
+	);
+	const offlineCount = $derived(
+		inSettings ? houseDevices(devices.byId).filter((d) => !d.available).length : 0
+	);
+	const hereIn = (slug: string) =>
+		pathname === `/settings/${slug}` || pathname.startsWith(`/settings/${slug}/`);
 
 	// ---- the sidebar: open, or folded to the rail; the person's own choice ----
 	// A tablet stood up has room for the rail alone, whatever the choice: the
@@ -273,59 +293,102 @@
 
 	<div class="body">
 		<nav class="src" bind:this={side} aria-label="Home and rooms">
-			<a
-				class="si"
-				href="/"
-				aria-current={pathname === '/' ? 'page' : undefined}
-				title="Whole home"
-			>
-				<House size={17} strokeWidth={1.9} aria-hidden="true" />
-				<span class="lbl">Whole home</span>
-			</a>
-			<span class="sep" aria-hidden="true"></span>
-			<p class="sh">Everywhere</p>
-			{#each EVERYWHERE as v (v.id)}
-				{@const s = everywhere[v.id]}
-				<a
-					class="si"
-					href={`/everywhere/${v.id}`}
-					aria-current={pathname === `/everywhere/${v.id}` ? 'page' : undefined}
-					title={s.word ? `${v.label}: ${s.full ?? s.word}` : v.label}
-				>
-					<v.icon size={17} strokeWidth={1.9} aria-hidden="true" />
-					<span class="lbl">{v.label}</span>
-					<EverywhereStatus status={s} />
+			{#if inSettings}
+				<a class="si" href="/" title="Back to the house">
+					<ChevronLeft size={17} strokeWidth={1.9} aria-hidden="true" />
+					<span class="lbl">Back to the house</span>
 				</a>
-			{/each}
-			{#if cameras.length > 0}
-				<a
-					class="si"
-					href="/cameras"
-					aria-current={pathname === '/cameras' ? 'page' : undefined}
-					title={seeing ? 'Cameras: one sees something now' : 'Cameras'}
-				>
-					<Cctv size={17} strokeWidth={1.9} aria-hidden="true" />
-					<span class="lbl">Cameras</span>
-					{#if seeing}<span class="seeing" aria-label="One sees something now"></span>{/if}
-				</a>
-			{/if}
-			<span class="sep" aria-hidden="true"></span>
-			{#if folded}
-				<button class="si" aria-label="Rooms" title="Rooms" onclick={fold}>
-					<DoorOpen size={17} strokeWidth={1.9} aria-hidden="true" />
-				</button>
-			{:else if roomsInOrder.length > 0}
-				<p class="sh">Rooms</p>
-				{#each roomsInOrder as r (r.id)}
-					<a
-						class="si room"
-						href={`/rooms/${r.id}`}
-						aria-current={pathname === `/rooms/${r.id}` ? 'page' : undefined}
-						title={r.name}
-						><RoomIcon name={household.iconOf(r.id)} size={16} /><span class="lbl">{r.name}</span
-						><SideRoomStatus room={r.id} list={grouped.get(r.id) ?? []} /></a
-					>
+				{#if !folded}
+					<label class="find">
+						<Search size={15} strokeWidth={1.9} aria-hidden="true" />
+						<input
+							type="search"
+							bind:value={settingQuery}
+							placeholder="Find a setting"
+							aria-label="Find a setting"
+						/>
+					</label>
+				{/if}
+				{#each ['house', 'system'] as const as group (group)}
+					{@const items = settingsList.filter((i) => i.group === group)}
+					{#if items.length > 0}
+						<span class="sep" aria-hidden="true"></span>
+						<p class="sh">{group === 'house' ? 'House' : 'System'}</p>
+						{#each items as item (item.slug)}
+							{@const Icon = SETTINGS_ICONS[item.slug]}
+							{@const n =
+								item.slug === 'devices' ? offlineCount : item.slug === 'alerts' ? alertCount : 0}
+							<a
+								class="si"
+								href={`/settings/${item.slug}`}
+								aria-current={hereIn(item.slug) ? 'page' : undefined}
+								title={item.label}
+							>
+								{#if Icon}<Icon size={17} strokeWidth={1.9} aria-hidden="true" />{/if}
+								<span class="lbl">{item.label}</span>
+								{#if n > 0}<span class="status bad num"
+										>{n}{item.slug === 'devices' ? ' offline' : ''}</span
+									>{/if}
+							</a>
+						{/each}
+					{/if}
 				{/each}
+				{#if settingsList.length === 0}<p class="none">Nothing by that name.</p>{/if}
+			{:else}
+				<a
+					class="si"
+					href="/"
+					aria-current={pathname === '/' ? 'page' : undefined}
+					title="Whole home"
+				>
+					<House size={17} strokeWidth={1.9} aria-hidden="true" />
+					<span class="lbl">Whole home</span>
+				</a>
+				<span class="sep" aria-hidden="true"></span>
+				<p class="sh">Everywhere</p>
+				{#each EVERYWHERE as v (v.id)}
+					{@const s = everywhere[v.id]}
+					<a
+						class="si"
+						href={`/everywhere/${v.id}`}
+						aria-current={pathname === `/everywhere/${v.id}` ? 'page' : undefined}
+						title={s.word ? `${v.label}: ${s.full ?? s.word}` : v.label}
+					>
+						<v.icon size={17} strokeWidth={1.9} aria-hidden="true" />
+						<span class="lbl">{v.label}</span>
+						<EverywhereStatus status={s} />
+					</a>
+				{/each}
+				{#if cameras.length > 0}
+					<a
+						class="si"
+						href="/cameras"
+						aria-current={pathname === '/cameras' ? 'page' : undefined}
+						title={seeing ? 'Cameras: one sees something now' : 'Cameras'}
+					>
+						<Cctv size={17} strokeWidth={1.9} aria-hidden="true" />
+						<span class="lbl">Cameras</span>
+						{#if seeing}<span class="seeing" aria-label="One sees something now"></span>{/if}
+					</a>
+				{/if}
+				<span class="sep" aria-hidden="true"></span>
+				{#if folded}
+					<button class="si" aria-label="Rooms" title="Rooms" onclick={fold}>
+						<DoorOpen size={17} strokeWidth={1.9} aria-hidden="true" />
+					</button>
+				{:else if roomsInOrder.length > 0}
+					<p class="sh">Rooms</p>
+					{#each roomsInOrder as r (r.id)}
+						<a
+							class="si room"
+							href={`/rooms/${r.id}`}
+							aria-current={pathname === `/rooms/${r.id}` ? 'page' : undefined}
+							title={r.name}
+							><RoomIcon name={household.iconOf(r.id)} size={16} /><span class="lbl">{r.name}</span
+							><SideRoomStatus room={r.id} list={grouped.get(r.id) ?? []} /></a
+						>
+					{/each}
+				{/if}
 			{/if}
 		</nav>
 
@@ -348,7 +411,7 @@
 				id="main"
 				tabindex="-1"
 				class:editing={editingHere}
-				class:bleed={heading.owned && !editingHere}
+				class:bleed={heading.owned && !editingHere && !inSettings}
 			>
 				{#if editingHere}<EditBar key={key!} />{/if}
 				{#if key !== null && !editingHere && household.trouble}<p class="trouble" role="alert">
@@ -413,7 +476,7 @@
 		box-sizing: border-box;
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-2);
 		min-width: 0;
 		padding: 0 14px;
 		background: var(--con-bar);
@@ -442,8 +505,8 @@
 		display: flex;
 		align-items: center;
 		gap: 9px;
-		margin-right: 12px;
-		font-size: 15px;
+		margin-right: var(--space-3);
+		font-size: var(--text-row);
 		font-weight: 800;
 		letter-spacing: -0.01em;
 		text-decoration: none;
@@ -471,8 +534,8 @@
 		margin: 0 auto;
 		display: flex;
 		align-items: center;
-		gap: 8px;
-		padding: 0 12px;
+		gap: var(--space-2);
+		padding: 0 var(--space-3);
 		overflow: hidden;
 		white-space: nowrap;
 		border: 0;
@@ -550,14 +613,14 @@
 		display: flex;
 		flex-direction: column;
 		gap: 2px;
-		padding: 12px 10px;
+		padding: var(--space-3) 10px;
 		background: var(--con-side);
 		box-shadow: inset -1px 0 0 var(--con-edge);
 	}
 	.sh {
 		margin: 0;
-		padding: 12px 10px 6px;
-		font-size: 11px;
+		padding: var(--space-3) 10px 6px;
+		font-size: var(--text-label);
 		font-weight: 700;
 		letter-spacing: 0.06em;
 		text-transform: uppercase;
@@ -599,6 +662,45 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
+	.src {
+		scrollbar-width: thin;
+		scrollbar-color: var(--line-strong) transparent;
+	}
+	.find {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		flex: none;
+		height: var(--control-s);
+		margin: var(--space-2) 0 0;
+		padding: 0 10px;
+		border-radius: var(--r-m);
+		border: 1px solid var(--line);
+		background: var(--surface);
+		color: var(--ink-muted);
+	}
+	.find:focus-within {
+		border-color: var(--accent);
+	}
+	.find input {
+		flex: 1;
+		min-width: 0;
+		border: 0;
+		outline: 0;
+		background: none;
+		font-size: var(--text-note);
+	}
+	.status.bad {
+		margin-left: auto;
+		font-size: var(--text-small);
+		color: var(--state-bad-ink);
+	}
+	.none {
+		margin: 0;
+		padding: var(--space-3) 10px;
+		font-size: var(--text-note);
+		color: var(--ink-muted);
+	}
 	.seeing {
 		margin-left: auto;
 		width: 7px;
@@ -607,6 +709,10 @@
 		border-radius: 50%;
 		background: #ffc46b;
 		box-shadow: 0 0 8px #ffc46b;
+	}
+	/* The rail has no room for a count's words: the page says them. */
+	.folded .src .status.bad {
+		display: none;
 	}
 	.folded .seeing {
 		position: absolute;
@@ -661,7 +767,7 @@
 		display: block;
 		width: 26px;
 		height: 1px;
-		margin: 4px 0;
+		margin: var(--space-1) 0;
 		background: var(--con-edge);
 	}
 
@@ -692,12 +798,12 @@
 		gap: 2px;
 		margin-left: -4px;
 		color: var(--ink-muted);
-		font-size: 14px;
+		font-size: var(--text-body);
 		font-weight: 600;
 		text-decoration: none;
 	}
 	.kicker {
-		font-size: 11px;
+		font-size: var(--text-label);
 		font-weight: 700;
 		letter-spacing: 0.14em;
 		text-transform: uppercase;
@@ -705,7 +811,7 @@
 	}
 	h1 {
 		margin: 0;
-		font-size: 28px;
+		font-size: var(--text-title);
 		font-weight: 800;
 		letter-spacing: -0.02em;
 	}
@@ -715,7 +821,7 @@
 	}
 	.trouble {
 		margin: 0 0 var(--space-3);
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--alert);
 	}
 	/* A page that draws its own header (a room) runs edge to edge. */
@@ -752,8 +858,8 @@
 		max-height: calc(100dvh - 70px);
 		overflow-y: auto;
 		box-sizing: border-box;
-		padding: 8px;
-		border-radius: 16px;
+		padding: var(--space-2);
+		border-radius: var(--r-l);
 		background: color-mix(in srgb, var(--surface) 97%, transparent);
 		backdrop-filter: blur(20px);
 		box-shadow:
@@ -779,13 +885,13 @@
 			display: none;
 		}
 		.brand {
-			margin-right: 4px;
+			margin-right: var(--space-1);
 		}
 		.src {
 			flex-basis: 56px;
 			align-items: center;
 			gap: 6px;
-			padding: 12px 0;
+			padding: var(--space-3) 0;
 		}
 		.si {
 			position: relative;
@@ -804,11 +910,11 @@
 			display: block;
 			width: 26px;
 			height: 1px;
-			margin: 4px 0;
+			margin: var(--space-1) 0;
 			background: var(--con-edge);
 		}
 		.head {
-			padding: 14px 16px 8px;
+			padding: 14px var(--space-4) var(--space-2);
 		}
 		main {
 			padding: var(--space-2) 16px 24px;
@@ -816,7 +922,7 @@
 	}
 	@media (max-width: 420px) {
 		.tb {
-			padding: 0 8px;
+			padding: 0 var(--space-2);
 			gap: 6px;
 		}
 		.find .words {

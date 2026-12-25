@@ -14,6 +14,7 @@
 	import { goto } from '$app/navigation';
 	import { session } from '#lib/me.svelte.js';
 	import { heading } from '#lib/heading.svelte.js';
+	import SettingsPage from '#lib/components/SettingsPage.svelte';
 	import { ask } from '#lib/confirm.svelte.js';
 	import { devices } from '#lib/devices.svelte.js';
 	import { rooms } from '#lib/rooms.svelte.js';
@@ -79,7 +80,7 @@
 	});
 
 	$effect(() =>
-		heading.show(combineIds.length ? 'Combine rules' : draft?.name || 'New automation', {
+		heading.show(null, {
 			href: '/settings/automations',
 			label: 'Automations'
 		})
@@ -142,17 +143,22 @@
 	<div class="starters">
 		<span>What should happen? A few to start from:</span>
 		<div class="row">
-			<button type="button" onclick={() => add(newStep('device'))}>Set a device…</button>
-			<button type="button" onclick={() => add(newStep('scene', scenes.list[0]?.id ?? ''))}
-				>Run a scene…</button
+			<button type="button" class="hc-btn" onclick={() => add(newStep('device'))}
+				>Set a device</button
 			>
 			<button
 				type="button"
+				class="hc-btn"
+				onclick={() => add(newStep('scene', scenes.list[0]?.id ?? ''))}>Run a scene</button
+			>
+			<button
+				type="button"
+				class="hc-btn"
 				onclick={() => add({ Notify: { channel: 'all', message: '{alert.message}', title: null } })}
-				>Send to another channel…</button
+				>Send to another channel</button
 			>
 		</div>
-		<p>
+		<p class="hc-small">
 			The alert’s words are there to use in any message: <code>{'{alert.message}'}</code>
 		</p>
 	</div>
@@ -160,111 +166,113 @@
 
 {#if !session.can('automations:write')}
 	<p class="quiet">Settings are for people who may change the house.</p>
-{:else if why}
-	<div class="page">
-		<p class="banner bad">{why}</p>
-		<a href="/settings/automations?show=families">Back to the families</a>
-	</div>
-{:else if draft}
-	<RuleEditor
-		bind:draft
-		saved={null}
-		{rules}
-		{busy}
-		{note}
-		onsave={save}
-		ondiscard={discard}
-		whenMark={start
-			? (w, i) => (i === 0 && ALERT_WHENS.has(tagOf(w)[0]) ? 'from the alert' : undefined)
-			: undefined}
-		starters={start ? startFrom : undefined}
-		whenHint={start
-			? 'Editable like any trigger. Widen it, or change “happens” to “ends”.'
-			: undefined}
-	>
-		{#snippet banner()}
-			{#if start}
-				<div class="banner alert">
-					<Bell size={20} aria-hidden="true" />
-					<span
-						><strong>Started by an alert:</strong>
-						{start.banner}. {tieWords(start.tie)}</span
-					>
-					<a href={start.href}>The alert ›</a>
-				</div>
-			{/if}
-			{#if members.length}
-				<div class="banner lit">
-					<strong>Combines {members.length} rules into one.</strong>
-					<span
-						>They keep running until you save. Saving turns them off and keeps them, so you can go
-						back.</span
-					>
-					<ul>
-						{#each members as m (m.id)}<li>
-								<a href={`/settings/automations/${encodeURIComponent(m.id)}`}>{m.name}</a>: {plain(
-									sentence(house, m)
-								)}
-							</li>{/each}
-					</ul>
-				</div>
-			{/if}
-		{/snippet}
-	</RuleEditor>
-{:else if combineIds.length || pattern !== null || start}
-	<p class="quiet">Loading…</p>
-{:else if params.get('alert') !== null}
-	<p class="quiet">That link doesn’t say which alert. Start from Alerts › Do something….</p>
 {:else}
-	<div class="page">
-		<p class="lead">
-			Start from what you want to happen. Each fills in an automation you can change.
-		</p>
-		{#if kept}
-			<a class="resume" href="/settings/automations/new?pattern="
-				>Carry on with “{kept.draft.name || 'the automation you started'}”</a
+	<SettingsPage
+		title={combineIds.length ? 'Combine automations' : 'New automation'}
+		facts={draft
+			? draft.name || undefined
+			: 'Start from what you want to happen. Each fills in an automation you can change.'}
+	>
+		{#if why}
+			<div class="hc-notice bad" role="alert">
+				<span class="hc-notice-text">{why}</span>
+				<a class="hc-btn small" href="/settings/automations?show=families">Back to the families</a>
+			</div>
+		{:else if draft}
+			<RuleEditor
+				bind:draft
+				saved={null}
+				{rules}
+				{busy}
+				{note}
+				onsave={save}
+				ondiscard={discard}
+				whenMark={start
+					? (w, i) => (i === 0 && ALERT_WHENS.has(tagOf(w)[0]) ? 'from the alert' : undefined)
+					: undefined}
+				starters={start ? startFrom : undefined}
+				whenHint={start
+					? 'Editable like any trigger. Widen it, or change “happens” to “ends”.'
+					: undefined}
 			>
-		{/if}
-		<div class="patterns">
-			{#each PATTERNS as p (p.id)}
-				{@const like = rules.filter((r) => p.like.test(r.name)).length}
-				<a href={`/settings/automations/new?pattern=${p.id}`} onclick={() => dropDraft('new')}>
-					<strong>{p.name}</strong>
-					<span>{p.what}</span>
-					<em>{p.example}</em>
-					{#if like > 1}<small>Like {like} of your rules</small>{/if}
+				{#snippet banner()}
+					{#if start}
+						<div class="hc-notice">
+							<Bell size={18} aria-hidden="true" />
+							<span class="hc-notice-text"
+								><strong>Started by an alert:</strong>
+								{start.banner}. {tieWords(start.tie)}</span
+							>
+							<a class="hc-btn small" href={start.href}>The alert</a>
+						</div>
+					{/if}
+					{#if members.length}
+						<div class="hc-notice">
+							<div class="hc-notice-text">
+								<strong>Combines {members.length} automations into one.</strong>
+								They keep running until you save. Saving turns them off and keeps them, so you can go
+								back.
+								<ul>
+									{#each members as m (m.id)}<li>
+											<a href={`/settings/automations/${encodeURIComponent(m.id)}`}>{m.name}</a>: {plain(
+												sentence(house, m)
+											)}
+										</li>{/each}
+								</ul>
+							</div>
+						</div>
+					{/if}
+				{/snippet}
+			</RuleEditor>
+		{:else if combineIds.length || pattern !== null || start}
+			<p class="quiet">Loading…</p>
+		{:else if params.get('alert') !== null}
+			<div class="hc-notice">
+				<span class="hc-notice-text"
+					>That link doesn’t say which alert. Start from Alert rules, Do something.</span
+				>
+				<a class="hc-btn small" href="/settings/alerts">Alert rules</a>
+			</div>
+		{:else}
+			{#if kept}
+				<a class="hc-btn resume" href="/settings/automations/new?pattern="
+					>Carry on with “{kept.draft.name || 'the automation you started'}”</a
+				>
+			{/if}
+			<div class="patterns">
+				{#each PATTERNS as p (p.id)}
+					{@const like = rules.filter((r) => p.like.test(r.name)).length}
+					<a
+						class="hc-choice"
+						href={`/settings/automations/new?pattern=${p.id}`}
+						onclick={() => dropDraft('new')}
+					>
+						<strong>{p.name}</strong>
+						<span class="what">{p.what}</span>
+						<span class="hc-small">{p.example}</span>
+						{#if like > 1}<span class="hc-state on">Like {like} of your automations</span>{/if}
+					</a>
+				{/each}
+				<a
+					href="/settings/automations/new?pattern=blank"
+					class="hc-choice blank"
+					onclick={() => dropDraft('new')}
+				>
+					<strong>Start from nothing</strong>
+					<span class="what">When, only if, do: built step by step</span>
 				</a>
-			{/each}
-			<a
-				href="/settings/automations/new?pattern=blank"
-				class="blank"
-				onclick={() => dropDraft('new')}
-			>
-				<strong>Start from nothing</strong>
-				<span>When, only if, do: built step by step</span>
-			</a>
-		</div>
-	</div>
+			</div>
+		{/if}
+	</SettingsPage>
 {/if}
 
 <style>
-	.page {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-4);
-		max-width: 980px;
-	}
-	.lead {
-		margin: 0;
-		font-size: 16px;
-	}
 	.quiet {
+		margin: 0;
 		color: var(--ink-muted);
 	}
 	.resume {
 		align-self: flex-start;
-		color: var(--accent);
-		font-weight: 700;
 	}
 	.patterns {
 		display: grid;
@@ -272,130 +280,49 @@
 		gap: var(--space-3);
 	}
 	.patterns a {
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
-		padding: var(--space-4);
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--card-line);
-		color: var(--ink);
 		text-decoration: none;
 	}
 	.patterns a:hover {
 		border-color: var(--accent);
 	}
-	.patterns strong {
-		font-size: 16px;
-	}
-	.patterns span {
-		color: var(--ink-muted);
-		line-height: 1.45;
-	}
-	.patterns em {
-		font-style: normal;
-		font-size: 13px;
-	}
-	.patterns small {
-		color: var(--lit-ink);
-		font-weight: 700;
+	.what {
+		color: var(--ink-2);
+		font-size: var(--text-body);
+		line-height: 20px;
 	}
 	.patterns .blank {
 		border-style: dashed;
 		background: none;
 	}
-	.banner {
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
-		margin: 0;
-		padding: 10px 14px;
-		border-radius: 12px;
+	.hc-notice ul {
+		margin: var(--space-2) 0 0;
+		padding-left: 18px;
 	}
-	.banner.lit {
-		background: var(--lit-bg);
-		color: var(--lit-ink);
-	}
-	.banner.bad {
-		background: var(--alert-bg);
-		color: var(--alert);
-		font-weight: 600;
-	}
-	.banner.alert {
-		flex-direction: row;
-		align-items: center;
-		gap: 12px;
-		background: var(--lit-bg);
-		color: var(--ink);
-		border: 1px solid color-mix(in srgb, var(--lit-ink) 40%, transparent);
-		border-radius: 14px;
-		padding: 12px 16px;
-		font-size: 14px;
-		line-height: 1.45;
-	}
-	.banner.alert :global(svg) {
-		flex: none;
-		color: var(--lit-ink);
-	}
-	.banner.alert span {
-		flex: 1;
-	}
-	.banner.alert strong {
-		font-weight: 600;
-	}
-	.banner.alert a {
+	.hc-notice a:not(.hc-btn) {
 		color: var(--accent);
-		font-weight: 600;
-		text-decoration: none;
-		white-space: nowrap;
 	}
 	.starters {
 		display: flex;
 		flex-direction: column;
-		gap: 12px;
-		padding: 18px;
-		border-radius: 14px;
-		border: 1px dashed var(--line);
+		gap: var(--space-3);
+		padding: var(--space-4);
+		border-radius: var(--r-m);
+		border: 1px dashed var(--line-strong);
 		background: var(--surface);
-	}
-	.starters > span {
-		font-size: 15px;
 	}
 	.starters .row {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px;
-	}
-	.starters button {
-		min-height: 40px;
-		padding: 0 14px;
-		border-radius: 11px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
-		cursor: pointer;
+		gap: var(--space-2);
 	}
 	.starters p {
 		margin: 0;
-		font-size: 13px;
-		color: var(--ink-muted);
 	}
 	.starters code {
 		font-family: var(--font-num);
 		font-size: 12px;
-		background: var(--bg);
+		background: var(--surface-2);
 		padding: 2px 6px;
-		border-radius: 6px;
-	}
-	.banner ul {
-		margin: 4px 0 0;
-		padding-left: 18px;
-		color: var(--ink);
-		font-size: 13px;
-	}
-	.banner a {
-		color: inherit;
-		font-weight: 700;
+		border-radius: var(--r-s);
 	}
 </style>

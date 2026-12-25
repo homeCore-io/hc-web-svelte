@@ -45,9 +45,10 @@
 		gap: var(--space-2) var(--space-3);
 		margin-top: var(--space-4);
 		padding: var(--space-3) var(--space-4);
-		border-radius: var(--radius);
-		background: var(--ink);
-		color: var(--bg);
+		border-radius: var(--r-l);
+		border: 1px solid var(--line-strong);
+		background: var(--surface-2);
+		color: var(--ink);
 		box-shadow: var(--shadow);
 	}
 	@media (min-width: 700px) and (orientation: landscape), (min-width: 1100px) {
@@ -63,22 +64,23 @@
 		min-width: 0;
 	}
 	.summary {
-		font-size: 13px;
+		font-size: var(--text-note);
 		opacity: 0.8;
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
 	button {
-		height: 40px;
-		padding: 0 16px;
-		border-radius: 20px;
+		height: var(--control);
+		padding: 0 var(--space-4);
+		border-radius: var(--r-m);
 		font: inherit;
-		font-weight: 700;
+		font-size: var(--text-body);
+		font-weight: 600;
 	}
 	.discard {
-		border: 1px solid color-mix(in srgb, var(--bg) 40%, transparent);
-		background: none;
-		color: var(--bg);
+		border: 1px solid var(--line-strong);
+		background: var(--surface);
+		color: var(--ink);
 	}
 	.save {
 		border: none;

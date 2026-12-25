@@ -56,16 +56,16 @@
 	.missing {
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
+		gap: var(--space-1);
 		min-height: 88px;
-		padding: 12px 14px;
+		padding: var(--space-3) 14px;
 		border-radius: var(--radius);
 		border: 1px dashed var(--line);
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.missing b {
 		color: var(--ink);
-		font-size: 14px;
+		font-size: var(--text-body);
 	}
 </style>

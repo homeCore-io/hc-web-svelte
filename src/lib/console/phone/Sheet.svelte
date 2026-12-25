@@ -181,7 +181,7 @@
 	}
 	.top {
 		flex: none;
-		padding: 10px 20px 0;
+		padding: 10px var(--space-5) 0;
 		touch-action: none;
 	}
 	.grab {
@@ -195,7 +195,7 @@
 	.ttl {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-2);
 		min-width: 0;
 	}
 	h2 {
@@ -237,7 +237,7 @@
 		min-height: 0;
 		overflow-y: auto;
 		overscroll-behavior: contain;
-		padding: 4px 20px 24px;
+		padding: var(--space-1) var(--space-5) var(--space-6);
 	}
 	@media (prefers-reduced-motion: no-preference) {
 		.psheet[open] {

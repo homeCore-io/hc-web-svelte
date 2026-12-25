@@ -143,7 +143,7 @@
 		display: flex;
 		flex-direction: column;
 		justify-content: space-between;
-		gap: 24px;
+		gap: var(--space-6);
 		min-width: 0;
 	}
 	.clock {
@@ -159,14 +159,14 @@
 		letter-spacing: -0.03em;
 	}
 	.date {
-		font-size: 20px;
+		font-size: var(--text-section);
 		color: rgba(238, 241, 245, 0.7);
 	}
 	.weather {
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
-		font-size: 20px;
+		font-size: var(--text-section);
 	}
 	.temp {
 		font-family: var(--font-num);
@@ -174,14 +174,14 @@
 		line-height: 1;
 	}
 	small {
-		font-size: 14px;
+		font-size: var(--text-body);
 		color: rgba(238, 241, 245, 0.6);
 	}
 	.said {
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
-		font-size: 15px;
+		gap: var(--space-2);
+		font-size: var(--text-row);
 	}
 	.line {
 		display: flex;
@@ -192,7 +192,7 @@
 		flex: none;
 		width: 8px;
 		height: 8px;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: #ff7a6b;
 	}
 	.rooms {
@@ -208,7 +208,7 @@
 		display: flex;
 		flex-direction: column;
 		justify-content: space-between;
-		padding: 14px 16px;
+		padding: 14px var(--space-4);
 		border-radius: var(--feel-card-radius);
 		border: 1px solid rgba(255, 180, 90, calc(0.08 + var(--g) * 0.4));
 		background: rgba(255, 255, 255, 0.03);
@@ -255,7 +255,7 @@
 		display: flex;
 		justify-content: space-between;
 		align-items: baseline;
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	.num {
 		font-family: var(--font-num);

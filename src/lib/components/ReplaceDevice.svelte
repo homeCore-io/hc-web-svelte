@@ -69,7 +69,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
-		font-size: 14px;
+		font-size: var(--text-body);
 	}
 	code {
 		font-family: var(--font-num);
@@ -79,8 +79,8 @@
 	select {
 		height: 40px;
 		max-width: 100%;
-		padding: 0 8px;
-		border-radius: 10px;
+		padding: 0 var(--space-2);
+		border-radius: var(--r-m);
 		border: 1px solid var(--line);
 		background: var(--bg);
 		color: var(--ink);
@@ -88,7 +88,7 @@
 	}
 	.quiet {
 		margin: 0;
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
 	.buttons {
@@ -103,7 +103,7 @@
 		background: var(--surface);
 		color: var(--ink);
 		font: inherit;
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 	}
 	.go {

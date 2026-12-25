@@ -65,7 +65,7 @@
 	.box {
 		height: 100%;
 		overflow: auto;
-		padding: 12px 16px 24px;
+		padding: var(--space-3) var(--space-4) var(--space-6);
 		box-sizing: border-box;
 	}
 	.top {
@@ -77,19 +77,19 @@
 		justify-content: space-between;
 		gap: 10px;
 		margin: -12px -16px 10px;
-		padding: 10px 16px;
+		padding: 10px var(--space-4);
 		background: var(--bg);
 	}
 	.page {
 		color: var(--accent);
 		font-weight: 600;
-		font-size: 14px;
+		font-size: var(--text-body);
 		text-decoration: none;
 	}
 	.close {
 		width: 34px;
 		height: 34px;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		border: 1px solid var(--line);
 		background: var(--surface);
 		color: var(--ink-muted);

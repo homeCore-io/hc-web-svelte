@@ -130,7 +130,7 @@
 		margin-bottom: -8px;
 	}
 	.whose {
-		font-size: 12px;
+		font-size: var(--text-small);
 		font-weight: 700;
 		letter-spacing: 0.12em;
 		text-transform: uppercase;
@@ -143,11 +143,11 @@
 		align-items: center;
 		gap: 6px;
 		border: 1px solid var(--line);
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: var(--surface);
 		color: var(--ink);
 		font: inherit;
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 	}
 	.quiet {
@@ -158,7 +158,7 @@
 		display: flex;
 		flex-direction: column;
 		align-items: flex-start;
-		gap: 12px;
+		gap: var(--space-3);
 		padding: 28px;
 		border-radius: var(--radius);
 		border: 1px dashed var(--line);
@@ -167,23 +167,23 @@
 	.empty p {
 		margin: 0;
 		max-width: 520px;
-		font-size: 14px;
+		font-size: var(--text-body);
 		color: var(--ink-muted);
 	}
 	.go {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	.go button {
 		height: 44px;
 		padding: 0 18px;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		display: flex;
 		align-items: center;
 		gap: 6px;
 		font: inherit;
-		font-size: 14px;
+		font-size: var(--text-body);
 		font-weight: 700;
 	}
 	.add {

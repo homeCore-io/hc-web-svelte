@@ -76,7 +76,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: calc(8px + 4px * var(--k, 1));
-		padding: 0 20px;
+		padding: 0 var(--space-5);
 		border-left: 1px solid var(--con-edge-strong);
 		flex: none;
 		min-width: 0;
@@ -92,7 +92,7 @@
 		border-left: 0;
 	}
 	.col.stack:not(:first-child) {
-		margin-top: 4px;
+		margin-top: var(--space-1);
 		padding-top: 18px;
 		border-top: 1px solid var(--con-edge-strong);
 	}
@@ -104,7 +104,7 @@
 	.ch {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-2);
 		min-height: 22px;
 		font-size: 12.5px;
 		font-weight: 700;
@@ -187,7 +187,7 @@
 		letter-spacing: 0.06em;
 		text-transform: uppercase;
 		padding: 3px 7px;
-		border-radius: 6px;
+		border-radius: var(--r-s);
 		background: color-mix(in srgb, var(--ink) 10%, transparent);
 		color: color-mix(in srgb, var(--ink) 85%, transparent);
 	}

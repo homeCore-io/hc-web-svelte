@@ -71,7 +71,7 @@
 			? n < 1024 * 1024
 				? `${Math.round(n / 1024)} KB`
 				: `${(n / 1024 / 1024).toFixed(1)} MB`
-			: '—';
+			: 'Not known';
 
 	let busy = $state(false);
 	let note = $state<string | null>(null);
@@ -92,7 +92,7 @@
 	}
 	async function install() {
 		if (!chosen) return;
-		note = `Downloading ${chosen.name} and checking its signature…`;
+		note = `Downloading ${chosen.name} and checking its signature`;
 		const x = await send('/ui/extensions/catalog', {
 			method: 'POST',
 			headers: { 'content-type': 'application/json' },
@@ -145,38 +145,52 @@
 		homeCore never sees them. <a href="/settings/extensions">Installed extensions</a>
 	</p>
 
-	{#if note}<p class="note" role="status">{note}</p>{/if}
+	{#if note}<div class="hc-notice note" role="status">
+			<span class="hc-notice-text">{note}</span>
+		</div>{/if}
 
 	{#if failed}
-		<p class="quiet">The catalog: {failed}</p>
+		<div class="hc-notice bad" role="alert">
+			<span class="hc-notice-text">The catalog: {failed}</span>
+		</div>
 	{:else if list === null}
-		<p class="quiet">Reading the catalog…</p>
+		<p class="hc-small quiet" role="status">Reading the catalog</p>
 	{:else if list.length === 0}
-		<p class="quiet">The catalog has no extensions yet.</p>
+		<div class="hc-panel">
+			<div class="hc-empty"><strong>No extensions yet</strong>The catalog has none to offer.</div>
+		</div>
 	{:else}
 		{#if cats.length > 2}
-			<div class="cats">
+			<div class="hc-toolbar cats">
 				{#each cats as c (c)}
-					<button type="button" aria-pressed={cat === c} onclick={() => (cat = c)}>{c}</button>
+					<button
+						type="button"
+						class="hc-chip"
+						class:on={cat === c}
+						aria-pressed={cat === c}
+						onclick={() => (cat = c)}>{c}</button
+					>
 				{/each}
 			</div>
 		{/if}
 		<div class="split" class:one={!wide.current}>
 			{#if wide.current || !chosen}
-				<ul class="list">
+				<ul class="hc-panel hc-list list">
 					{#each shown as x (x.id)}
 						{@const mine = have(x.id)}
 						<li>
 							<button
 								type="button"
+								class="hc-item"
 								aria-current={chosen?.id === x.id ? 'true' : undefined}
 								onclick={() => (chosenId = x.id)}
 							>
-								<strong>{x.name}</strong>
-								<span>{x.description || catOf(x)}</span>
-								{#if mine}<em>Installed · {mine.version}</em>{:else if x.needs}<em class="needs"
-										>Needs app v{x.needs}</em
-									>{/if}
+								<span class="hc-item-body">
+									{x.name}
+									<span class="hc-small">{x.description || catOf(x)}</span>
+								</span>
+								{#if mine}<span class="hc-state tag good">Installed {mine.version}</span
+									>{:else if x.needs}<span class="hc-state tag">Needs app v{x.needs}</span>{/if}
 							</button>
 						</li>
 					{/each}
@@ -185,8 +199,8 @@
 			{#if chosen}
 				{@const mine = have(chosen.id)}
 				{@const rel = chosen.versions.find((v) => v.version === version)}
-				<section class="card">
-					<h2>{chosen.name}</h2>
+				<section class="hc-panel card">
+					<h2 class="hc-section-title">{chosen.name}</h2>
 					{#if rel?.preview}
 						{#key `${chosen.id}/${rel.version}`}
 							<ExtensionPreview
@@ -197,50 +211,50 @@
 						{/key}
 					{/if}
 					{#if chosen.description}<p>{chosen.description}</p>{/if}
-					<dl>
+					<dl class="hc-kv">
 						<dt>Id</dt>
-						<dd class="mono">{chosen.id}</dd>
+						<dd><code>{chosen.id}</code></dd>
 						<dt>Category</dt>
 						<dd>{catOf(chosen)}</dd>
 						<dt>Size</dt>
 						<dd>{size(rel?.size)}</dd>
 					</dl>
 					{#if versions.length}
-						<label>
-							Version
-							<select bind:value={version}
+						<label class="hc-field">
+							<span class="hc-label">Version</span>
+							<select class="hc-select" bind:value={version}
 								>{#each versions as v, i (v)}<option value={v}
 										>{v}{i === 0 ? ' (the latest)' : ''}</option
 									>{/each}</select
 							>
 						</label>
 					{:else}
-						<p class="quiet">
+						<p class="hc-small quiet">
 							It needs app {chosen.needs ? `v${chosen.needs}` : 'a newer version'} or later; this is v{__APP_VERSION__}.
 							Update the app first.
 						</p>
 					{/if}
-					<p class="quiet">
+					<p class="hc-small quiet">
 						Downloads it from the hc-extensions releases, checks its signature and checksum, and
 						adds its drawings to every look’s choices.
 					</p>
-					{#if mine && mine.version !== version}<p class="quiet">
+					{#if mine && mine.version !== version}<p class="hc-small quiet">
 							<strong>Installed: {mine.version}.</strong> Installing {version} replaces it.
 						</p>{/if}
 					<button
 						type="button"
-						class="go"
+						class="hc-btn go"
 						disabled={busy || !version || mine?.version === version}
 						onclick={install}
 						>{busy
-							? 'Installing…'
+							? 'Installing'
 							: mine?.version === version
 								? 'Installed'
 								: mine
 									? `Install ${version}`
 									: `Install ${chosen.name}`}</button
 					>
-					{#if !wide.current}<button type="button" class="plain" onclick={() => (chosenId = null)}
+					{#if !wide.current}<button type="button" class="hc-btn" onclick={() => (chosenId = null)}
 							>All extensions</button
 						>{/if}
 				</section>
@@ -248,9 +262,9 @@
 		</div>
 	{/if}
 
-	<section class="card file" aria-label="Add from a file">
-		<h2>Add from a file</h2>
-		<p class="quiet">
+	<section class="hc-panel card file" aria-label="Add from a file">
+		<h2 class="hc-section-title">Add from a file</h2>
+		<p class="hc-small quiet">
 			For one you made yourself, or one not in the catalog: a <code>.tar.zst</code>,
 			<code>.tar.gz</code> or <code>.zip</code> with its <code>extension.json</code>.
 		</p>
@@ -263,7 +277,7 @@
 			onchange={read}
 		/>
 		{#if held}
-			<p><strong>{held.name}</strong> · version {held.version}</p>
+			<p><strong>{held.name}</strong> <span class="hc-small">version {held.version}</span></p>
 			<ul class="holds">
 				{#each held.elements as e (e.id)}
 					<li>
@@ -273,13 +287,13 @@
 					</li>
 				{/each}
 			</ul>
-			<p class="warn">
+			<p class="hc-notice warn">
 				It isn’t from the homeCore catalog, so nothing vouches for it. Its drawings are shown to
 				everyone who sees a look that uses them.{#if hasCode}
 					Some of them are code: it runs in the browser of everyone who sees a look that uses it,
 					with the same reach as the app itself.{/if}
 			</p>
-			<button type="button" class="go" disabled={busy} onclick={installFile}
+			<button type="button" class="hc-btn go" disabled={busy} onclick={installFile}
 				>{have(held.id) ? `Replace ${held.name}` : 'Install anyway'}</button
 			>
 		{/if}
@@ -290,27 +304,9 @@
 	.top {
 		margin-bottom: var(--space-3);
 	}
-	.cats {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 6px;
+	.cats,
+	.note {
 		margin-bottom: var(--space-3);
-	}
-	.cats button {
-		height: 30px;
-		padding: 0 12px;
-		border-radius: 15px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
-		font-size: 13px;
-		font-weight: 600;
-		cursor: pointer;
-	}
-	.cats button[aria-pressed='true'] {
-		border-color: var(--accent);
-		background: color-mix(in srgb, var(--accent) 18%, var(--surface));
 	}
 	.split {
 		display: grid;
@@ -322,132 +318,55 @@
 		grid-template-columns: minmax(0, 1fr);
 	}
 	.list {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--card-line);
 		overflow: hidden;
 	}
-	.list li + li {
-		border-top: 1px solid var(--line);
+	.list li + li > .hc-item {
+		border-top: 1px solid var(--card-line);
 	}
-	.list button {
+	.list .hc-item {
 		width: 100%;
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-		padding: 10px var(--space-4);
-		border: none;
+		border-left: 0;
+		border-right: 0;
+		border-bottom: 0;
 		background: none;
 		color: var(--ink);
 		font: inherit;
 		text-align: left;
 		cursor: pointer;
 	}
-	.list button[aria-current='true'] {
-		background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+	.list .hc-item-body {
+		display: flex;
+		flex-direction: column;
 	}
-	.list span {
-		color: var(--ink-muted);
-		font-size: 13px;
-	}
-	.list em {
-		font-style: normal;
-		font-size: 12px;
-		color: var(--lit-ink);
-	}
-	.list em.needs {
-		color: var(--ink-muted);
+	.list .hc-item[aria-current='true'] {
+		background: var(--nav-on);
+		box-shadow: inset 3px 0 0 var(--accent);
 	}
 	.card {
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-3);
 		padding: var(--space-4);
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--card-line);
+	}
+	.card .hc-btn {
+		align-self: flex-start;
+	}
+	.card .hc-field {
+		max-width: 320px;
 	}
 	.file {
 		margin-top: var(--space-4);
 	}
-	h2 {
+	.card > p,
+	.quiet {
 		margin: 0;
-		font-size: 18px;
-	}
-	.card > p {
-		margin: 0;
-	}
-	dl {
-		display: grid;
-		grid-template-columns: auto 1fr;
-		gap: 4px var(--space-3);
-		margin: 0;
-	}
-	dt {
-		color: var(--ink-muted);
-	}
-	dd {
-		margin: 0;
-	}
-	.mono {
-		font-family: var(--font-num);
-	}
-	label {
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
-		font-weight: 600;
-	}
-	select {
-		height: 38px;
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		background: var(--surface-2);
-		color: var(--ink);
-		font: inherit;
-		padding: 0 10px;
-	}
-	.go,
-	.plain {
-		align-self: flex-start;
-		height: 40px;
-		padding: 0 18px;
-		border-radius: 20px;
-		border: none;
-		background: var(--accent);
-		color: var(--accent-ink);
-		font: inherit;
-		font-weight: 700;
-		cursor: pointer;
-	}
-	.plain {
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-	}
-	.go:disabled {
-		opacity: 0.5;
-		cursor: default;
 	}
 	.holds {
 		margin: 0;
-		padding-left: 18px;
+		padding-left: var(--space-4);
+		font-size: var(--text-body);
 	}
 	.warn {
-		padding: 10px 12px;
-		border-radius: 12px;
-		background: var(--alert-bg);
-		border: 1px solid var(--alert-line);
-		color: var(--ink);
-	}
-	.note {
-		margin: 0 0 var(--space-3);
-	}
-	.quiet {
-		color: var(--ink-muted);
-		margin: 0;
+		display: block;
 	}
 </style>

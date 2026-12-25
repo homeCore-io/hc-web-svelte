@@ -320,14 +320,14 @@
 		opacity: 0.7;
 	}
 	.in small {
-		font-size: 12px;
+		font-size: var(--text-small);
 		color: var(--ink-muted);
 	}
 	.step {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	.mid {
 		flex: 1;
@@ -373,7 +373,7 @@
 		display: grid;
 		grid-template-columns: repeat(var(--n), auto);
 		padding: 3px;
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		background: color-mix(in srgb, var(--ink) 6%, transparent);
 	}
 	.seg button {
@@ -410,7 +410,7 @@
 	}
 	.bar small {
 		color: var(--ink-muted);
-		font-size: 12px;
+		font-size: var(--text-small);
 	}
 	.dot {
 		flex: none;
@@ -433,13 +433,13 @@
 	.rans {
 		display: flex;
 		align-items: center;
-		gap: 4px;
+		gap: var(--space-1);
 	}
 	.ran {
 		min-width: 0;
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-2);
 		border: 0;
 		padding: 0;
 		background: none;

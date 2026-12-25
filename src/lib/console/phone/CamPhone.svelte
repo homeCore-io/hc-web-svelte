@@ -174,18 +174,18 @@
 	.cams {
 		display: flex;
 		flex-direction: column;
-		gap: 12px;
+		gap: var(--space-3);
 		min-width: 0;
 	}
 	.quiet {
 		margin: 0;
 		color: var(--ink-muted);
-		font-size: 14px;
+		font-size: var(--text-body);
 	}
 	.view {
 		position: relative;
 		aspect-ratio: 16 / 9;
-		border-radius: 16px;
+		border-radius: var(--r-l);
 		overflow: hidden;
 		background: #000;
 		scroll-margin-top: 12px;
@@ -213,7 +213,7 @@
 		display: flex;
 		align-items: center;
 		gap: 10px;
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 		color: var(--ink-muted);
 	}
@@ -238,7 +238,7 @@
 	.thumbs {
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	.thumbs :global(.thumb) {
 		width: 100%;
@@ -247,7 +247,7 @@
 	.note {
 		margin: -4px 0 0;
 		color: var(--ink-muted);
-		font-size: 12px;
+		font-size: var(--text-small);
 	}
 	.today {
 		display: flex;
@@ -257,7 +257,7 @@
 	}
 	.sh {
 		margin: 0;
-		font-size: 11px;
+		font-size: var(--text-label);
 		font-weight: 700;
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
@@ -277,7 +277,7 @@
 		min-height: 44px;
 		padding: 0 14px;
 		border: 0;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: color-mix(in srgb, var(--ink) 6%, transparent);
 		color: color-mix(in srgb, var(--ink) 80%, transparent);
 		font: 600 13px var(--font);
@@ -289,7 +289,7 @@
 	.evs {
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	.evc {
 		display: flex;
@@ -314,15 +314,15 @@
 	.et {
 		display: flex;
 		flex-direction: column;
-		padding: 6px 9px 8px;
-		font-size: 12px;
+		padding: 6px 9px var(--space-2);
+		font-size: var(--text-small);
 		overflow: hidden;
 		white-space: nowrap;
 		text-overflow: ellipsis;
 	}
 	.et small {
 		color: var(--ink-muted);
-		font-size: 11px;
+		font-size: var(--text-label);
 	}
 	.all {
 		align-self: flex-start;

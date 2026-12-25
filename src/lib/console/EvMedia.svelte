@@ -222,7 +222,7 @@
 		flex: none;
 		width: 48px;
 		height: 48px;
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		overflow: hidden;
 		background: radial-gradient(
 			circle at 30% 20%,
@@ -258,7 +258,7 @@
 		width: 200px;
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	.vol :global(.spk) {
 		flex: none;
@@ -273,7 +273,7 @@
 	}
 	.sw {
 		flex: 1;
-		font-size: 12px;
+		font-size: var(--text-small);
 		color: var(--ink-muted);
 		text-align: center;
 		white-space: nowrap;
@@ -308,7 +308,7 @@
 			'art name play'
 			'what what what'
 			'vol vol vol';
-		gap: 6px 12px;
+		gap: 6px var(--space-3);
 		align-items: center;
 	}
 	:global(.ev.phone) .art {

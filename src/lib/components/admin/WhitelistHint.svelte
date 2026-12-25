@@ -39,6 +39,6 @@
 		border-radius: 12px;
 		background: var(--lit-bg);
 		color: var(--lit-ink);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 </style>

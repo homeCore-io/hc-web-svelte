@@ -325,6 +325,7 @@
 		{#if settingPin || !session.me?.has_pin}
 			<form class="pin" onsubmit={savePin}>
 				<input
+					class="hc-input"
 					type="password"
 					inputmode="numeric"
 					pattern="[0-9]{'{'}4,8{'}'}"
@@ -335,6 +336,7 @@
 					required
 				/>
 				<input
+					class="hc-input"
 					type="password"
 					autocomplete="current-password"
 					placeholder="Your password"
@@ -342,12 +344,12 @@
 					bind:value={password}
 					required
 				/>
-				<button type="submit">Set PIN</button>
+				<button type="submit" class="hc-btn go large">Set PIN</button>
 			</form>
 		{:else}
 			<div class="row">
 				<button class="link" onclick={() => (settingPin = true)}>Change your PIN</button>
-				<button class="link" onclick={removePin}>Remove PIN…</button>
+				<button class="link" onclick={removePin}>Remove PIN</button>
 			</div>
 		{/if}
 		{#if pinNote}<p class="note" role="status">{pinNote}</p>{/if}
@@ -404,6 +406,7 @@
 			{#if changingPassword}
 				<form class="pin" onsubmit={savePassword}>
 					<input
+						class="hc-input"
 						type="password"
 						autocomplete="current-password"
 						placeholder="Your password now"
@@ -412,6 +415,7 @@
 						required
 					/>
 					<input
+						class="hc-input"
 						type="password"
 						autocomplete="new-password"
 						placeholder="New password"
@@ -419,7 +423,7 @@
 						bind:value={next}
 						required
 					/>
-					<button type="submit">Change</button>
+					<button type="submit" class="hc-btn go large">Change</button>
 				</form>
 				<p class="note">
 					You’re signed out everywhere, this screen too, and sign in with the new one.
@@ -431,7 +435,7 @@
 		</section>
 	{/if}
 
-	<button class="out" onclick={signOut}>Sign out</button>
+	<button class="hc-btn large out" onclick={signOut}>Sign out</button>
 </div>
 
 <style>
@@ -449,7 +453,7 @@
 	}
 	.note {
 		margin: 0;
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
 	.link {
@@ -464,7 +468,7 @@
 	.me {
 		flex-direction: row;
 		align-items: center;
-		gap: 16px;
+		gap: var(--space-4);
 	}
 	.face {
 		padding: 0;
@@ -489,8 +493,8 @@
 	.segmented {
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 4px;
-		padding: 4px;
+		gap: var(--space-1);
+		padding: var(--space-1);
 		border-radius: 26px;
 		background: var(--surface-2);
 	}
@@ -518,7 +522,7 @@
 	.swatches button {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-2);
 		height: 40px;
 		padding: 0 14px 0 10px;
 		border-radius: 20px;
@@ -538,37 +542,18 @@
 	.pin {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px;
+		gap: var(--space-2);
 	}
-	.pin input {
+	.pin .hc-input {
 		flex: 1 1 140px;
 		min-height: var(--target);
-		padding: 0 12px;
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-	}
-	.pin button {
-		min-height: var(--target);
-		padding: 0 18px;
-		border-radius: 22px;
-		border: none;
-		background: var(--accent);
-		color: var(--accent-ink);
-		font-weight: 600;
 	}
 	.row {
 		display: flex;
-		gap: 20px;
+		gap: var(--space-5);
 	}
 	.out {
 		align-self: flex-start;
-		height: var(--target);
-		padding: 0 var(--space-5);
-		border-radius: 22px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		font-weight: 600;
 	}
 	.this {
 		font-weight: 400;
@@ -586,7 +571,7 @@
 		display: flex;
 		align-items: baseline;
 		justify-content: space-between;
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	.sessions li > span {
 		display: flex;
@@ -595,7 +580,7 @@
 	.unit-label {
 		display: block;
 		margin: var(--space-2) 0 4px;
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 		color: var(--ink-muted);
 	}

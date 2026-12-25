@@ -186,11 +186,11 @@
 		gap: 6px;
 		height: 28px;
 		padding: 0 10px;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		border: 1px solid var(--line);
 		background: var(--bg);
 		color: var(--ink);
-		font-size: 12.5px;
+		font-size: var(--text-small);
 	}
 	.legend button.off {
 		color: var(--ink-muted);
@@ -241,7 +241,7 @@
 	.axis {
 		position: absolute;
 		left: 0;
-		font-size: 11px;
+		font-size: var(--text-label);
 		color: var(--ink-muted);
 	}
 	.axis.top {
@@ -255,7 +255,7 @@
 		inset: 0;
 		display: grid;
 		place-items: center;
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
 	.tip {
@@ -265,11 +265,11 @@
 		display: flex;
 		flex-direction: column;
 		gap: 3px;
-		padding: 8px 10px;
-		border-radius: 10px;
+		padding: var(--space-2) 10px;
+		border-radius: var(--r-m);
 		border: 1px solid var(--line);
 		background: var(--bg);
-		font-size: 12px;
+		font-size: var(--text-small);
 		white-space: nowrap;
 		pointer-events: none;
 	}
@@ -279,14 +279,14 @@
 	.tip span {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	.tip .num {
 		margin-left: auto;
 	}
 	.quiet {
 		margin: 0;
-		font-size: 12px;
+		font-size: var(--text-small);
 		color: var(--ink-muted);
 	}
 	.sr-only {

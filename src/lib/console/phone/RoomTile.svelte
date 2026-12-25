@@ -92,18 +92,18 @@
 		text-overflow: ellipsis;
 	}
 	.tinfo b {
-		font-size: 14px;
+		font-size: var(--text-body);
 		font-weight: 700;
 	}
 	.tinfo small {
 		color: #aab1be;
-		font-size: 11px;
+		font-size: var(--text-label);
 	}
 	.ttemp {
 		position: absolute;
 		right: 11px;
 		bottom: 9px;
-		font-size: 14px;
+		font-size: var(--text-body);
 		font-weight: 700;
 	}
 	.tdot {

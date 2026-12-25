@@ -382,7 +382,7 @@
 	}
 	.quiet {
 		margin: 0;
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
 	.trouble {
@@ -398,7 +398,7 @@
 		padding: 10px 12px;
 		border-radius: 10px;
 		background: var(--surface-2);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.result dt {
 		color: var(--ink-muted);

@@ -78,12 +78,12 @@
 		align-items: center;
 		gap: 10px;
 		min-height: 52px;
-		padding: 0 12px;
+		padding: 0 var(--space-3);
 		border-radius: var(--radius);
 		border: 1px solid var(--card-line);
 		background: var(--surface);
 		box-shadow: var(--shadow);
-		font-size: 14px;
+		font-size: var(--text-body);
 		font-weight: 600;
 		text-align: left;
 		min-width: 0;
@@ -110,7 +110,7 @@
 		overflow: hidden;
 		overflow-wrap: break-word;
 		line-height: 1.2;
-		padding: 4px 0;
+		padding: var(--space-1) 0;
 	}
 	.done {
 		background: var(--lit-bg);

@@ -42,7 +42,7 @@
 		align-items: center;
 		gap: 6px;
 		font-family: var(--font-num);
-		font-size: 12px;
+		font-size: var(--text-small);
 		color: var(--ink-muted);
 		font-weight: 400;
 	}

@@ -126,7 +126,7 @@ export const SETTINGS: SettingsItem[] = [
 	},
 	{
 		slug: 'people',
-		label: 'People & access',
+		label: 'People and access',
 		group: 'system',
 		words: 'users people roles passwords api keys pin access',
 		detail: 'Accounts, roles and API keys'
@@ -148,7 +148,7 @@ export const SETTINGS: SettingsItem[] = [
 	},
 	{
 		slug: 'data',
-		label: 'Data & backups',
+		label: 'Data and backups',
 		group: 'system',
 		words: 'backup restore import export calendars data',
 		detail: 'Backups, restore, calendars'

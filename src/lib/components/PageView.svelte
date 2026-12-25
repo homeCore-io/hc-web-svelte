@@ -1247,11 +1247,11 @@
 		align-self: flex-start;
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-2);
 		height: 44px;
-		padding: 0 16px;
+		padding: 0 var(--space-4);
 		border: 1px dashed var(--accent);
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: none;
 		color: var(--accent);
 		font-weight: 700;
@@ -1261,7 +1261,7 @@
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	.head h2 {
 		margin: 0;
@@ -1286,12 +1286,12 @@
 	.row {
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	.list {
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	/* Switches packed as many to a row as fit (13 §8), on the page like any
 	   other cards, with no box of their own around them. */
@@ -1305,13 +1305,13 @@
 	.swatches {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 16px 12px;
+		gap: var(--space-4) var(--space-3);
 	}
 	/* Things drawn as chips (13 §13.1): a line of pills, wrapping. */
 	.chips {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	/* A joined section (13 §13.1, vertical-stack-in-card): its things as one card, a line each. */
 	.lines,
@@ -1329,9 +1329,9 @@
 		border-top: 1px solid var(--line);
 	}
 	details.fold summary {
-		padding: 12px 16px;
+		padding: var(--space-3) var(--space-4);
 		cursor: pointer;
-		font-size: 14px;
+		font-size: var(--text-body);
 		font-weight: 600;
 	}
 	details.fold summary small {
@@ -1382,11 +1382,11 @@
 	}
 	.why {
 		color: var(--alert);
-		font-size: 12px;
+		font-size: var(--text-small);
 	}
 	.secgap {
 		height: 6px;
-		border-radius: 6px;
+		border-radius: var(--r-s);
 		background: var(--accent);
 	}
 	.said {
@@ -1396,11 +1396,11 @@
 		z-index: 30;
 		translate: -50% 0;
 		margin: 0;
-		padding: 8px 16px;
-		border-radius: 999px;
+		padding: var(--space-2) var(--space-4);
+		border-radius: var(--r-pill);
 		background: var(--ink);
 		color: var(--bg);
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 		box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
 	}
@@ -1409,14 +1409,14 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		gap: 8px;
+		gap: var(--space-2);
 		min-height: 72px;
 		box-sizing: border-box;
 		border: 2px dashed var(--accent);
 		border-radius: var(--radius);
 		background: color-mix(in srgb, var(--accent) 8%, transparent);
 		color: var(--accent);
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 700;
 		/* Clear of the bottom bar; on a phone, of Add's sheet under the page too. */
 		scroll-margin: 24px 24px 96px;
@@ -1549,7 +1549,7 @@
 	.page-tools {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	.slot.heading > h2 {
 		flex: none;
@@ -1593,7 +1593,7 @@
 		grid-template-columns: repeat(12, minmax(0, 1fr));
 		grid-auto-rows: 84px;
 		grid-auto-flow: row dense;
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	.cell {
 		display: grid;
@@ -1626,14 +1626,14 @@
 	.legend {
 		display: flex;
 		align-items: center;
-		gap: 8px;
-		font-size: 12px;
+		gap: var(--space-2);
+		font-size: var(--text-small);
 		color: var(--ink-muted);
 	}
 	.ramp {
 		width: 72px;
 		height: 8px;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		border: 1px solid var(--line);
 		background: linear-gradient(
 			90deg,
@@ -1643,7 +1643,7 @@
 	}
 	.foot {
 		margin: 0;
-		font-size: 12px;
+		font-size: var(--text-small);
 		color: var(--ink-muted);
 	}
 	/* Home in the room field: the band, then the rooms and the column beside them. */
@@ -1683,10 +1683,10 @@
 	}
 	.side :global(.scene) {
 		min-height: 34px;
-		padding: 0 12px;
-		border-radius: 11px;
+		padding: 0 var(--space-3);
+		border-radius: var(--radius-chip);
 		box-shadow: none;
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 500;
 	}
 	.side :global(.scene .orb) {
@@ -1697,8 +1697,8 @@
 	}
 	.side :global(.mode) {
 		height: 34px;
-		padding: 0 12px;
-		font-size: 13px;
+		padding: 0 var(--space-3);
+		font-size: var(--text-note);
 	}
 	.side :global(.mode svg) {
 		display: none;
@@ -1716,7 +1716,7 @@
 			align-items: start;
 		}
 		.side {
-			padding-left: 24px;
+			padding-left: var(--space-6);
 			border-left: 1px solid var(--line);
 		}
 		.side > .alerts {

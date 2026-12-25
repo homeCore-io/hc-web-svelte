@@ -355,14 +355,14 @@
 		height: calc(100dvh - var(--header-h, 52px));
 		display: flex;
 		flex-direction: column;
-		gap: 12px;
-		padding: 16px 24px 14px;
+		gap: var(--space-3);
+		padding: var(--space-4) var(--space-6) 14px;
 		min-width: 0;
 	}
 	.top {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-2);
 		flex-wrap: wrap;
 		min-width: 0;
 	}
@@ -375,7 +375,7 @@
 	}
 	.cn {
 		margin: 2px 0 0;
-		font-size: 12px;
+		font-size: var(--text-small);
 		color: var(--ink-muted);
 	}
 	.grow {
@@ -384,7 +384,7 @@
 	.quiet {
 		margin: 0;
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.camchip {
 		display: inline-flex;
@@ -393,10 +393,10 @@
 		height: 28px;
 		padding: 0 11px 0 9px;
 		border: 0;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: rgba(255, 196, 107, 0.16);
 		color: #ffd9a0;
-		font-size: 12px;
+		font-size: var(--text-small);
 		font-weight: 600;
 		cursor: pointer;
 		white-space: nowrap;
@@ -425,13 +425,13 @@
 		min-height: 0;
 		display: flex;
 		justify-content: center;
-		gap: 16px;
+		gap: var(--space-4);
 	}
 	.mid.stacked {
 		flex-direction: column;
 		justify-content: flex-start;
 		align-items: center;
-		gap: 12px;
+		gap: var(--space-3);
 	}
 	.stacked .rail {
 		width: 100%;
@@ -441,7 +441,7 @@
 	.stacked .rail .thumbs {
 		display: grid;
 		grid-template-columns: repeat(var(--cols), var(--tw));
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	.left.wide {
 		flex: 1;
@@ -467,7 +467,7 @@
 	}
 	.tiles {
 		display: grid;
-		gap: 8px;
+		gap: var(--space-2);
 		width: 100%;
 		height: 100%;
 	}
@@ -486,7 +486,7 @@
 		max-width: 150px;
 	}
 	.lbl {
-		font-size: 11px;
+		font-size: var(--text-label);
 		font-weight: 700;
 		letter-spacing: 0.06em;
 		text-transform: uppercase;
@@ -504,7 +504,7 @@
 		border-radius: 9px;
 		background: #ffc46b;
 		color: #1a0f05;
-		font-size: 12px;
+		font-size: var(--text-small);
 		font-weight: 600;
 		cursor: pointer;
 	}
@@ -513,7 +513,7 @@
 		flex: none;
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: var(--space-2);
 		min-height: 0;
 		overflow: hidden;
 	}
@@ -525,18 +525,18 @@
 	.two .thumbs {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	.areas {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 4px;
+		gap: var(--space-1);
 	}
 	.areas button {
 		height: 26px;
 		padding: 0 10px;
 		border: 0;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: color-mix(in srgb, var(--ink) 6%, transparent);
 		color: var(--ink-muted);
 		font-size: 11.5px;
@@ -557,13 +557,13 @@
 		flex: none;
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: var(--space-2);
 		min-width: 0;
 	}
 	.th {
 		display: flex;
 		align-items: center;
-		gap: 12px;
+		gap: var(--space-3);
 		min-width: 0;
 	}
 	.th .cn {
@@ -574,9 +574,9 @@
 	}
 	.filt {
 		display: flex;
-		gap: 4px;
+		gap: var(--space-1);
 		padding: 3px;
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		background: color-mix(in srgb, var(--ink) 5%, transparent);
 	}
 	.filt button {
@@ -586,7 +586,7 @@
 		border-radius: 8px;
 		background: transparent;
 		color: var(--ink-muted);
-		font-size: 12px;
+		font-size: var(--text-small);
 		font-weight: 600;
 		cursor: pointer;
 	}
@@ -604,7 +604,7 @@
 	.pager {
 		flex: none;
 		display: flex;
-		gap: 4px;
+		gap: var(--space-1);
 		margin-left: auto;
 	}
 	.pager button {
@@ -656,7 +656,7 @@
 	.et {
 		display: block;
 		padding: 6px 9px 7px;
-		font-size: 12px;
+		font-size: var(--text-small);
 		font-weight: 600;
 		white-space: nowrap;
 		overflow: hidden;
@@ -665,14 +665,14 @@
 	.et small {
 		display: block;
 		margin-top: 1px;
-		font-size: 11px;
+		font-size: var(--text-label);
 		font-weight: 500;
 		color: var(--ink-muted);
 	}
 	@media (max-height: 760px) {
 		.wall {
 			gap: 10px;
-			padding-top: 12px;
+			padding-top: var(--space-3);
 		}
 		h1 {
 			font-size: 26px;

@@ -560,7 +560,7 @@ small { color: var(--ink-muted); }`;
 		border: 1px solid var(--line);
 		background: var(--surface);
 		color: var(--ink);
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 	}
 	.tabs button[aria-selected='true'],
@@ -652,7 +652,7 @@ small { color: var(--ink-muted); }`;
 		padding: 12px;
 		border-radius: 12px;
 		background: var(--surface-2);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.check {
 		display: flex;
@@ -665,7 +665,7 @@ small { color: var(--ink-muted); }`;
 	}
 	.quiet {
 		margin: 0;
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
 	.small {

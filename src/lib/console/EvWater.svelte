@@ -230,7 +230,7 @@
 		grid-template-areas:
 			'pipe name'
 			'word btn';
-		gap: 6px 12px;
+		gap: 6px var(--space-3);
 		align-items: center;
 	}
 	:global(.ev.phone) .pipe {
@@ -242,7 +242,7 @@
 	}
 	:global(.ev.phone) .word {
 		grid-area: word;
-		font-size: 14px;
+		font-size: var(--text-body);
 	}
 	:global(.ev.phone) .rbtn {
 		grid-area: btn;

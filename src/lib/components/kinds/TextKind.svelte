@@ -23,7 +23,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
-		padding: 14px 16px;
+		padding: 14px var(--space-4);
 		border: 1px solid var(--card-line);
 		border-radius: var(--radius);
 		background: var(--surface);
@@ -31,7 +31,7 @@
 	}
 	h3 {
 		margin: 0;
-		font-size: 14px;
+		font-size: var(--text-body);
 	}
 	p {
 		margin: 0;

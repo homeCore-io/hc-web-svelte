@@ -349,7 +349,7 @@
 		gap: 2px;
 		margin-left: -4px;
 		color: var(--ink-muted);
-		font-size: 14px;
+		font-size: var(--text-body);
 		font-weight: 600;
 		text-decoration: none;
 	}
@@ -366,7 +366,7 @@
 	}
 	/* Above Home's title in the room field: the day, and the house's mode (mockup A). */
 	.kicker {
-		font-size: 11px;
+		font-size: var(--text-label);
 		font-weight: 700;
 		letter-spacing: 0.14em;
 		text-transform: uppercase;
@@ -385,7 +385,7 @@
 	}
 	h1 {
 		margin: 0;
-		font-size: 28px;
+		font-size: var(--text-title);
 		font-weight: 700;
 		letter-spacing: -0.01em;
 	}
@@ -410,10 +410,10 @@
 		min-width: 18px;
 		height: 18px;
 		padding: 0 5px;
-		border-radius: 9px;
+		border-radius: var(--r-m);
 		background: var(--alert);
 		color: var(--alert-ink);
-		font-size: 11px;
+		font-size: var(--text-label);
 		font-weight: 700;
 		line-height: 18px;
 		text-align: center;
@@ -438,7 +438,7 @@
 	}
 	.trouble {
 		margin: 0 0 var(--space-3);
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--alert);
 	}
 	/* Edit mode's frame: the household's page never looks like one's own (N6). */
@@ -474,7 +474,7 @@
 		gap: 3px;
 		text-decoration: none;
 		color: var(--ink-muted);
-		font-size: 11px;
+		font-size: var(--text-label);
 		font-weight: 600;
 		min-width: 0;
 	}
@@ -622,7 +622,7 @@
 	.top {
 		display: flex;
 		align-items: center;
-		gap: 4px;
+		gap: var(--space-1);
 	}
 	.fold {
 		display: none;
@@ -633,7 +633,7 @@
 		height: 36px;
 		margin-bottom: var(--space-3);
 		border: none;
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		background: none;
 		color: var(--ink-muted);
 	}
@@ -658,7 +658,7 @@
 		gap: var(--space-3);
 		height: 34px;
 		padding: 0 10px;
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		text-decoration: none;
 		font-weight: 600;
 		color: var(--ink-muted);
@@ -672,8 +672,8 @@
 		gap: 1px;
 	}
 	.rooms .section-label {
-		margin: 0 10px 4px;
-		font-size: 11px;
+		margin: 0 10px var(--space-1);
+		font-size: var(--text-label);
 	}
 	.room {
 		display: flex;

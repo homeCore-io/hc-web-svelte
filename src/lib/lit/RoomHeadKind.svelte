@@ -166,9 +166,9 @@
 		display: flex;
 		flex-direction: column;
 		justify-content: space-between;
-		gap: 16px;
+		gap: var(--space-4);
 		min-height: 132px;
-		padding: 20px 22px 16px;
+		padding: var(--space-5) 22px var(--space-4);
 		box-sizing: border-box;
 		border-radius: 24px;
 		border: 1px solid var(--line);
@@ -187,7 +187,7 @@
 	}
 	.hero.plain {
 		min-height: 0;
-		padding: 4px 2px 0;
+		padding: var(--space-1) 2px 0;
 		border-color: transparent;
 		background: transparent !important;
 	}
@@ -195,7 +195,7 @@
 		display: flex;
 		justify-content: space-between;
 		align-items: flex-start;
-		gap: 16px;
+		gap: var(--space-4);
 		flex-wrap: wrap;
 	}
 	h1 {
@@ -222,19 +222,19 @@
 	.chips {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	.chip {
 		display: inline-flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-2);
 		height: 36px;
 		padding: 0 14px;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		border: 1px solid var(--line);
 		background: color-mix(in srgb, var(--bg) 55%, transparent);
 		color: var(--ink);
-		font-size: 14px;
+		font-size: var(--text-body);
 		font-weight: 600;
 	}
 	.chip.bad {
@@ -244,7 +244,7 @@
 	.dot {
 		width: 8px;
 		height: 8px;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: var(--line);
 	}
 	.dot.warm {
@@ -256,8 +256,8 @@
 	@media (max-width: 599px) {
 		.hero {
 			min-height: 120px;
-			padding: 16px 16px 14px;
-			gap: 12px;
+			padding: var(--space-4) var(--space-4) 14px;
+			gap: var(--space-3);
 			border-radius: var(--feel-box-radius);
 		}
 		h1 {

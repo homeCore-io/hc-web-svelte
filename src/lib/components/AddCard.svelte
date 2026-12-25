@@ -397,42 +397,42 @@
 	}
 	.top h2 {
 		margin: 0;
-		font-size: 20px;
+		font-size: var(--text-section);
 		font-weight: 700;
 	}
 	.done {
 		height: 36px;
-		padding: 0 16px;
+		padding: 0 var(--space-4);
 		border: none;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: var(--accent);
 		color: var(--accent-ink);
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 700;
 	}
 	.where {
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
-		margin: 6px 12px 0;
-		padding: 12px;
-		border-radius: 14px;
+		gap: var(--space-2);
+		margin: 6px var(--space-3) 0;
+		padding: var(--space-3);
+		border-radius: var(--radius);
 		background: var(--surface-2);
 	}
 	.where-title {
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 700;
 	}
 	.pick {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	.pick label {
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
-		font-size: 12px;
+		gap: var(--space-1);
+		font-size: var(--text-small);
 		color: var(--ink-muted);
 	}
 	.pick select {
@@ -440,23 +440,23 @@
 		min-width: 0;
 		padding: 0 10px;
 		border: 1px solid var(--line);
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		background: var(--surface);
 		color: var(--ink);
 		font: inherit;
-		font-size: 14px;
+		font-size: var(--text-body);
 	}
 	.where-note {
-		font-size: 12px;
+		font-size: var(--text-small);
 		color: var(--ink-muted);
 	}
 	/* On a phone the list needs the room; the + on the page say the rest. */
 	@media (max-width: 899px) {
 		.top {
-			padding: 10px 12px 4px 16px;
+			padding: 10px var(--space-3) var(--space-1) var(--space-4);
 		}
 		.where {
-			padding: 8px 10px;
+			padding: var(--space-2) 10px;
 			gap: 6px;
 		}
 		.where-title,
@@ -470,7 +470,7 @@
 	.tabs {
 		display: flex;
 		gap: 2px;
-		margin: 8px 12px 0;
+		margin: var(--space-2) var(--space-3) 0;
 		padding: 3px;
 		border-radius: 12px;
 		background: var(--surface-2);
@@ -479,10 +479,10 @@
 		flex: 1;
 		height: 36px;
 		border: none;
-		border-radius: 9px;
+		border-radius: var(--r-m);
 		background: transparent;
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 	}
 	.tabs button[aria-selected='true'] {
@@ -494,7 +494,7 @@
 		display: flex;
 		align-items: center;
 		gap: 10px;
-		padding: 0 16px;
+		padding: 0 var(--space-4);
 		height: 56px;
 		color: var(--ink-muted);
 		flex: none;
@@ -520,7 +520,7 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 6px;
-		padding: 0 12px 12px;
+		padding: 0 var(--space-3) var(--space-3);
 		flex: none;
 	}
 	.chip {
@@ -529,17 +529,17 @@
 		align-items: center;
 		gap: 6px;
 		height: 34px;
-		padding: 0 12px;
+		padding: 0 var(--space-3);
 		border: 1px solid var(--line);
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: var(--surface);
 		color: var(--ink);
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 	}
 	.chip .n {
 		font-family: var(--font-num);
-		font-size: 11px;
+		font-size: var(--text-label);
 		font-weight: 500;
 		color: var(--ink-muted);
 	}
@@ -564,9 +564,9 @@
 		top: 0;
 		z-index: 1;
 		margin: 0;
-		padding: 12px 12px 4px;
+		padding: var(--space-3) var(--space-3) var(--space-1);
 		background: var(--sheet);
-		font-size: 11px;
+		font-size: var(--text-label);
 		font-weight: 700;
 		letter-spacing: 0.09em;
 		text-transform: uppercase;
@@ -581,11 +581,11 @@
 		width: 100%;
 		display: flex;
 		align-items: center;
-		gap: 12px;
+		gap: var(--space-3);
 		min-height: var(--target);
 		padding: 6px 10px;
 		border: none;
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		background: none;
 		text-align: left;
 	}
@@ -598,7 +598,7 @@
 		place-items: center;
 		width: 30px;
 		height: 30px;
-		border-radius: 9px;
+		border-radius: var(--r-m);
 		background: var(--nav-on);
 		color: var(--ink-muted);
 	}
@@ -611,7 +611,7 @@
 		flex-direction: row;
 		align-items: baseline;
 		justify-content: space-between;
-		gap: 12px;
+		gap: var(--space-3);
 	}
 	.title {
 		min-width: 0;
@@ -623,7 +623,7 @@
 	.detail {
 		flex: none;
 		color: var(--ink-muted);
-		font-size: 12.5px;
+		font-size: var(--text-small);
 	}
 	/* Always there, so it's plain what a tap does. */
 	.plus {
@@ -631,11 +631,11 @@
 		display: flex;
 		align-items: center;
 		height: 30px;
-		padding: 0 12px;
+		padding: 0 var(--space-3);
 		border: 1px solid var(--accent);
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		color: var(--accent);
-		font-size: 12px;
+		font-size: var(--text-small);
 		font-weight: 700;
 	}
 	.row:hover .plus,
@@ -656,13 +656,13 @@
 	.cards {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-		gap: 8px;
+		gap: var(--space-2);
 		padding: 6px;
 	}
 	.pcard {
 		display: flex;
 		gap: 10px;
-		padding: 12px;
+		padding: var(--space-3);
 		border: 1px solid var(--card-line);
 		border-radius: var(--radius);
 		background: var(--surface);
@@ -679,17 +679,17 @@
 	}
 	.words small {
 		color: var(--ink-muted);
-		font-size: 12.5px;
+		font-size: var(--text-small);
 		line-height: 1.35;
 	}
 	.words em {
 		align-self: flex-start;
-		margin-top: 4px;
+		margin-top: var(--space-1);
 		padding: 1px 6px;
-		border-radius: 6px;
+		border-radius: var(--r-s);
 		background: var(--lit-bg);
 		color: var(--lit-ink);
-		font-size: 11px;
+		font-size: var(--text-label);
 		font-style: normal;
 	}
 	/* On a phone the name gets the width; what it is goes under it. */
@@ -701,7 +701,7 @@
 	}
 	.none {
 		margin: 0;
-		padding: 14px 12px;
+		padding: 14px var(--space-3);
 		color: var(--ink-muted);
 	}
 </style>

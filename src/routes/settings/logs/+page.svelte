@@ -9,19 +9,28 @@
 -->
 <script lang="ts">
 	import { page } from '$app/state';
+	import Info from '@lucide/svelte/icons/info';
+	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+	import CircleX from '@lucide/svelte/icons/circle-x';
+	import Bug from '@lucide/svelte/icons/bug';
+	import Ellipsis from '@lucide/svelte/icons/ellipsis';
+	import Pause from '@lucide/svelte/icons/pause';
+	import Play from '@lucide/svelte/icons/play';
+	import type { Component } from 'svelte';
+	import SettingsPage from '#lib/components/SettingsPage.svelte';
+	import { clock } from '#lib/clock.svelte.js';
 	import { notAdmin } from '#lib/refusals.js';
 	import { timeOf } from '#lib/when.js';
 	import { onMount } from 'svelte';
 	import { session } from '#lib/me.svelte.js';
 	import { heading } from '#lib/heading.svelte.js';
-	import { wide } from '#lib/wide.svelte.js';
 	import { LOG_LEVELS, atLeast, detailOf, sourceOf, type LogLine } from '#lib/system.js';
 	import { loadLogs } from '#lib/systemAdmin.js';
 
 	// Back to System when opened from it; otherwise to Settings, which lists it too.
 	$effect(() =>
 		heading.show(
-			'Logs',
+			null,
 			page.url.searchParams.get('from') === 'system'
 				? { href: '/settings/system', label: 'System' }
 				: { href: '/settings', label: 'Settings' }
@@ -133,38 +142,137 @@
 			.slice(0, 400);
 	});
 	const at = (ts: string) => timeOf(ts, true);
+	const ICON: Record<string, Component> = {
+		error: CircleX,
+		warn: TriangleAlert,
+		info: Info,
+		debug: Bug,
+		trace: Ellipsis
+	};
+	const WORD: Record<string, string> = {
+		error: 'Error',
+		warn: 'Warning',
+		info: 'Info',
+		debug: 'Detail',
+		trace: 'Trace'
+	};
+	// How many lines each choice would show, of what's held.
+	const tally = $derived.by(() => {
+		const n: Record<string, number> = {};
+		for (const l of LOG_LEVELS) n[l.id] = 0;
+		for (const line of lines)
+			for (const l of LOG_LEVELS) if (atLeast(line.level, l.id)) n[l.id] = (n[l.id] ?? 0) + 1;
+		return n;
+	});
+
+	// ---- the last half hour, a bar a minute; only as far back as what's held ----
+	const SPAN = 30;
+	const chart = $derived.by(() => {
+		const end = Math.floor(clock.now / 60000);
+		const minuteOf = (l: LogLine) => Math.floor(Date.parse(l.timestamp) / 60000);
+		const oldest = lines.length ? minuteOf(lines[0]!) : end;
+		const n = Math.min(SPAN, Math.max(10, end - oldest + 1));
+		const bars = Array.from({ length: n }, () => ({ all: 0, warn: 0, bad: 0 }));
+		for (const l of lines) {
+			const i = n - 1 - (end - minuteOf(l));
+			if (i < 0 || i >= n) continue;
+			const lv = l.level.toLowerCase();
+			bars[i]!.all += 1;
+			if (lv === 'warn') bars[i]!.warn += 1;
+			if (lv === 'error') bars[i]!.bad += 1;
+		}
+		return {
+			bars,
+			n,
+			top: Math.max(1, ...bars.map((b) => b.all)),
+			total: bars.reduce((sum, b) => sum + b.all, 0),
+			warn: bars.reduce((sum, b) => sum + b.warn, 0),
+			bad: bars.reduce((sum, b) => sum + b.bad, 0),
+			from: (end - n + 1) * 60000
+		};
+	});
+	const facts = $derived(
+		`From homeCore and its plugins, newest first · ${
+			paused
+				? `paused${held.length ? `, ${held.length} new` : ''}`
+				: failed
+					? 'not answering'
+					: streaming
+						? 'live'
+						: 'asked every 2 s'
+		}`
+	);
 </script>
 
 {#if !session.isAdmin}
 	<p class="quiet">{notAdmin('Logs are for the house’s admins.', 'read the logs')}</p>
 {:else}
-	<div class="page">
-		<div class="tools">
-			<span class="live" class:paused
-				>{paused
-					? `Paused${held.length ? ` · ${held.length} new` : ''}`
-					: failed
-						? 'Not answering'
-						: streaming
-							? 'Live'
-							: 'Every 2 s'}</span
-			>
+	<SettingsPage title="Logs" {facts}>
+		{#snippet actions()}
+			<button type="button" class="hc-btn" onclick={() => (paused = !paused)}>
+				{#if paused}<Play size={15} aria-hidden="true" />Resume{held.length
+						? ` · ${held.length} new`
+						: ''}{:else}<Pause size={15} aria-hidden="true" />Pause{/if}
+			</button>
+		{/snippet}
+
+		<section class="hc-panel">
+			<div class="hc-panel-head">
+				<h2 class="hc-eyebrow">The last {chart.n} minutes</h2>
+				<span class="hc-small"
+					>{chart.total === 1 ? 'One line' : `${chart.total} lines`}{chart.bad > 0
+						? ` · ${chart.bad === 1 ? 'one error' : `${chart.bad} errors`}`
+						: ''}{chart.warn > 0
+						? ` · ${chart.warn === 1 ? 'one warning' : `${chart.warn} warnings`}`
+						: ''}</span
+				>
+			</div>
+			<div class="hc-panel-body">
+				<div
+					class="chart"
+					role="img"
+					aria-label={`${chart.total} lines in the last ${chart.n} minutes`}
+				>
+					{#each chart.bars as b, i (i)}
+						<span
+							class:warn={b.warn > 0}
+							class:bad={b.bad > 0}
+							class:none={b.all === 0}
+							style:height={`${b.all === 0 ? 2 : Math.max(8, (b.all / chart.top) * 100)}%`}
+							title={`${timeOf(new Date(chart.from + i * 60000).toISOString())}: ${b.all}`}
+						></span>
+					{/each}
+				</div>
+				<div class="hc-day-ticks">
+					<span>{timeOf(new Date(chart.from).toISOString())}</span>
+					<span>Now</span>
+				</div>
+			</div>
+		</section>
+
+		<div class="hc-toolbar">
 			<div class="chips" role="radiogroup" aria-label="How serious">
 				{#each LOG_LEVELS as l (l.id)}
-					<button role="radio" aria-checked={min === l.id} onclick={() => (min = l.id)}
-						>{l.label}</button
+					<button
+						type="button"
+						class="hc-chip"
+						class:on={min === l.id}
+						role="radio"
+						aria-checked={min === l.id}
+						onclick={() => (min = l.id)}>{l.label} <span class="n">{tally[l.id] ?? 0}</span></button
 					>
 				{/each}
 			</div>
-			<label class="from"
+			<span class="grow"></span>
+			<label class="pick"
 				>From
-				<select bind:value={from}>
-					<option value="">everything</option>
-					{#each sources as s (s)}<option value={s}>{s}</option>{/each}
+				<select class="hc-select" bind:value={from}>
+					<option value="">Everything</option>
+					{#each sources as src (src)}<option value={src}>{src}</option>{/each}
 				</select>
 			</label>
 			<input
-				class="module"
+				class="hc-input module"
 				type="search"
 				placeholder="Module, e.g. hc_core::engine"
 				aria-label="Module"
@@ -176,203 +284,199 @@
 					></option>{/each}
 			</datalist>
 			<input
+				class="hc-input find"
 				type="search"
 				placeholder="Search the log"
 				aria-label="Search the log"
 				bind:value={query}
 			/>
-			<button class="plain" onclick={() => (paused = !paused)}>{paused ? 'Resume' : 'Pause'}</button
-			>
 		</div>
-		{#if failed}<p class="note bad" role="alert">{failed}</p>{/if}
-
-		{#if shown.length === 0}
-			<p class="empty">{lines.length ? 'Nothing matches.' : 'Nothing logged yet.'}</p>
-		{:else}
-			<ol class="log" class:narrow={!wide.current}>
-				{#each shown as { l, i, src } (i)}
-					<li>
-						<button
-							aria-expanded={open === i}
-							onclick={() => (open = open === i ? null : i)}
-							class:on={open === i}
-						>
-							<span class="at">{at(l.timestamp)}</span>
-							<span class="lvl {l.level.toLowerCase()}">{l.level.toLowerCase()}</span>
-							<span class="src">{src}</span>
-							<span class="msg">{l.message}</span>
-						</button>
-						{#if open === i}<div class="detail">{detailOf(l)}</div>{/if}
-					</li>
-				{/each}
-			</ol>
+		{#if failed}
+			<div class="hc-notice bad" role="alert"><span class="hc-notice-text">{failed}</span></div>
 		{/if}
-		<p class="quiet">
+
+		<section class="hc-panel">
+			{#if shown.length === 0}
+				<div class="hc-empty">
+					<strong>{lines.length ? 'Nothing matches' : 'Nothing logged yet'}</strong>
+					{lines.length
+						? 'No held line fits this choice. Try a wider one, such as Everything.'
+						: 'Lines show here as homeCore and its plugins write them.'}
+				</div>
+			{:else}
+				<ol class="hc-list feed">
+					{#each shown as { l, i, src } (i)}
+						{@const lv = l.level.toLowerCase()}
+						{@const Icon = ICON[lv] ?? Info}
+						<li class={`row ${lv}`}>
+							<button
+								type="button"
+								class="hc-item"
+								aria-expanded={open === i}
+								onclick={() => (open = open === i ? null : i)}
+							>
+								<span class="at">{at(l.timestamp)}</span>
+								<span class="hc-item-icon" title={WORD[lv] ?? lv}
+									><Icon size={16} strokeWidth={1.9} aria-hidden="true" /><span class="sr"
+										>{WORD[lv] ?? lv}</span
+									></span
+								>
+								<span class="msg">{l.message}</span>
+								<span class="hc-small src">{src}</span>
+							</button>
+							{#if open === i}<div class="detail">{detailOf(l)}</div>{/if}
+						</li>
+					{/each}
+				</ol>
+			{/if}
+		</section>
+		<p class="hc-small foot">
 			homeCore keeps its last few hundred lines here; older ones are in its log files.
 		</p>
-	</div>
+	</SettingsPage>
 {/if}
 
 <style>
-	.page {
+	.chart {
 		display: flex;
-		flex-direction: column;
-		gap: var(--space-3);
+		align-items: flex-end;
+		gap: 2px;
+		height: 72px;
+		margin-bottom: 6px;
 	}
-	.tools {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-2);
+	.chart span {
+		flex: 1;
+		min-width: 0;
+		border-radius: 2px 2px 0 0;
+		background: var(--state-info);
 	}
-	.live {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		font-weight: 700;
-		color: var(--ink);
+	.chart span.none {
+		background: var(--line);
 	}
-	.live::before {
-		content: '';
-		width: 8px;
-		height: 8px;
-		border-radius: 4px;
-		background: var(--track-on);
+	.chart span.warn {
+		background: var(--state-on);
 	}
-	.live.paused::before {
-		background: var(--ink-muted);
+	.chart span.bad {
+		background: var(--state-bad);
 	}
 	.chips {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 6px;
+		gap: var(--space-2);
 	}
-	.chips button {
-		height: 32px;
-		padding: 0 12px;
-		border-radius: 16px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		font-weight: 600;
-		font-size: 13px;
+	.n {
+		opacity: 0.7;
+		font-variant-numeric: tabular-nums;
 	}
-	.chips button[aria-checked='true'] {
-		background: var(--ink);
-		color: var(--bg);
-		border-color: var(--ink);
-	}
-	.from {
+	.pick {
 		display: flex;
 		align-items: center;
-		gap: 6px;
+		gap: var(--space-2);
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
-	select,
-	input[type='search'] {
-		height: 34px;
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		padding: 0 10px;
+	.module,
+	.find {
+		flex: 1 1 180px;
+		max-width: 260px;
 	}
-	input[type='search'] {
-		flex: 1 1 200px;
-		border-radius: 17px;
-	}
-	.plain {
-		height: 34px;
-		padding: 0 14px;
-		border-radius: 17px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		font-weight: 700;
-	}
-	.log {
+	.feed {
 		list-style: none;
-		margin: 0;
-		padding: 4px 0;
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--card-line);
 	}
-	.log li + li {
-		border-top: 1px solid var(--line);
+	.row + .row {
+		border-top: 1px solid var(--card-line);
 	}
-	.log button {
+	.row > .hc-item {
 		width: 100%;
-		display: grid;
-		grid-template-columns: max-content 44px 120px minmax(0, 1fr);
-		gap: 12px;
-		align-items: baseline;
-		padding: 6px 16px;
-		border: none;
+		flex-wrap: nowrap;
+		align-items: flex-start;
+		min-height: var(--row);
+		border: 0;
 		background: none;
+		color: var(--ink);
+		font: inherit;
 		text-align: left;
+		cursor: pointer;
 	}
-	.log button.on {
-		background: color-mix(in srgb, var(--lit-bg) 50%, var(--surface));
+	.row > .hc-item:hover,
+	.row > .hc-item[aria-expanded='true'] {
+		background: var(--surface-2);
 	}
-	.narrow button {
-		grid-template-columns: auto auto minmax(0, 1fr);
-		gap: 2px 8px;
-		padding: 8px 14px;
-	}
-	.narrow .msg {
-		grid-column: 1 / -1;
-	}
-	.at,
-	.lvl {
+	.at {
+		flex: none;
+		width: 84px;
+		padding-top: 6px;
 		white-space: nowrap;
-		font-family: var(--font-num);
-		font-size: 12.5px;
+		font-variant-numeric: tabular-nums;
+		font-size: var(--text-small);
 		color: var(--ink-muted);
 	}
-	.lvl.warn {
-		color: var(--lit-ink);
-		font-weight: 600;
-	}
-	.lvl.error {
-		color: var(--alert);
-		font-weight: 700;
+	.msg {
+		flex: 1;
+		min-width: 0;
+		padding-top: 5px;
+		font-family: var(--font-num);
+		font-size: var(--text-note);
+		line-height: 20px;
+		overflow-wrap: anywhere;
+		white-space: pre-wrap;
 	}
 	.src {
-		font-size: 13px;
-		color: var(--ink-muted);
+		flex: none;
+		max-width: 160px;
+		padding-top: 6px;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
-	.msg {
-		overflow-wrap: anywhere;
+	.warn :global(.hc-item-icon) {
+		background: var(--state-on-bg);
+		color: var(--state-on-ink);
+	}
+	.error :global(.hc-item-icon) {
+		background: var(--state-bad-bg);
+		color: var(--state-bad-ink);
+	}
+	.debug .msg,
+	.trace .msg {
+		color: var(--ink-muted);
 	}
 	.detail {
-		padding: 2px 16px 10px;
+		padding: 0 var(--space-4) var(--space-3);
 		font-family: var(--font-num);
-		font-size: 12.5px;
+		font-size: 12px;
+		line-height: 18px;
 		color: var(--ink-muted);
 		overflow-wrap: anywhere;
 	}
-	.empty {
-		margin: 0;
-		padding: 14px 16px;
-		border-radius: var(--radius);
-		border: 1px dashed var(--line);
-		color: var(--ink-muted);
+	.sr {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
 	}
-	.note {
+	.foot {
 		margin: 0;
-		padding: var(--space-2) var(--space-3);
-		border-radius: 10px;
-		background: var(--alert-bg);
-		font-weight: 600;
-	}
-	.bad {
-		color: var(--alert);
 	}
 	.quiet {
 		margin: 0;
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
+	}
+	@media (max-width: 700px) {
+		.src {
+			display: none;
+		}
+		.at {
+			width: 72px;
+		}
+		.row > .hc-item {
+			gap: var(--space-2);
+		}
+		.module,
+		.find {
+			max-width: none;
+		}
 	}
 </style>

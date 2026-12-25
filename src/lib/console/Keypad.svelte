@@ -151,8 +151,8 @@
 	.kplate {
 		width: 150px;
 		box-sizing: border-box;
-		padding: 16px 14px;
-		border-radius: 14px;
+		padding: var(--space-4) 14px;
+		border-radius: var(--radius);
 		display: flex;
 		flex-direction: column;
 		gap: 7px;
@@ -177,8 +177,8 @@
 		height: 30px;
 		display: flex;
 		align-items: center;
-		gap: 8px;
-		padding: 0 8px;
+		gap: var(--space-2);
+		padding: 0 var(--space-2);
 		color: #4a4740;
 		font: 600 10.5px var(--font);
 		letter-spacing: 0.02em;
@@ -259,7 +259,7 @@
 		display: grid;
 		grid-template-columns: 1fr 1fr;
 		gap: 6px;
-		margin-top: 4px;
+		margin-top: var(--space-1);
 	}
 	.krock button {
 		height: 24px;

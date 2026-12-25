@@ -36,7 +36,7 @@
 <style>
 	.ptop {
 		position: relative;
-		padding: 10px 16px 0;
+		padding: 10px var(--space-4) 0;
 	}
 	.row {
 		display: flex;
@@ -47,7 +47,7 @@
 		flex: 1;
 		min-width: 0;
 		margin: 0;
-		font-size: 28px;
+		font-size: var(--text-title);
 		font-weight: 800;
 		letter-spacing: -0.02em;
 		line-height: 1.15;

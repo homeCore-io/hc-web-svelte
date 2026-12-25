@@ -113,7 +113,7 @@
 		place-items: center;
 		width: 52px;
 		height: 52px;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		box-shadow: 0 0 0 1px var(--line);
 		color: #e9edf5;
 		background: radial-gradient(circle at 35% 30%, #4a5566, #1f252e 70%);
@@ -143,10 +143,10 @@
 		width: 100%;
 		min-height: 56px;
 		flex-direction: row;
-		gap: 12px;
-		padding: 8px 14px 8px 8px;
+		gap: var(--space-3);
+		padding: var(--space-2) 14px var(--space-2) var(--space-2);
 		box-sizing: border-box;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		border: 1px solid var(--line);
 		background: var(--surface);
 		text-align: left;
@@ -169,7 +169,7 @@
 		text-align: left;
 	}
 	.chip .name {
-		font-size: 14px;
+		font-size: var(--text-body);
 	}
 	.chip .badges {
 		top: 30px;
@@ -198,7 +198,7 @@
 	.badge {
 		width: 20px;
 		height: 20px;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		border: 2px solid var(--bg);
 		background: var(--surface-2) center / 12px no-repeat;
 	}
@@ -216,13 +216,13 @@
 		background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23e9edf5'%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E");
 	}
 	.name {
-		font-size: 12px;
+		font-size: var(--text-small);
 		font-weight: 600;
 		text-align: center;
 		line-height: 1.2;
 	}
 	.does {
-		font-size: 11px;
+		font-size: var(--text-label);
 		color: var(--ink-muted);
 		text-align: center;
 		line-height: 1.3;

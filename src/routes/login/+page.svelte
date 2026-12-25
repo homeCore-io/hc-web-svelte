@@ -32,24 +32,40 @@
 		<h1><Mark size={36} />homeCore</h1>
 		{#if signedIn}
 			<p class="said" role="status">You’re signed in as <strong>{signedIn.username}</strong>.</p>
-			<a class="home" href="/">Go to homeCore</a>
-			<button type="button" class="plain" disabled={busy} onclick={signOut}
+			<a class="hc-btn go large" href="/">Go to homeCore</a>
+			<button type="button" class="hc-btn quiet" disabled={busy} onclick={signOut}
 				>Sign out to sign in as someone else</button
 			>
 		{:else}
 			{#if page.url.searchParams.get('changed')}
 				<p class="said" role="status">Your password is changed. Sign in with the new one.</p>
 			{/if}
-			<label>
-				<span>Username</span>
-				<input bind:value={username} autocomplete="username" autocapitalize="none" required />
+			<label class="hc-field">
+				<span class="hc-label">Username</span>
+				<input
+					class="hc-input"
+					bind:value={username}
+					autocomplete="username"
+					autocapitalize="none"
+					required
+				/>
 			</label>
-			<label>
-				<span>Password</span>
-				<input type="password" bind:value={password} autocomplete="current-password" required />
+			<label class="hc-field">
+				<span class="hc-label">Password</span>
+				<input
+					class="hc-input"
+					type="password"
+					bind:value={password}
+					autocomplete="current-password"
+					required
+				/>
 			</label>
-			{#if error !== null}<p class="error" role="alert">{error}</p>{/if}
-			<button type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+			{#if error !== null}<div class="hc-notice bad" role="alert">
+					<span class="hc-notice-text">{error}</span>
+				</div>{/if}
+			<button type="submit" class="hc-btn go large" disabled={busy}
+				>{busy ? 'Signing in' : 'Sign in'}</button
+			>
 			<a class="display" href="/display">Set this screen up as a display</a>
 		{/if}
 	</form>
@@ -59,7 +75,7 @@
 	.said {
 		margin: 0;
 		color: var(--ink-muted);
-		font-size: 14px;
+		font-size: var(--text-body);
 	}
 	main {
 		min-height: 100dvh;
@@ -83,61 +99,19 @@
 	h1 {
 		display: flex;
 		align-items: center;
-		gap: 12px;
+		gap: var(--space-3);
 		margin: 0 0 var(--space-2);
 		font-size: 24px;
 		font-weight: 700;
 	}
-	label {
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
-		font-weight: 600;
-	}
-	input {
+	/* The sign-in fields are finger-sized everywhere, and 16 px so iOS doesn't zoom. */
+	.hc-input {
 		height: var(--target);
-		padding: 0 var(--space-3);
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		background: var(--bg);
 		font-size: 16px;
-	}
-	button {
-		height: var(--target);
-		border: none;
-		border-radius: 22px;
-		background: var(--accent);
-		color: var(--accent-ink);
-		font-weight: 600;
-		font-size: 15px;
-	}
-	.home {
-		display: grid;
-		place-items: center;
-		height: var(--target);
-		border-radius: 22px;
-		background: var(--accent);
-		color: var(--accent-ink);
-		font-weight: 600;
-		font-size: 15px;
-		text-decoration: none;
-	}
-	button.plain {
-		background: none;
-		color: var(--ink-muted);
-		font-weight: 500;
-		font-size: 14px;
-	}
-	button:disabled {
-		opacity: 0.6;
-	}
-	.error {
-		margin: 0;
-		color: var(--alert);
 	}
 	.display {
 		text-align: center;
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 </style>

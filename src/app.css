@@ -48,6 +48,30 @@
 	--shadow: 0 1px 2px rgba(60, 45, 20, 0.06);
 	--nav-on: #e4ddcd;
 
+	/* The shared scale (design 16): more ink and line steps, and a colour, an
+	   ink and a tint for each state a thing can be in. */
+	--ink-2: #3d434d;
+	--ink-3: #8a8f98;
+	--line-strong: #d3cbbb;
+	--state-good: #2e9a68;
+	--state-good-ink: #1d6b48;
+	--state-good-bg: #e3f3ea;
+	--state-on: var(--track-on);
+	--state-on-ink: var(--lit-ink);
+	--state-on-bg: var(--lit-bg);
+	--state-off: var(--ink-3);
+	--state-off-ink: var(--ink-2);
+	--state-off-bg: var(--surface-2);
+	--state-bad: var(--alert);
+	--state-bad-ink: #b42318;
+	--state-bad-bg: var(--alert-bg);
+	--state-info: #2f7fc1;
+	--state-info-ink: #1b58a3;
+	--state-info-bg: #e4eefa;
+	--state-media: #7a5bd0;
+	--state-media-ink: #5a3aa8;
+	--state-media-bg: #ece6fb;
+
 	/* Type */
 	--font: 'Figtree', system-ui, sans-serif;
 	--font-num: 'IBM Plex Mono', ui-monospace, monospace;
@@ -64,6 +88,25 @@
 	--space-6: 24px;
 	--space-8: 32px;
 	--target: 44px;
+
+	/* The shared scale (design 16): six text sizes, four corners, and the
+	   heights of a control and a row. New work uses these, never a number. */
+	--text-title: 28px;
+	--text-section: 20px;
+	--text-row: 15px;
+	--text-body: 14px;
+	/* Facts under a title and second lines in a row: between body and small. */
+	--text-note: 13px;
+	--text-small: 12px;
+	--text-label: 11px;
+	--r-s: 6px;
+	--r-m: 10px;
+	--r-l: 16px;
+	--r-pill: 999px;
+	--control: 36px;
+	--control-s: 32px;
+	--row: 44px;
+	--row-2: 52px;
 
 	/* Motion */
 	--quick: 150ms;
@@ -110,6 +153,19 @@
 		--scrim: rgba(0, 0, 0, 0.55);
 		--shadow: none;
 		--nav-on: #1e232c;
+		--ink-2: #c3cad4;
+		--ink-3: #6f7887;
+		--line-strong: #353c49;
+		--state-good: #4cc38a;
+		--state-good-ink: #6fd9a4;
+		--state-good-bg: #14291f;
+		--state-bad-ink: #ff9a8e;
+		--state-info: #5aa9e6;
+		--state-info-ink: #8cc4f2;
+		--state-info-bg: #14243a;
+		--state-media: #a98bf0;
+		--state-media-ink: #c3b0f7;
+		--state-media-bg: #241c3d;
 		color-scheme: dark;
 	}
 }
@@ -144,6 +200,19 @@
 	--scrim: rgba(0, 0, 0, 0.55);
 	--shadow: none;
 	--nav-on: #1e232c;
+	--ink-2: #c3cad4;
+	--ink-3: #6f7887;
+	--line-strong: #353c49;
+	--state-good: #4cc38a;
+	--state-good-ink: #6fd9a4;
+	--state-good-bg: #14291f;
+	--state-bad-ink: #ff9a8e;
+	--state-info: #5aa9e6;
+	--state-info-ink: #8cc4f2;
+	--state-info-bg: #14243a;
+	--state-media: #a98bf0;
+	--state-media-ink: #c3b0f7;
+	--state-media-bg: #241c3d;
 	color-scheme: dark;
 }
 
@@ -340,7 +409,7 @@ main#main:focus {
 
 .section-label {
 	margin: 0;
-	font-size: 13px;
+	font-size: var(--text-note);
 	font-weight: 600;
 	letter-spacing: 0.06em;
 	text-transform: uppercase;

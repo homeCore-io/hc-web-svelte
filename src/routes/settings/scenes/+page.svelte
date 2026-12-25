@@ -20,6 +20,10 @@
 	import X from '@lucide/svelte/icons/x';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
+	import Play from '@lucide/svelte/icons/play';
+	import Sparkles from '@lucide/svelte/icons/sparkles';
+	import SettingsPage from '#lib/components/SettingsPage.svelte';
+	import { commands } from '#lib/commands.svelte.js';
 	import ScenesTransfer from '#lib/components/admin/ScenesTransfer.svelte';
 	import { scenes } from '#lib/scenes.svelte.js';
 	import { devices } from '#lib/devices.svelte.js';
@@ -81,6 +85,9 @@
 		{ id: 'run', label: 'Last run' },
 		{ id: 'home', label: 'On Home' }
 	];
+	// No scene has been run since homeCore started: the column would be a row of blanks.
+	const anyRun = $derived(shown.some((r) => r.lastRun || r.copies?.some((c) => c.lastRun)));
+	const columns = $derived(anyRun ? COLUMNS : COLUMNS.filter((c) => c.id !== 'run'));
 	const sortBy = (k: SortKey) =>
 		set({ sort: k === 'name' ? null : k, desc: k === sort && !desc ? '1' : null });
 
@@ -115,6 +122,28 @@
 	let busy = $state(false);
 	let note = $state<string | null>(null);
 	const scenesWord = (n: number) => (n === 1 ? 'One scene' : `${n} scenes`);
+
+	// ---- run one from its row ----
+	const mayRun = $derived(session.mayRunScenes);
+	let running = $state<string | null>(null);
+	async function run(r: SceneRow) {
+		const target = r.refs[0]!;
+		running = r.key;
+		const result = target.startsWith('device:')
+			? await commands.act(target.slice(7), 'activate')
+			: await scenes.run(target.slice(target.indexOf(':') + 1));
+		running = null;
+		note =
+			result === true
+				? `${r.name} ran.`
+				: `${r.name} didn't run${typeof result === 'string' ? `: ${result}` : ''}.`;
+	}
+	const made = $derived(rows.filter((r) => r.core).length);
+	const facts = $derived(
+		devices.loaded
+			? `${rows.length === 1 ? 'One scene' : `${rows.length} scenes`} · ${rows.filter((r) => r.active).length} active now · ${made} made here, ${rows.length - made} from plugins`
+			: undefined
+	);
 
 	async function bulkHome(on: boolean) {
 		const n = selected.length;
@@ -160,14 +189,44 @@
 {/snippet}
 
 {#snippet nowCell(r: SceneRow)}
-	{#if r.active}<span class="act">Active</span>{:else}<span class="muted">{r.now}</span>{/if}
+	{#if r.active}<span class="hc-state on">Active</span>{:else}<span class="muted">{r.now}</span
+		>{/if}
+{/snippet}
+
+{#snippet swatch(r: SceneRow)}
+	<span class="swatch" aria-hidden="true">
+		{#if r.colors}
+			{#each r.colors as c, i (i)}<span style:background={c}></span>{/each}
+		{:else}
+			<Sparkles size={16} />
+		{/if}
+	</span>
+{/snippet}
+
+{#snippet runButton(r: SceneRow)}
+	{#if !r.copies}
+		<button
+			type="button"
+			class="hc-btn small"
+			disabled={!mayRun || running !== null}
+			title={mayRun ? undefined : 'You may look, not run scenes'}
+			aria-label={`Run ${r.name}${r.room ? `, ${r.room.name}` : ''}`}
+			onclick={() => void run(r)}
+			><Play size={14} aria-hidden="true" />{running === r.key ? 'Running' : 'Run'}</button
+		>
+	{/if}
 {/snippet}
 
 {#if !session.can('scenes:write')}
 	<p class="quiet">Scenes are for people who may change the house.</p>
 {:else}
-	<div class="page">
-		<div class="tools">
+	<SettingsPage title="Scenes" {facts}>
+		{#snippet actions()}
+			<a class="hc-btn go" href="/settings/scenes/new"
+				><Plus size={16} aria-hidden="true" />New scene</a
+			>
+		{/snippet}
+		<div class="hc-toolbar">
 			<label class="search">
 				<Search size={18} aria-hidden="true" />
 				<input
@@ -182,20 +241,26 @@
 				{#each CHIPS as c (c.id)}
 					<button
 						type="button"
+						class="hc-chip"
+						class:on={chip === c.id}
 						aria-pressed={chip === c.id}
 						onclick={() => set({ show: c.id === 'all' ? null : c.id })}
 						>{c.label} <span class="n">{tally[c.id]}</span></button
 					>
 				{/each}
 			</div>
+			<span class="grow"></span>
 			<label class="from"
 				>From
-				<select value={from} onchange={(e) => set({ from: e.currentTarget.value })}>
+				<select
+					class="hc-select"
+					value={from}
+					onchange={(e) => set({ from: e.currentTarget.value })}
+				>
 					<option value="">Any</option>
 					{#each byFrom as p (p.id)}<option value={p.id}>{p.label} · {p.count}</option>{/each}
 				</select>
 			</label>
-			<a class="new" href="/settings/scenes/new"><Plus size={16} aria-hidden="true" />New scene</a>
 		</div>
 
 		{#if note}<p class="note" role="status">{note}</p>{/if}
@@ -203,10 +268,16 @@
 		{#if !devices.loaded}
 			<p class="quiet">Loading scenes…</p>
 		{:else if rows.length === 0}
-			<p class="empty">
-				The house has no scenes yet. A scene sets several devices at once (Movie night, Bedtime) and
-				can be run from Scenes or by a rule.
-			</p>
+			<section class="hc-panel">
+				<div class="hc-empty">
+					<strong>No scenes yet</strong>
+					A scene sets several devices at once (Movie night, Bedtime) and can be run from Scenes or by
+					an automation.
+					<a class="hc-btn go" href="/settings/scenes/new"
+						><Plus size={16} aria-hidden="true" />New scene</a
+					>
+				</div>
+			</section>
 		{:else if shown.length === 0}
 			<p class="quiet">
 				No scene matches{query.trim() ? ` “${query.trim()}”` : ' this filter'}.
@@ -220,8 +291,8 @@
 				>
 			</p>
 		{:else if wide.current}
-			<div class="tablewrap">
-				<table aria-label="Scenes" data-wide-only>
+			<div class="hc-panel tablewrap">
+				<table class="hc-data" aria-label="Scenes" data-wide-only>
 					<thead>
 						<tr>
 							<th class="cb"
@@ -236,7 +307,7 @@
 										)}
 								/></th
 							>
-							{#each COLUMNS as c (c.id)}
+							{#each columns as c (c.id)}
 								<th aria-sort={sort === c.id ? (desc ? 'descending' : 'ascending') : undefined}
 									><button type="button" class="sort" onclick={() => sortBy(c.id)}
 										>{c.label}{#if sort === c.id}<span aria-hidden="true">{desc ? ' ▼' : ' ▲'}</span
@@ -244,6 +315,7 @@
 									></th
 								>
 							{/each}
+							<th class="runcol"></th>
 						</tr>
 					</thead>
 					<tbody>
@@ -258,31 +330,38 @@
 										onchange={() => pick(r.refs, !allPicked(r))}
 									/></td
 								>
-								<td class="name">
-									{#if r.copies}
-										<button
-											type="button"
-											class="disc"
-											aria-expanded={!!open[r.key]}
-											onclick={() => flip(r.key)}
-											>{#if open[r.key]}<ChevronDown
-													size={16}
-													aria-hidden="true"
-												/>{:else}<ChevronRight size={16} aria-hidden="true" />{/if}{r.name}</button
-										>
-									{:else}
-										<a href={r.href}>{r.name}</a>
-									{/if}
-								</td>
+								<td class="name"
+									><div class="namecell">
+										{@render swatch(r)}
+										{#if r.copies}
+											<button
+												type="button"
+												class="disc"
+												aria-expanded={!!open[r.key]}
+												onclick={() => flip(r.key)}
+												>{#if open[r.key]}<ChevronDown
+														size={16}
+														aria-hidden="true"
+													/>{:else}<ChevronRight
+														size={16}
+														aria-hidden="true"
+													/>{/if}{r.name}</button
+											>
+										{:else}
+											<a href={r.href}>{r.name}</a>
+										{/if}
+									</div></td
+								>
 								<td class:none={r.noRoom && !r.copies}>{r.roomText}</td>
 								<td class="fromcell"
 									><b>{r.from}</b>{#if r.detail}<span>{r.detail}</span>{/if}</td
 								>
 								<td>{@render nowCell(r)}</td>
-								<td class="muted">{lastRunText(r.lastRun, clock.now)}</td>
+								{#if anyRun}<td class="muted">{lastRunText(r.lastRun, clock.now)}</td>{/if}
 								<td
 									>{#if r.copies}{@render copyCount(r)}{:else}{@render star(r)}{/if}</td
 								>
+								<td class="end">{@render runButton(r)}</td>
 							</tr>
 							{#if r.copies && open[r.key]}
 								{#each r.copies as c (c.key)}
@@ -301,8 +380,9 @@
 											><b>{c.from}</b>{#if c.detail}<span>{c.detail}</span>{/if}</td
 										>
 										<td>{@render nowCell(c)}</td>
-										<td class="muted">{lastRunText(c.lastRun, clock.now)}</td>
+										{#if anyRun}<td class="muted">{lastRunText(c.lastRun, clock.now)}</td>{/if}
 										<td>{@render star(c)}</td>
+										<td class="end">{@render runButton(c)}</td>
 									</tr>
 								{/each}
 							{/if}
@@ -324,8 +404,8 @@
 								<span class="text">
 									<span class="nm">{r.name}</span>
 									<span class="sub"
-										>{r.roomText} · {r.from}{r.active ? ' · ' : ''}{#if r.active}<span class="act"
-												>Active</span
+										>{r.roomText} · {r.from}{r.active ? ' · ' : ''}{#if r.active}<span
+												class="hc-state on">Active</span
 											>{/if}</span
 									>
 								</span>
@@ -341,7 +421,7 @@
 									<span class="sub"
 										>{r.roomText} · {r.from}{r.detail ? ` · ${r.detail}` : ''}{r.active
 											? ' · '
-											: ''}{#if r.active}<span class="act">Active</span>{/if}</span
+											: ''}{#if r.active}<span class="hc-state on">Active</span>{/if}</span
 									>
 								</span>
 							</a>
@@ -355,8 +435,8 @@
 									<span class="text">
 										<span class="nm">{c.roomText}</span>
 										<span class="sub"
-											>{c.detail || c.from}{c.active ? ' · ' : ''}{#if c.active}<span class="act"
-													>Active</span
+											>{c.detail || c.from}{c.active ? ' · ' : ''}{#if c.active}<span
+													class="hc-state on">Active</span
 												>{/if}</span
 										>
 									</span>
@@ -377,7 +457,7 @@
 		{/if}
 
 		<ScenesTransfer onadded={() => void scenes.load()} />
-	</div>
+	</SettingsPage>
 
 	{#if selected.length > 0}
 		<div class="bulk" role="region" aria-label="Selected scenes">
@@ -412,29 +492,21 @@
 {/if}
 
 <style>
-	.page {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-3);
-	}
-	.tools {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-2) var(--space-3);
-	}
 	.search {
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
 		flex: 1 1 260px;
-		max-width: 420px;
-		height: 42px;
+		max-width: 320px;
+		height: var(--control);
 		padding: 0 var(--space-3);
-		border-radius: 21px;
+		border-radius: var(--r-m);
 		background: var(--surface);
 		border: 1px solid var(--line);
 		color: var(--ink-muted);
+	}
+	.search:focus-within {
+		border-color: var(--accent);
 	}
 	.search input {
 		flex: 1;
@@ -444,27 +516,12 @@
 		outline: none;
 		color: var(--ink);
 		font: inherit;
+		font-size: var(--text-note);
 	}
 	.chips {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 6px;
-	}
-	.chips button {
-		height: 34px;
-		padding: 0 12px;
-		border-radius: 17px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
-		font-weight: 600;
-		font-size: 13px;
-	}
-	.chips button[aria-pressed='true'] {
-		background: var(--ink);
-		color: var(--bg);
-		border-color: var(--ink);
+		gap: var(--space-2);
 	}
 	.n {
 		opacity: 0.7;
@@ -473,38 +530,46 @@
 	.from {
 		display: flex;
 		align-items: center;
-		gap: 6px;
+		gap: var(--space-2);
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	select {
-		height: 34px;
-		padding: 0 8px;
-		border-radius: 10px;
-		border: 1px solid var(--line);
+		height: var(--control);
+		padding: 0 var(--space-2);
+		border-radius: var(--r-m);
+		border: 1px solid var(--line-strong);
 		background: var(--surface);
 		color: var(--ink);
 		font: inherit;
 	}
-	.new {
+	.swatch {
 		display: inline-flex;
 		align-items: center;
-		gap: 6px;
-		height: 40px;
-		padding: 0 16px;
-		border-radius: 20px;
-		background: var(--accent);
-		color: var(--accent-ink);
-		font-weight: 700;
-		text-decoration: none;
+		justify-content: center;
+		flex: none;
+		width: 56px;
+		height: 32px;
+		border-radius: var(--r-s);
+		border: 1px solid var(--line);
+		background: var(--surface-2);
+		color: var(--ink-3);
+		overflow: hidden;
+	}
+	.swatch span {
+		flex: 1;
+		align-self: stretch;
 	}
 	.note {
 		margin: 0;
 		padding: var(--space-2) var(--space-3);
-		border-radius: 10px;
-		background: var(--lit-bg);
-		color: var(--lit-ink);
-		font-weight: 600;
+		border-radius: var(--r-m);
+		border: 1px solid var(--line);
+		background: var(--surface);
+		font-size: var(--text-note);
+	}
+	.grow {
+		flex: 1;
 	}
 	.quiet,
 	.muted {
@@ -512,7 +577,7 @@
 	}
 	.quiet {
 		margin: 0;
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.quiet .clear {
 		margin-left: 6px;
@@ -523,48 +588,31 @@
 		font: inherit;
 		font-weight: 600;
 	}
-	.empty {
-		margin: 0;
-		padding: var(--space-4);
-		border-radius: var(--radius);
-		border: 1px dashed var(--line);
-		color: var(--ink-muted);
-		line-height: 1.5;
-	}
 
 	/* ---- the table ---- */
 	.tablewrap {
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--card-line);
 		overflow: hidden;
 	}
 	table {
-		width: 100%;
-		border-collapse: collapse;
 		table-layout: fixed;
-		font-size: 14px;
 	}
 	th,
 	td {
-		padding: 6px var(--space-3);
-		text-align: left;
-		vertical-align: middle;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
-	tr + tr td,
-	tbody tr:first-child td {
-		border-top: 1px solid var(--line);
+	.runcol {
+		width: 112px;
 	}
-	th {
-		height: 40px;
-		font-size: 12px;
-		font-weight: 700;
-		color: var(--ink-muted);
-		text-transform: uppercase;
-		letter-spacing: 0.04em;
+	td.end {
+		text-align: right;
+		overflow: visible;
+	}
+	.namecell {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
 	}
 	th.cb,
 	td.cb {
@@ -572,7 +620,10 @@
 		padding-right: 0;
 	}
 	th:nth-child(2) {
-		width: 24%;
+		width: 28%;
+	}
+	th:nth-child(3) {
+		width: 13%;
 	}
 	th:nth-child(4) {
 		width: 22%;
@@ -590,12 +641,13 @@
 		letter-spacing: inherit;
 		text-transform: inherit;
 		cursor: pointer;
+		white-space: nowrap;
 	}
 	.sort:hover {
 		color: var(--ink);
 	}
 	td {
-		height: 44px;
+		height: var(--row-2);
 	}
 	tr.on td {
 		background: var(--nav-on);
@@ -633,7 +685,7 @@
 		background: var(--nav-on);
 	}
 	tr.copy .name {
-		padding-left: 36px;
+		padding-left: calc(var(--space-3) + 68px);
 	}
 	tr.copy .name a {
 		font-weight: 500;
@@ -654,21 +706,6 @@
 		color: var(--ink-muted);
 		overflow: hidden;
 		text-overflow: ellipsis;
-	}
-	.act {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		color: var(--lit-ink);
-		font-weight: 600;
-	}
-	.act::before {
-		content: '';
-		width: 7px;
-		height: 7px;
-		border-radius: 50%;
-		background: var(--accent);
-		box-shadow: 0 0 8px var(--accent);
 	}
 	.star {
 		display: grid;
@@ -751,7 +788,7 @@
 	}
 	.sub {
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;

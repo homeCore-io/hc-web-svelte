@@ -272,7 +272,7 @@
 	}
 	.spill.dotted {
 		border-radius: 999px 0 0 999px;
-		padding-right: 8px;
+		padding-right: var(--space-2);
 	}
 	.more {
 		position: relative;
@@ -282,7 +282,7 @@
 		padding: 0 9px 0 7px;
 		border-radius: 0 999px 999px 0;
 		border-left: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
-		font-size: 14px;
+		font-size: var(--text-body);
 		line-height: 1;
 	}
 	.menu {
@@ -293,7 +293,7 @@
 		display: flex;
 		flex-direction: column;
 		min-width: 180px;
-		padding: 4px;
+		padding: var(--space-1);
 		border-radius: 12px;
 		background: var(--surface);
 		border: 1px solid var(--line);
@@ -317,6 +317,6 @@
 	.trouble {
 		margin: 0 0 10px;
 		color: var(--alert);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 </style>

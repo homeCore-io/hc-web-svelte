@@ -74,7 +74,11 @@
 <Row words={checkPhrase(ctx.house, value)} bind:open {onremove}>
 	<label class="kind">
 		<span>Check</span>
-		<select value={kind} onchange={(e) => onchange(newCheck(e.currentTarget.value as CheckKind))}>
+		<select
+			class="hc-select"
+			value={kind}
+			onchange={(e) => onchange(newCheck(e.currentTarget.value as CheckKind))}
+		>
 			{#each offered as k (k.kind)}<option value={k.kind}>{k.label}</option>{/each}
 		</select>
 	</label>
@@ -83,7 +87,11 @@
 		{#if device}
 			<label class="kind">
 				<span>{displayName(device)}…</span>
-				<select value={now?.key ?? ''} onchange={(e) => setState(e.currentTarget.value)}>
+				<select
+					class="hc-select"
+					value={now?.key ?? ''}
+					onchange={(e) => setState(e.currentTarget.value)}
+				>
 					{#if !state}<option value="" disabled>Choose…</option>{/if}
 					{#each states as s (s.key)}<option value={s.key}>{s.label}</option>{/each}
 				</select>
@@ -148,8 +156,10 @@
 					onremove={() => setInner(inner.filter((_, j) => j !== i))}
 				/>
 			{/each}
-			<button type="button" class="add" onclick={() => setInner([...inner, newCheck('device')])}
-				>+ Another</button
+			<button
+				type="button"
+				class="hc-btn quiet small add"
+				onclick={() => setInner([...inner, newCheck('device')])}>Another</button
 			>
 		</div>
 	{:else if ctx.vocab}
@@ -167,18 +177,6 @@
 		font-weight: 600;
 		color: var(--ink-muted);
 	}
-	select {
-		height: 40px;
-		max-width: 100%;
-		padding: 0 8px;
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
-		font-size: 14px;
-		font-weight: 500;
-	}
 	.inner {
 		flex-basis: 100%;
 		display: flex;
@@ -187,14 +185,5 @@
 	}
 	.add {
 		align-self: flex-start;
-		height: 34px;
-		padding: 0 12px;
-		border-radius: 17px;
-		border: 1px dashed var(--line);
-		background: none;
-		color: var(--ink-muted);
-		font: inherit;
-		font-weight: 600;
-		font-size: 13px;
 	}
 </style>

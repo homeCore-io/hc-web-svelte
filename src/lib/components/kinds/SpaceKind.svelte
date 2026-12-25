@@ -21,6 +21,6 @@
 		border: 1px dashed var(--line);
 		border-radius: var(--radius);
 		color: var(--ink-muted);
-		font-size: 12px;
+		font-size: var(--text-small);
 	}
 </style>

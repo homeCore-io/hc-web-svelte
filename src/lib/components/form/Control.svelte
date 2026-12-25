@@ -544,15 +544,15 @@
 		box-sizing: border-box;
 		min-height: 96px;
 		padding: 10px 12px;
-		border: 1px solid var(--line);
-		border-radius: 10px;
+		border: 1px solid var(--line-strong);
+		border-radius: var(--r-m);
 		background: var(--surface);
 		color: var(--ink);
 		font: inherit;
 		resize: vertical;
 	}
 	.multiline.invalid {
-		border-color: var(--alert);
+		border-color: var(--state-bad);
 	}
 	.map {
 		display: flex;
@@ -575,24 +575,40 @@
 	}
 	input,
 	select {
-		height: 40px;
+		height: var(--control);
 		box-sizing: border-box;
 		max-width: 100%;
-		padding: 0 12px;
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		background: var(--bg);
+		padding: 0 var(--space-3);
+		border-radius: var(--r-m);
+		border: 1px solid var(--line-strong);
+		background: var(--surface);
 		color: var(--ink);
 		font: inherit;
+		font-size: var(--text-body);
 		outline: none;
 	}
-	input:focus,
-	select:focus {
-		border-color: var(--accent);
+	select {
+		appearance: none;
+		padding-right: 30px;
+		background-image:
+			linear-gradient(45deg, transparent 50%, currentColor 50%),
+			linear-gradient(135deg, currentColor 50%, transparent 50%);
+		background-position:
+			calc(100% - 16px) 50%,
+			calc(100% - 11px) 50%;
+		background-size:
+			5px 5px,
+			5px 5px;
+		background-repeat: no-repeat;
+	}
+	input:focus-visible,
+	select:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 1px;
 	}
 	input.invalid,
 	select.invalid {
-		border-color: var(--alert);
+		border-color: var(--state-bad);
 	}
 	input:disabled,
 	select:disabled {
@@ -615,11 +631,11 @@
 	.unit,
 	.default {
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.default {
 		padding: 2px 8px;
-		border-radius: 10px;
+		border-radius: var(--r-s);
 		background: var(--surface-2);
 	}
 	.dots {
@@ -630,15 +646,15 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 4px;
-		height: 34px;
-		padding: 0 12px;
-		border-radius: 17px;
-		border: 1px solid var(--line);
+		height: var(--control-s);
+		padding: 0 var(--space-3);
+		border-radius: var(--r-m);
+		border: 1px solid var(--line-strong);
 		background: var(--surface);
 		color: var(--ink);
 		font: inherit;
 		font-weight: 600;
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.small:disabled {
 		opacity: 0.5;
@@ -653,10 +669,10 @@
 		display: flex;
 		align-items: center;
 		gap: 10px;
-		min-height: 44px;
+		min-height: var(--row);
 		padding: 6px 12px;
 		border: 1px solid transparent;
-		border-radius: 12px;
+		border-radius: var(--r-m);
 		background: transparent;
 		color: var(--ink);
 		font: inherit;
@@ -691,7 +707,7 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 		font-family: var(--font-num);
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
 	.icons {
@@ -703,14 +719,14 @@
 	.icons button {
 		height: 44px;
 		border: 1px solid var(--card-line);
-		border-radius: 12px;
+		border-radius: var(--r-m);
 		background: var(--surface);
 		color: var(--ink);
 		display: flex;
 		align-items: center;
 		justify-content: center;
 		font: inherit;
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 	}
 	.icons button.word {
@@ -724,23 +740,25 @@
 		flex-wrap: wrap;
 		gap: 2px;
 		padding: 3px;
-		border-radius: 12px;
+		border-radius: var(--r-m);
+		border: 1px solid var(--line);
 		background: var(--surface-2);
 	}
 	.segmented button {
-		height: 34px;
-		padding: 0 14px;
+		min-height: calc(var(--control-s) - 4px);
+		padding: 0 var(--space-3);
 		border: none;
-		border-radius: 9px;
+		border-radius: var(--r-s);
 		background: transparent;
-		color: var(--ink-muted);
+		color: var(--ink-2);
 		font: inherit;
+		font-size: var(--text-note);
 		font-weight: 600;
 	}
 	.segmented button[aria-checked='true'] {
 		background: var(--surface);
 		color: var(--ink);
-		box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+		box-shadow: 0 0 0 1px var(--line-strong);
 	}
 	.list {
 		display: flex;
@@ -752,12 +770,13 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 2px;
-		height: 32px;
+		height: var(--control-s);
 		padding: 0 4px 0 12px;
-		border-radius: 16px;
+		border-radius: var(--r-pill);
+		border: 1px solid var(--line);
 		background: var(--surface-2);
 		font-family: var(--font-num);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.chip button {
 		display: flex;
@@ -775,17 +794,17 @@
 		gap: 6px;
 	}
 	.pick {
-		height: 34px;
+		height: var(--control-s);
 		width: auto;
 	}
 	.add input {
-		height: 34px;
+		height: var(--control-s);
 		width: 18ch;
 	}
 	.problem {
 		flex-basis: 100%;
-		color: var(--alert);
-		font-size: 13px;
+		color: var(--state-bad-ink);
+		font-size: var(--text-note);
 	}
 	.table {
 		display: flex;
@@ -803,7 +822,7 @@
 		margin: 0;
 		padding: var(--space-3);
 		border: 1px solid var(--line);
-		border-radius: 12px;
+		border-radius: var(--r-m);
 	}
 	legend {
 		padding: 0 6px;
@@ -814,7 +833,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 4px;
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
 	.cell.wide {
@@ -828,13 +847,13 @@
 	.row > .remove {
 		grid-column: 1 / -1;
 		justify-self: end;
-		color: var(--alert);
+		color: var(--state-bad-ink);
 	}
 	.group {
 		margin: 8px 0 2px;
-		font-size: 12px;
-		font-weight: 700;
-		letter-spacing: 0.04em;
+		font-size: var(--text-label);
+		font-weight: 600;
+		letter-spacing: 0.08em;
 		text-transform: uppercase;
 		color: var(--ink-muted);
 	}

@@ -197,7 +197,7 @@
 	.range {
 		position: relative;
 		height: 10px;
-		margin: 4px 0;
+		margin: var(--space-1) 0;
 		border-radius: 5px;
 		background: linear-gradient(90deg, #3a8cff, #9fe4ff 50%, #ffb35c);
 	}
@@ -219,7 +219,7 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 4px 8px;
+		gap: var(--space-1) var(--space-2);
 		font-size: 12.5px;
 		color: var(--ink);
 	}
@@ -284,7 +284,7 @@
 		letter-spacing: 0.06em;
 		text-transform: uppercase;
 		padding: 2px 6px;
-		border-radius: 6px;
+		border-radius: var(--r-s);
 		background: color-mix(in srgb, var(--ink) 10%, transparent);
 		color: color-mix(in srgb, var(--ink) 85%, transparent);
 	}
@@ -294,7 +294,7 @@
 	}
 	.batts {
 		display: grid;
-		column-gap: 24px;
+		column-gap: var(--space-6);
 		width: calc(220px + 40px * var(--k, 1));
 	}
 	.batts.two {
@@ -304,7 +304,7 @@
 	.batt {
 		display: flex;
 		align-items: center;
-		gap: 12px;
+		gap: var(--space-3);
 		padding: calc(3px + 3px * var(--k, 1)) 0;
 		border: 0;
 		background: none;

@@ -132,7 +132,7 @@
 		opacity: 0.5;
 	}
 	.note {
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
 	.note.bad {

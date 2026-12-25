@@ -81,7 +81,7 @@
 	}
 	h2 {
 		margin: var(--space-3) 0 0;
-		font-size: 12px;
+		font-size: var(--text-small);
 		font-weight: 600;
 		letter-spacing: 0.06em;
 		text-transform: uppercase;
@@ -106,7 +106,7 @@
 		min-height: 52px;
 		padding: 0 var(--space-4);
 		text-decoration: none;
-		font-size: 15px;
+		font-size: var(--text-row);
 		font-weight: 600;
 		color: var(--ink);
 	}

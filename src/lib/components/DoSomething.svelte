@@ -146,10 +146,10 @@
 	header {
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
+		gap: var(--space-1);
 	}
 	.over {
-		font-size: 12px;
+		font-size: var(--text-small);
 		font-weight: 600;
 		letter-spacing: 0.04em;
 		text-transform: uppercase;
@@ -170,7 +170,7 @@
 		gap: 6px;
 	}
 	legend {
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 		margin-bottom: 6px;
 	}
@@ -195,30 +195,30 @@
 		gap: 1px;
 	}
 	.name {
-		font-size: 15px;
+		font-size: var(--text-row);
 	}
 	.help {
-		font-size: 12px;
+		font-size: var(--text-small);
 		color: var(--ink-muted);
 	}
 	.seg {
 		display: flex;
 		gap: 6px;
-		padding: 4px;
+		padding: var(--space-1);
 		border-radius: 12px;
 		background: var(--surface-2);
 	}
 	.seg button {
 		flex: 1;
 		min-height: 40px;
-		padding: 0 8px;
+		padding: 0 var(--space-2);
 		border: none;
-		border-radius: 9px;
+		border-radius: var(--r-m);
 		background: transparent;
 		color: var(--ink-muted);
 		font: inherit;
 		font-weight: 600;
-		font-size: 14px;
+		font-size: var(--text-body);
 		line-height: 1.2;
 		cursor: pointer;
 	}
@@ -230,15 +230,15 @@
 	.mins {
 		display: flex;
 		align-items: center;
-		gap: 8px;
-		font-size: 14px;
+		gap: var(--space-2);
+		font-size: var(--text-body);
 		color: var(--ink-muted);
 	}
 	.mins input {
 		width: 5em;
 		height: 36px;
-		padding: 0 8px;
-		border-radius: 10px;
+		padding: 0 var(--space-2);
+		border-radius: var(--r-m);
 		border: 1px solid var(--line);
 		background: var(--surface);
 		color: var(--ink);
@@ -246,7 +246,7 @@
 	}
 	.quiet {
 		margin: 0;
-		font-size: 13px;
+		font-size: var(--text-note);
 		line-height: 1.45;
 		color: var(--ink-muted);
 	}
@@ -258,7 +258,7 @@
 	.buttons button {
 		min-height: var(--target);
 		padding: 0 18px;
-		border-radius: 11px;
+		border-radius: var(--radius-chip);
 		font: inherit;
 		font-weight: 600;
 	}

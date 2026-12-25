@@ -74,7 +74,7 @@
 	.row {
 		display: flex;
 		align-items: center;
-		gap: 12px;
+		gap: var(--space-3);
 		min-height: 52px;
 		padding: 6px 14px;
 		box-sizing: border-box;
@@ -94,7 +94,7 @@
 		width: 30px;
 		height: 30px;
 		flex: none;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: var(--surface-2);
 		color: var(--ink-muted);
 	}
@@ -115,14 +115,14 @@
 		text-align: left;
 	}
 	b {
-		font-size: 14px;
+		font-size: var(--text-body);
 		font-weight: 600;
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
 	small {
-		font-size: 12px;
+		font-size: var(--text-small);
 		color: var(--ink-muted);
 	}
 	.alarm small {
@@ -144,7 +144,7 @@
 		flex: none;
 		padding: 0;
 		border: none;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: var(--track-off);
 	}
 	.switch span {
@@ -153,7 +153,7 @@
 		left: 3px;
 		width: 18px;
 		height: 18px;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: #fff;
 		transition: left var(--feel-slow);
 	}

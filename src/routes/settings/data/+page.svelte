@@ -4,9 +4,13 @@
 	brings; rules and scenes on their own; the calendars rules check.
 -->
 <script lang="ts">
-	import { fullDateOf, momentOf, timeOf } from '#lib/when.js';
+	import { momentOf, timeOf } from '#lib/when.js';
 	import { onMount } from 'svelte';
 	import { onReturn } from '#lib/refresh.js';
+	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+	import Download from '@lucide/svelte/icons/download';
+	import SettingsPage from '#lib/components/SettingsPage.svelte';
+	import { backupWeek, diskShares, lowDisk } from '#lib/backupWeek.js';
 	import ScenesTransfer from '#lib/components/admin/ScenesTransfer.svelte';
 	import { session } from '#lib/me.svelte.js';
 	import { clock } from '#lib/clock.svelte.js';
@@ -61,14 +65,58 @@
 	});
 
 	const due = $derived(status ? backupDue(status.last_backup_at, clock.now) : false);
+
 	const lastSaid = $derived(
 		!status
 			? ''
 			: status.last_backup_at
-				? `Last backup: ${fullDateOf(status.last_backup_at)}, ${daysAgo(status.last_backup_at, clock.now)}`
-				: 'No backup is recorded.'
+				? `Last backup ${daysAgo(status.last_backup_at, clock.now)}`
+				: 'No backup is recorded'
 	);
 
+	// ---- the stats, the week and the disk ----
+	const newest = $derived(kept?.backups[0]);
+	const auto = $derived((kept?.every_hours ?? 0) > 0);
+	const week = $derived(
+		kept && auto && kept.backups.length > 0
+			? backupWeek(kept.backups, kept.every_hours, clock.now, Math.min(7, Math.max(1, kept.keep)))
+			: []
+	);
+	const missed = $derived(week.filter((d) => d.missed));
+	// Bars a day, as tall as that day's backup beside the week's largest.
+	const weekMax = $derived(Math.max(1, ...week.map((d) => d.backup?.bytes ?? 0)));
+	const backedToday = $derived(
+		session.isAdmin &&
+			!!status?.last_backup_at &&
+			new Date(status.last_backup_at).toDateString() === new Date(clock.now).toDateString()
+	);
+	const dayName = (t: number, long = false) =>
+		new Date(t).toLocaleDateString(undefined, { weekday: long ? 'long' : 'short' });
+	const missedSaid = $derived(
+		missed.length === 0
+			? ''
+			: missed.length === 1
+				? `No backup on ${dayName(missed[0]!.at, true)}`
+				: `No backup on ${missed.length} days: ${missed.map((d) => dayName(d.at)).join(', ')}`
+	);
+	const disk = $derived(status?.disk ?? null);
+	const shares = $derived(
+		disk && status ? diskShares(disk, status.history_db_bytes, status.backups_bytes ?? 0) : null
+	);
+	const low = $derived(disk ? lowDisk(disk, newest?.bytes ?? 0) : null);
+	const facts = $derived(
+		!session.isAdmin
+			? 'The calendars automations check'
+			: !status
+				? undefined
+				: `${lastSaid}${kept?.every_hours ? ` · homeCore makes one ${everySaid(kept.every_hours)}` : ''}`
+	);
+	/** A fetched calendar not fetched for twice as long as it should be. */
+	const stale = (c: Calendar) =>
+		!!c.source_url &&
+		!!c.refresh_hours &&
+		(c.fetched_at === null ||
+			clock.now - Date.parse(c.fetched_at) > c.refresh_hours * 2 * 3_600_000);
 	// ---- back up ----
 	let backing = $state<string | null>(null);
 	async function backupNow() {
@@ -197,7 +245,7 @@
 		if (!calendars?.some((c) => c.id === name)) return true;
 		return ask({
 			title: `Replace the calendar “${name}”?`,
-			body: 'There’s one by that name already. Its events are replaced by these; rules that check it check the new one.',
+			body: 'There’s one by that name already. Its events are replaced by these; automations that check it check the new one.',
 			go: 'Replace',
 			danger: true
 		});
@@ -228,7 +276,7 @@
 	async function remove(c: Calendar) {
 		const ok = await ask({
 			title: `Delete the calendar “${c.id}”?`,
-			body: 'Rules that check it find nothing in it from now on.',
+			body: 'Automations that check it find nothing in it from now on.',
 			go: 'Delete',
 			danger: true
 		});
@@ -236,11 +284,12 @@
 		const r = await removeCalendar(c.id);
 		calNote = r.ok
 			? r.data.referencing_rules.length
-				? `Removed. These rules still check it: ${r.data.referencing_rules.map((x) => x.rule_name).join(', ')}.`
+				? `Removed. These automations still check it: ${r.data.referencing_rules.map((x) => x.rule_name).join(', ')}.`
 				: 'Removed.'
 			: r.error;
 		await load();
 	}
+	const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
 	const ago = (iso: string | null) => (iso ? daysAgo(iso, clock.now) : 'never');
 	/** A calendar's name as homeCore keeps it: letters, digits, `-` and `_`. */
 	const cleanName = (s: string) => s.replace(/[^A-Za-z0-9_-]/g, '_');
@@ -317,161 +366,227 @@
 {#if !session.isAdmin && !session.can('automations:write')}
 	<p class="quiet">Backups are for the house’s admins.</p>
 {:else}
-	<div class="grid">
-		<!-- Backups are admins'; the calendars rules check, anyone who makes rules. -->
-		{#if session.isAdmin}
-			<section class="card" class:due>
-				<h2>Back up</h2>
-				<p class:bad={due}><strong>{lastSaid}</strong></p>
-				<p class="sub">
-					One file with the house’s state{status ? ` (${size(status.state_db_bytes)})` : ''},
-					history{status ? ` (${size(status.history_db_bytes)})` : ''}, rules, settings and
-					calendars.
-				</p>
-				<button class="go" onclick={backupNow} disabled={backing?.startsWith('Making')}
+	<SettingsPage
+		title="Data and backups"
+		{facts}
+		state={backedToday ? { kind: 'good', word: 'Backed up today' } : undefined}
+	>
+		{#snippet actions()}
+			{#if session.isAdmin}
+				<button class="hc-btn go" onclick={backupNow} disabled={backing?.startsWith('Making')}
 					>Back up now</button
 				>
-				{#if backing}<p class="sub" role="status">{backing}</p>{/if}
-				<p class="sub">
-					This app’s own pages, displays, everyone’s Home and the pictures library are kept apart
-					from homeCore, so
-					<button class="link" onclick={backupApp}>save them too</button>.
-				</p>
-				{#if appBacking}<p class="sub" role="status">{appBacking}</p>{/if}
-				{#if kept?.every_hours}
-					<p class="sub">
-						homeCore also makes one {everySaid(kept.every_hours)}, keeping the newest {kept.keep}
-						on the house<span class="path">{kept.dir ? ` in ${kept.dir}` : ''}</span>.
-						<a href="/settings/configuration?s=backup">Change</a>.
-					</p>
-				{:else if kept}
-					<p class="sub">
-						homeCore doesn’t back itself up on a schedule.
-						<a href="/settings/configuration?s=backup">Set one under Backups</a>.
-					</p>
-				{:else}
-					<p class="sub">homeCore doesn’t back itself up on a schedule.</p>
+			{/if}
+		{/snippet}
+
+		<!-- Backups are admins'; the calendars automations check, anyone who makes them. -->
+		{#if session.isAdmin}
+			{#if backing}
+				<div class="hc-notice" role="status"><span class="hc-notice-text">{backing}</span></div>
+			{/if}
+
+			<div class="hc-stats">
+				<div class="hc-stat" class:bad={due}>
+					<span class="hc-eyebrow">Last backup</span>
+					<span class="hc-stat-value"
+						>{!status
+							? 'Reading'
+							: status.last_backup_at
+								? cap(daysAgo(status.last_backup_at, clock.now))
+								: 'None recorded'}</span
+					>
+					<span class="hc-small"
+						>{status?.last_backup_at
+							? `${timeOf(new Date(status.last_backup_at))}${newest ? ` · ${size(newest.bytes)}` : ''}${due ? ' · back up now' : ''}`
+							: status
+								? 'Back up now'
+								: ''}</span
+					>
+				</div>
+				<div class="hc-stat" class:bad={missed.length > 0}>
+					<span class="hc-eyebrow">Kept</span>
+					<span class="hc-stat-value"
+						>{kept
+							? auto
+								? `${kept.backups.length} of ${kept.keep}`
+								: String(kept.backups.length)
+							: 'None'}</span
+					>
+					<span class="hc-small"
+						>{missedSaid ||
+							(kept?.every_hours
+								? `One ${everySaid(kept.every_hours)}`
+								: 'No schedule; only when asked')}</span
+					>
+				</div>
+				{#if kept?.dir}
+					<div class="hc-stat">
+						<span class="hc-eyebrow">Kept in</span>
+						<span class="hc-stat-value path">{kept.dir}</span>
+						<span class="hc-small">On the house only</span>
+					</div>
+				{/if}
+				{#if disk && shares && status}
+					<div class="hc-stat disk" class:bad={!!low}>
+						<span class="hc-eyebrow">Disk</span>
+						<span class="hc-stat-value"
+							>{size(disk.free_bytes)} free
+							<span class="of">of {size(disk.total_bytes)}</span></span
+						>
+						<div
+							class="bar"
+							role="img"
+							aria-label={`History ${size(status.history_db_bytes)}, backups ${size(status.backups_bytes ?? 0)}, everything else ${size(shares.otherBytes)}, ${size(disk.free_bytes)} free`}
+						>
+							<span class="h" style:width={`${shares.history}%`}></span>
+							<span class="b" style:width={`${shares.backups}%`}></span>
+							<span class="o" style:width={`${shares.other}%`}></span>
+						</div>
+						{#if low}<span class="hc-state bad">{low}</span>{/if}
+						<span class="legend"
+							><span class="k h">History {size(status.history_db_bytes)}</span><span class="k b"
+								>Backups {size(status.backups_bytes ?? 0)}</span
+							><span class="k o">Everything else {size(shares.otherBytes)}</span></span
+						>
+					</div>
+				{/if}
+			</div>
+
+			{#if auto && newest && kept}
+				<div class="hc-notice">
+					<TriangleAlert size={20} aria-hidden="true" />
+					<div class="hc-notice-text">
+						Automatic backups stay on the house
+						<p class="hc-small why">
+							If its disk fails, the house and {kept.backups.length === 1
+								? 'its one backup'
+								: `all ${kept.backups.length} backups`} go together. Only a backup you take by hand is
+							downloaded. Download one now and then, or send copies somewhere else.
+						</p>
+					</div>
+					<button class="hc-btn" onclick={() => fetchKept(newest.name)}
+						><Download size={16} aria-hidden="true" />Download the latest</button
+					>
+				</div>
+			{/if}
+
+			<section class="hc-panel">
+				<div class="hc-panel-head">
+					<h2>Backups on the house</h2>
+					<a class="hc-btn small quiet" href="/settings/configuration?s=backup"
+						>{kept?.every_hours ? 'Change the schedule' : 'Set a schedule'}</a
+					>
+				</div>
+				{#if week.length > 0}
+					<div class="hc-panel-body">
+						<ol class="week" aria-label="The last days of backups">
+							{#each week as d (d.at)}
+								<li class:made={!!d.backup} class:missed={d.missed} class:today={d.today}>
+									<span class="dv"
+										>{d.backup
+											? size(d.backup.bytes)
+											: d.missed
+												? 'Missed'
+												: d.today
+													? 'Not yet'
+													: 'Not kept'}</span
+									>
+									<span class="col" aria-hidden="true"
+										><span
+											class="cell"
+											style:height={d.backup
+												? `${Math.max(12, Math.round((d.backup.bytes / weekMax) * 100))}%`
+												: undefined}
+										></span></span
+									>
+									<span class="dn">{d.today ? 'Today' : dayName(d.at)}</span>
+								</li>
+							{/each}
+						</ol>
+					</div>
 				{/if}
 				{#if kept?.backups.length}
-					<ul class="kept">
-						{#each kept.backups as b (b.name)}
-							<li>
-								<button class="link" onclick={() => fetchKept(b.name)}
-									>{momentOf(b.created_at)}</button
-								>
-								<span class="sub">{size(b.bytes)}</span>
-								<button class="link" disabled={restoring} onclick={() => choseKept(b.name)}
-									>Put back…</button
+					<ul class="hc-list">
+						{#each kept.backups as b, i (b.name)}
+							<li class="hc-item">
+								<div class="hc-item-body">
+									<strong>{momentOf(b.created_at)}</strong>
+									<p class="hc-small name">{b.name}</p>
+								</div>
+								<span class="bytes">{size(b.bytes)}</span>
+								{#if i === 0}<span class="hc-state tag good">Latest</span>{/if}
+								<button class="hc-btn small" onclick={() => fetchKept(b.name)}>Download</button>
+								<button class="hc-btn small" disabled={restoring} onclick={() => choseKept(b.name)}
+									>Put back</button
 								>
 							</li>
 						{/each}
 					</ul>
-					{#if keptNote}<p class="sub" role="status">{keptNote}</p>{/if}
-				{/if}
-			</section>
-
-			<section class="card" id="restore">
-				<h2>Restore</h2>
-				<p class="sub">
-					Put the house back as a backup has it. You’re told what it brings before anything happens.
-				</p>
-				{#if !plan}
-					<!-- Neutral: choosing a file risks nothing; the danger is asked at Restore (#68). -->
-					<label class="plain file"
-						>Choose a backup file…<input
-							type="file"
-							accept=".zip,application/zip"
-							onchange={chose}
-						/></label
-					>
 				{:else}
-					<div class="plan">
-						<strong
-							>A backup from {plan.taken_at
-								? momentOf(plan.taken_at, Date.now(), true)
-								: 'an unknown time'}</strong
-						>
-						<ul>
-							{#each counts as c (c)}<li>{c}</li>{/each}
-						</ul>
-						{#if plan.skipped.length}<span class="sub"
-								>Left out: {plan.skipped.join(', ')} (not for this homeCore).</span
-							>{/if}
-					</div>
-					<div class="acts">
-						<button class="plain" onclick={backupNow}>Back up now first</button>
-						<button class="danger" onclick={putBack} disabled={restoring}>Put it back…</button>
-						<button
-							class="plain"
-							onclick={() => ((plan = null), (file = null))}
-							disabled={restoring}>Cancel</button
-						>
+					<div class="hc-empty">
+						<strong>None kept on the house</strong>
+						{kept?.every_hours
+							? `homeCore makes one ${everySaid(kept.every_hours)} and keeps the newest ${kept.keep}. The first is still to come.`
+							: 'homeCore doesn’t back itself up on a schedule. Back up now saves one to your downloads.'}
 					</div>
 				{/if}
-				{#if restoreNote}<p class="sub" role="status">{restoreNote}</p>{/if}
-				<p class="sub">
-					This app’s pages, Homes and pictures: <label class="link file"
-						>put a saved copy back<input
-							type="file"
-							accept=".tar,application/x-tar,.json,application/json"
-							onchange={choseApp}
-						/></label
-					>
+				{#if keptNote}<p class="hc-small foot" role="status">{keptNote}</p>{/if}
+				<p class="hc-small foot">
+					Each is one file with the house’s state{status
+						? ` (${size(status.state_db_bytes)})`
+						: ''}, history{status ? ` (${size(status.history_db_bytes)})` : ''}, automations,
+					settings and calendars.
 				</p>
-				{#if appNote}<p class="sub" role="status">{appNote}</p>{/if}
-			</section>
-
-			<section class="card">
-				<h2>Rules and scenes, on their own</h2>
-				<p class="sub">
-					As JSON, to keep a copy, move them to another homeCore, or look through them.
-				</p>
-				<ScenesTransfer>
-					<a class="plain" href="/settings/automations">Export or import rules</a>
-				</ScenesTransfer>
 			</section>
 		{/if}
 
-		<section class="card">
-			<h2>Calendars</h2>
-			<p class="sub">
-				Holidays, bin days, school terms. Rules can check whether there’s an event now.
-			</p>
+		<section class="hc-panel">
+			<div class="hc-panel-head">
+				<h2>Calendars</h2>
+				<span class="hc-small"
+					>Holidays, trash days, school terms. Automations can check whether there’s an event now.</span
+				>
+			</div>
 			{#if calendars?.length}
-				<ul class="cals">
+				<ul class="hc-list">
 					{#each calendars as c (c.id)}
-						<li>
-							<span class="text"
-								><strong>{c.id}</strong>
-								<span class="sub"
-									>{c.upcoming_count} coming up of {c.event_count} · {c.source_url
+						<li class="hc-item cal">
+							<div class="hc-item-body">
+								{c.id}
+								{#if stale(c)}<span class="hc-state bad stale">Not fetched lately</span>{/if}
+								<p class="hc-small">
+									{c.upcoming_count} coming up of {c.event_count} · {c.source_url
 										? `fetched ${ago(c.fetched_at)}${'refresh_hours' in c ? `, ${howOften(c)}` : ''}`
-										: 'uploaded'}</span
-								></span
-							>
-							<button
-								class="plain"
-								aria-expanded={showing === c.id}
-								onclick={() => toggleComing(c.id)}
-								>{showing === c.id ? 'Hide' : 'What’s coming'}</button
-							>
-							{#if c.source_url && 'refresh_hours' in c}
-								<button class="plain" disabled={busyCal === c.id} onclick={() => refetch(c)}
-									>{busyCal === c.id ? 'Fetching…' : 'Fetch now'}</button
-								>
+										: 'uploaded'}
+								</p>
+							</div>
+							<div class="acts">
 								<button
-									class="plain"
-									aria-expanded={everyFor === c.id}
-									onclick={() => {
-										everyFor = everyFor === c.id ? null : c.id;
-										every = c.refresh_hours ?? 24;
-									}}>How often…</button
+									class="hc-btn small"
+									aria-expanded={showing === c.id}
+									onclick={() => toggleComing(c.id)}
+									>{showing === c.id ? 'Hide' : 'What’s coming'}</button
 								>
-							{/if}
-							<button class="plain bad" onclick={() => remove(c)}>Delete…</button>
+								{#if c.source_url && 'refresh_hours' in c}
+									<button
+										class="hc-btn small"
+										disabled={busyCal === c.id}
+										onclick={() => refetch(c)}>{busyCal === c.id ? 'Fetching' : 'Fetch now'}</button
+									>
+									<button
+										class="hc-btn small"
+										aria-expanded={everyFor === c.id}
+										onclick={() => {
+											everyFor = everyFor === c.id ? null : c.id;
+											every = c.refresh_hours ?? 24;
+										}}>How often</button
+									>
+								{/if}
+								<button class="hc-btn small quiet danger" onclick={() => remove(c)}>Delete</button>
+							</div>
 						</li>
 						{#if everyFor === c.id}
-							<li class="coming">
+							<li class="hc-item coming">
 								<form
 									class="every"
 									onsubmit={(e) => {
@@ -479,27 +594,30 @@
 										void refetch(c, every > 0 ? every : undefined);
 									}}
 								>
-									<label class="sub refresh"
+									<label class="hc-small refresh"
 										>Fetch it again every <input
+											class="hc-input"
 											type="number"
 											min="0"
 											bind:value={every}
 											aria-label="Hours"
 										/> hours (0 for never)</label
 									>
-									<button class="go" type="submit" disabled={busyCal === c.id}>Save</button>
+									<button class="hc-btn go small" type="submit" disabled={busyCal === c.id}
+										>Save</button
+									>
 								</form>
 							</li>
 						{/if}
 						{#if showing === c.id}
 							{@const list = coming[c.id]}
-							<li class="coming">
+							<li class="hc-item coming">
 								{#if list === undefined}
-									<span class="sub">Reading it…</span>
+									<span class="hc-small">Reading it…</span>
 								{:else if typeof list === 'string'}
-									<span class="sub bad">{list}</span>
+									<span class="hc-state bad">{list}</span>
 								{:else if list.length === 0}
-									<span class="sub">Nothing coming up.</span>
+									<span class="hc-small">Nothing coming up.</span>
 								{:else}
 									<ol>
 										{#each list as e (e.uid + e.start)}
@@ -507,7 +625,7 @@
 										{/each}
 									</ol>
 									{#if list.length >= (shown[c.id] ?? 8) && list.length < c.upcoming_count}
-										<button class="plain" onclick={() => moreComing(c.id)}>More</button>
+										<button class="hc-btn small" onclick={() => moreComing(c.id)}>More</button>
 									{/if}
 								{/if}
 							</li>
@@ -515,120 +633,272 @@
 					{/each}
 				</ul>
 			{:else if calendars}
-				<p class="sub">None yet.</p>
+				<div class="hc-empty">
+					<strong>No calendars yet</strong>
+					Add one by its web address, or upload an .ics file.
+				</div>
 			{/if}
-			<form class="add" onsubmit={add}>
-				<input
-					type="url"
-					bind:value={url}
-					placeholder="A calendar’s web address (.ics)"
-					aria-label="Calendar address"
-					required
-				/>
-				<input
-					bind:value={calName}
-					placeholder="Name (optional, for an upload too)"
-					aria-label="Calendar name"
-				/>
-				<label class="sub refresh"
-					>Fetch again every <input type="number" min="0" bind:value={refresh} aria-label="Hours" /> hours</label
-				>
-				<button class="go" type="submit">Add</button>
-			</form>
-			<label class="link file"
-				>or upload an .ics file<input
-					type="file"
-					accept=".ics,text/calendar"
-					onchange={uploadIcs}
-				/></label
-			>
-			{#if calNote}<p class="sub" role="status">{calNote}</p>{/if}
+			<div class="hc-panel-body stack addcal">
+				<form class="add" onsubmit={add}>
+					<label class="hc-field url">
+						<span class="hc-label">A calendar’s web address (.ics)</span>
+						<input class="hc-input" type="url" bind:value={url} placeholder="https://" required />
+					</label>
+					<label class="hc-field">
+						<span class="hc-label">Name (optional, for an upload too)</span>
+						<input class="hc-input" bind:value={calName} />
+					</label>
+					<label class="hc-field hours">
+						<span class="hc-label">Fetch again every (hours)</span>
+						<input class="hc-input" type="number" min="0" bind:value={refresh} />
+					</label>
+					<button class="hc-btn go" type="submit">Add</button>
+					<label class="hc-btn file"
+						>Upload an .ics file<input
+							type="file"
+							accept=".ics,text/calendar"
+							onchange={uploadIcs}
+						/></label
+					>
+				</form>
+				{#if calNote}<p class="hc-small" role="status">{calNote}</p>{/if}
+			</div>
 		</section>
-	</div>
+
+		{#if session.isAdmin}
+			<section class="hc-panel" id="restore">
+				<div class="hc-panel-head">
+					<h2>Restore</h2>
+				</div>
+				<div class="hc-panel-body stack">
+					<p class="hc-small">
+						Put the house back as a backup has it. You’re told what it brings before anything
+						happens.
+					</p>
+					{#if !plan}
+						<!-- Neutral: choosing a file risks nothing; the danger is asked at Restore (#68). -->
+						<label class="hc-btn file"
+							>Choose a backup file<input
+								type="file"
+								accept=".zip,application/zip"
+								onchange={chose}
+							/></label
+						>
+					{:else}
+						<div class="plan">
+							<strong
+								>A backup from {plan.taken_at
+									? momentOf(plan.taken_at, Date.now(), true)
+									: 'an unknown time'}</strong
+							>
+							<ul>
+								{#each counts as c (c)}<li>{c}</li>{/each}
+							</ul>
+							{#if plan.skipped.length}<span class="hc-small"
+									>Left out: {plan.skipped.join(', ')} (not for this homeCore).</span
+								>{/if}
+						</div>
+						<div class="acts">
+							<button class="hc-btn" onclick={backupNow}>Back up now first</button>
+							<button class="hc-btn danger" onclick={putBack} disabled={restoring}
+								>Put it back</button
+							>
+							<button
+								class="hc-btn quiet"
+								onclick={() => ((plan = null), (file = null))}
+								disabled={restoring}>Cancel</button
+							>
+						</div>
+					{/if}
+					{#if restoreNote}<p class="hc-small" role="status">{restoreNote}</p>{/if}
+				</div>
+			</section>
+
+			<section class="hc-panel">
+				<div class="hc-panel-head">
+					<h2>This app’s pages, Homes and pictures</h2>
+				</div>
+				<div class="hc-panel-body stack">
+					<p class="hc-small">
+						This app’s own pages, displays, everyone’s Home and the pictures library are kept apart
+						from homeCore, so a backup of the house doesn’t hold them. Save them too.
+					</p>
+					<div class="acts">
+						<button class="hc-btn" onclick={backupApp}
+							><Download size={16} aria-hidden="true" />Save a copy</button
+						>
+						<label class="hc-btn file"
+							>Put a saved copy back<input
+								type="file"
+								accept=".tar,application/x-tar,.json,application/json"
+								onchange={choseApp}
+							/></label
+						>
+					</div>
+					{#if appBacking}<p class="hc-small" role="status">{appBacking}</p>{/if}
+					{#if appNote}<p class="hc-small" role="status">{appNote}</p>{/if}
+				</div>
+			</section>
+
+			<section class="hc-panel">
+				<div class="hc-panel-head">
+					<h2>Automations and scenes, on their own</h2>
+				</div>
+				<div class="hc-panel-body stack">
+					<p class="hc-small">
+						As JSON, to keep a copy, move them to another homeCore, or look through them.
+					</p>
+					<ScenesTransfer>
+						<a class="hc-btn" href="/settings/automations">Export or import automations</a>
+					</ScenesTransfer>
+				</div>
+			</section>
+		{/if}
+	</SettingsPage>
 {/if}
 
 <style>
-	.grid {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
-		gap: var(--space-4);
-		align-items: start;
+	.quiet {
+		color: var(--ink-muted);
 	}
-	.card {
+	.path {
+		font-family: var(--font-num);
+		font-size: var(--text-small);
+		line-height: 18px;
+		font-weight: 500;
+		overflow-wrap: anywhere;
+	}
+	.of {
+		font-size: var(--text-small);
+		font-weight: 500;
+		color: var(--ink-muted);
+	}
+	/* The disk: history, backups and the rest in use; what's left is free. */
+	.bar {
+		display: flex;
+		height: 8px;
+		margin: var(--space-1) 0;
+		border-radius: var(--r-pill);
+		overflow: hidden;
+		background: var(--surface-2);
+	}
+	.bar span {
+		min-width: 4px;
+	}
+	.h {
+		--c: var(--state-info);
+	}
+	.b {
+		--c: var(--state-on);
+	}
+	.o {
+		--c: var(--line-strong);
+	}
+	.bar span {
+		background: var(--c);
+	}
+	.legend {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 2px var(--space-3);
+		font-size: var(--text-small);
+		color: var(--ink-muted);
+	}
+	.k::before {
+		content: '';
+		display: inline-block;
+		width: 8px;
+		height: 8px;
+		margin-right: 6px;
+		border-radius: 2px;
+		background: var(--c);
+	}
+	.why {
+		margin: 2px 0 0;
+		font-weight: 500;
+	}
+	/* The week: a cell a day, filled when a backup made that day is kept. */
+	.week {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+		gap: var(--space-2);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.week li {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: var(--space-1);
+		min-width: 0;
+		font-size: var(--text-small);
+		color: var(--ink-muted);
+	}
+	.week .dn,
+	.week .dv {
+		max-width: 100%;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.col {
+		display: flex;
+		align-items: flex-end;
+		justify-content: center;
+		width: 100%;
+		height: 56px;
+	}
+	.cell {
+		width: 100%;
+		max-width: 56px;
+		height: 12px;
+		border-radius: var(--r-s);
+		border: 1px dashed var(--line-strong);
+	}
+	.week .dv,
+	.bytes {
+		font-family: var(--font-num);
+	}
+	.bytes {
+		font-size: var(--text-small);
+		color: var(--ink-muted);
+		white-space: nowrap;
+	}
+	.name {
+		overflow-wrap: anywhere;
+	}
+	.made .cell {
+		border: 1px solid var(--state-good);
+		background: var(--state-good-bg);
+	}
+	.missed .cell {
+		border: 1px solid var(--state-bad);
+		background: var(--state-bad-bg);
+	}
+	.missed .dv {
+		color: var(--state-bad-ink);
+		font-weight: 600;
+	}
+	.today .dn {
+		color: var(--ink);
+		font-weight: 600;
+	}
+	.foot {
+		margin: 0;
+		padding: var(--space-3) var(--space-4);
+		border-top: 1px solid var(--card-line);
+	}
+	.stack {
 		display: flex;
 		flex-direction: column;
 		align-items: flex-start;
-		gap: var(--space-2);
-		padding: var(--space-4);
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--card-line);
+		gap: var(--space-3);
 	}
-	.card.due {
-		background: var(--alert-bg);
-		border-color: var(--alert-line);
-	}
-	h2 {
+	.stack > p {
 		margin: 0;
-		font-size: 18px;
-	}
-	p {
-		margin: 0;
-		line-height: 1.5;
-	}
-	.sub {
-		color: var(--ink-muted);
-		font-size: 13.5px;
-		line-height: 1.5;
-		margin: 0;
-	}
-	.bad {
-		color: var(--alert);
-	}
-	.go,
-	.plain,
-	.danger {
-		min-height: 40px;
-		padding: 0 16px;
-		border-radius: 20px;
-		display: inline-flex;
-		align-items: center;
-		font-weight: 700;
-		text-decoration: none;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-	}
-	.go {
-		border: none;
-		background: var(--accent);
-		color: var(--accent-ink);
-	}
-	.danger {
-		border: none;
-		background: var(--alert);
-		color: var(--alert-ink);
-	}
-	.plain.bad {
-		border-color: var(--alert-line);
-		background: none;
-		color: var(--alert);
-	}
-	.go:disabled,
-	.danger:disabled {
-		opacity: 0.5;
-	}
-	.link {
-		border: none;
-		background: none;
-		padding: 0;
-		color: var(--accent);
-		font-weight: 600;
-		font-size: inherit;
-		cursor: pointer;
 	}
 	.file {
-		position: relative;
 		cursor: pointer;
 	}
 	.file input {
@@ -636,118 +906,104 @@
 		width: 1px;
 		height: 1px;
 		opacity: 0;
+		pointer-events: none;
 	}
 	.file:focus-within {
 		outline: 2px solid var(--accent);
 		outline-offset: 2px;
 	}
 	.plan {
-		align-self: stretch;
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
-		padding: 12px 14px;
-		border-radius: 12px;
+		gap: var(--space-1);
+		align-self: stretch;
+		padding: var(--space-3);
+		border-radius: var(--r-m);
 		background: var(--surface-2);
 	}
 	.plan ul {
 		margin: 0;
-		padding-left: 20px;
+		padding-left: 18px;
+		font-size: var(--text-body);
 	}
 	.acts {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px;
+		gap: var(--space-2);
 	}
-	.cals {
-		align-self: stretch;
-		list-style: none;
-		margin: 0;
-		padding: 0;
+	/* A calendar: its facts keep their room; the buttons go under on a narrow page. */
+	.cal .hc-item-body {
+		flex: 1 1 260px;
 	}
-	.cals li {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		padding: 8px 0;
+	.stale {
+		margin-left: var(--space-2);
+		font-size: var(--text-small);
+		font-weight: 600;
 	}
-	.cals li + li {
-		border-top: 1px solid var(--line);
+	.coming {
+		background: var(--surface-2);
 	}
 	.coming ol {
+		flex: 1 1 100%;
 		margin: 0;
 		padding: 0;
 		list-style: none;
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
-		font-size: 14px;
+		font-size: var(--text-body);
 	}
-	.cals li.coming {
-		display: block;
-		padding: 4px 0 10px 12px;
-		border-top: none;
-		border-left: 2px solid var(--line);
+	.coming ol li {
+		padding: 2px 0;
 	}
 	.day {
 		display: inline-block;
-		min-width: 150px;
+		min-width: 132px;
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-variant-numeric: tabular-nums;
 	}
-	.text {
-		flex: 1;
-		display: flex;
-		flex-direction: column;
-	}
-	.add {
-		align-self: stretch;
+	.every {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px;
 		align-items: center;
-	}
-	.add input:not([type='number']) {
-		flex: 1 1 200px;
-		min-height: 40px;
-		box-sizing: border-box;
-		padding: 0 12px;
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		background: var(--sheet);
+		gap: var(--space-3);
 	}
 	.refresh {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
-		gap: 6px;
+		gap: var(--space-2);
 	}
 	.refresh input {
-		width: 56px;
-		min-height: 34px;
-		border-radius: 8px;
-		border: 1px solid var(--line);
-		background: var(--sheet);
-		padding: 0 6px;
+		width: 84px;
 	}
-	.quiet {
-		margin: 0;
-		color: var(--ink-muted);
-		font-size: 13px;
+	.addcal {
+		border-top: 1px solid var(--card-line);
 	}
-	.kept {
-		margin: 0;
-		padding: 0;
-		list-style: none;
+	.add {
 		display: flex;
-		flex-direction: column;
-		gap: 4px;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		gap: var(--space-3);
+		align-self: stretch;
 	}
-	.kept li {
-		display: flex;
-		gap: var(--space-2);
-		align-items: baseline;
+	.add .hc-field {
+		flex: 1 1 200px;
 	}
-	.path {
-		overflow-wrap: anywhere;
+	.add .url {
+		flex: 2 1 280px;
+	}
+	.add .hours {
+		flex: 0 1 180px;
+	}
+	.hc-panel-head .hc-small {
+		flex: 1 1 240px;
+		text-align: right;
+	}
+	@media (max-width: 700px) {
+		.hc-panel-head .hc-small {
+			text-align: left;
+		}
+		.day {
+			min-width: 0;
+			margin-right: var(--space-2);
+		}
 	}
 </style>

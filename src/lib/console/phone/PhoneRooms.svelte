@@ -45,24 +45,24 @@
 
 <style>
 	.quiet {
-		padding: 16px;
+		padding: var(--space-4);
 		color: var(--ink-muted);
 	}
 	.list {
 		list-style: none;
 		margin: 0;
-		padding: 10px 16px 20px;
+		padding: 10px var(--space-4) var(--space-5);
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	.room {
 		display: flex;
 		align-items: center;
-		gap: 12px;
+		gap: var(--space-3);
 		min-height: 64px;
-		padding: 8px 10px 8px 8px;
-		border-radius: 16px;
+		padding: var(--space-2) 10px var(--space-2) var(--space-2);
+		border-radius: var(--r-l);
 		background: color-mix(in srgb, var(--ink) 4%, transparent);
 		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 5%, transparent);
 		color: var(--ink);
@@ -76,7 +76,7 @@
 		flex: none;
 		width: 76px;
 		height: 48px;
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		overflow: hidden;
 		background: #12141a;
 	}
@@ -93,15 +93,15 @@
 		white-space: nowrap;
 	}
 	.nm b {
-		font-size: 15px;
+		font-size: var(--text-row);
 		font-weight: 700;
 	}
 	.nm small {
 		color: var(--ink-muted);
-		font-size: 12px;
+		font-size: var(--text-small);
 	}
 	.tp {
-		font-size: 15px;
+		font-size: var(--text-row);
 		font-weight: 700;
 	}
 	.dot {

@@ -268,7 +268,7 @@
 		z-index: 5;
 		display: flex;
 		align-items: center;
-		gap: 16px;
+		gap: var(--space-4);
 		min-height: 76px;
 		padding: 10px 18px;
 		margin-top: auto;
@@ -330,7 +330,7 @@
 	.vol {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	.gap {
 		flex: 1 1 0;
@@ -372,7 +372,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 3px;
-		padding-left: 16px;
+		padding-left: var(--space-4);
 		border-left: 1px solid color-mix(in srgb, currentColor 10%, transparent);
 	}
 	.via small {
@@ -389,12 +389,12 @@
 	.via select {
 		height: 28px;
 		max-width: 220px;
-		padding: 0 8px;
+		padding: 0 var(--space-2);
 		border: 0;
 		border-radius: 8px;
 		background: color-mix(in srgb, currentColor 10%, transparent);
 		color: inherit;
-		font-size: 12px;
+		font-size: var(--text-small);
 		font-weight: 500;
 	}
 	.via option,
@@ -430,8 +430,8 @@
 		bottom: calc(var(--tabbar-h, 0px) + 8px);
 		z-index: 15;
 		min-height: 60px;
-		gap: 8px;
-		padding: 0 8px 0 0;
+		gap: var(--space-2);
+		padding: 0 var(--space-2) 0 0;
 		border-radius: 18px;
 		margin: 0;
 	}
@@ -452,7 +452,7 @@
 	.compact .art {
 		width: 42px;
 		height: 42px;
-		border-radius: 10px;
+		border-radius: var(--r-m);
 	}
 	.compact .np {
 		flex: 1;
@@ -464,9 +464,9 @@
 	.dock.sheet {
 		position: static;
 		flex-wrap: wrap;
-		gap: 14px 12px;
+		gap: 14px var(--space-3);
 		min-height: 0;
-		padding: 4px 0 0;
+		padding: var(--space-1) 0 0;
 		background: none;
 		backdrop-filter: none;
 		box-shadow: none;
@@ -499,7 +499,7 @@
 	.sheet .via select {
 		max-width: none;
 		height: 44px;
-		font-size: 14px;
+		font-size: var(--text-body);
 	}
 	.sheet .vol {
 		width: 100%;
@@ -510,7 +510,7 @@
 		.dock {
 			flex-wrap: wrap;
 			gap: 10px 14px;
-			padding: 10px 16px;
+			padding: 10px var(--space-4);
 		}
 		.gap {
 			display: none;
@@ -523,7 +523,7 @@
 			border-left: 0;
 			flex-direction: row;
 			align-items: center;
-			gap: 8px;
+			gap: var(--space-2);
 		}
 	}
 </style>

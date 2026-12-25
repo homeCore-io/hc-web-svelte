@@ -30,6 +30,7 @@
 	import { deleteDevices, patchDevice } from '#lib/deviceAdmin.js';
 	import Chart from '#lib/components/Chart.svelte';
 	import SaveBar from '#lib/components/admin/SaveBar.svelte';
+	import SettingsPage from '#lib/components/SettingsPage.svelte';
 	import DeviceAbout from '#lib/components/DeviceAbout.svelte';
 	import { household } from '#lib/household.svelte.js';
 	import { devicesIn, TABS, tabChoicesOf, type TabId } from '#lib/console/room.js';
@@ -96,7 +97,29 @@
 		}
 		return { href: '/settings/devices', label: 'Devices' };
 	});
-	$effect(() => heading.show(name, back));
+	$effect(() => heading.show(null, back));
+	// The head's own line: online or not with what it's doing, then what and where it is.
+	const pageState = $derived(
+		!device
+			? undefined
+			: !device.available
+				? { kind: 'bad' as const, word: 'Offline' }
+				: card?.alarm
+					? { kind: 'bad' as const, word: card.alarm[0]!.toUpperCase() + card.alarm.slice(1) }
+					: { kind: 'good' as const, word: 'Online' }
+	);
+	const facts = $derived(
+		device
+			? [
+					kindLabel(card?.kind ?? ''),
+					room?.name ?? 'No room',
+					pluginLabel(device.plugin_id),
+					`heard ${seenText(device, clock.now)}`
+				]
+					.filter(Boolean)
+					.join(' · ')
+			: undefined
+	);
 	// A reading that names a device — a speaker's group leader — says its name.
 	const nameOf = (x: string) => {
 		const d = devices.byId[x];
@@ -124,14 +147,14 @@
 		if (!device || !to || !uses) return;
 		const n = uses.rules.length;
 		const yes = await ask({
-			title: `Use ${displayName(to)} in ${n === 1 ? 'its rule' : `its ${n} rules`}?`,
+			title: `Use ${displayName(to)} in ${n === 1 ? 'its automation' : `its ${n} automations`}?`,
 			body: `Every place ${n === 1 ? 'it names' : 'they name'} ${displayName(device)} will name ${displayName(to)}. ${displayName(device)} itself stays as it is.`,
 			go: 'Change them'
 		});
 		if (!yes) return;
 		const res = await repointAll(id, to.device_id);
 		insteadNote = res.ok
-			? `${res.data.changed.length === 1 ? 'One rule now names' : `${res.data.changed.length} rules now name`} ${displayName(to)}.`
+			? `${res.data.changed.length === 1 ? 'One automation now names' : `${res.data.changed.length} automations now name`} ${displayName(to)}.`
 			: res.error;
 		if (res.ok) {
 			instead = '';
@@ -193,7 +216,7 @@
 	let securityNote = $state<string | null>(null);
 	const securityHint = (v: string) =>
 		v === 'out'
-			? 'Left out of Everywhere › Security, the sidebar’s count and its room’s header, for everyone. It still shows on its room’s tabs and in rules.'
+			? 'Left out of Everywhere › Security, the sidebar’s count and its room’s header, for everyone. It still shows on its room’s tabs and in automations.'
 			: v === 'in'
 				? byType
 					? 'Counts for security, for everyone.'
@@ -219,8 +242,8 @@
 		const using = uses?.rules ?? [];
 		if (using.length > 0) {
 			const yes = await ask({
-				title: `Change its name in rules to “${canonical}”?`,
-				body: `${using.length === 1 ? 'One rule names' : `${using.length} rules name`} it as “${device?.canonical_name}”. They won’t find it under the new name until they’re changed.`,
+				title: `Change its name in automations to “${canonical}”?`,
+				body: `${using.length === 1 ? 'One automation names' : `${using.length} automations name`} it as “${device?.canonical_name}”. They won’t find it under the new name until they’re changed.`,
 				lost: using.slice(0, 6).map((r) => r.name),
 				go: 'Change it',
 				danger: true
@@ -333,55 +356,131 @@
 {#if !session.can('devices:write')}
 	<p class="quiet">Settings are for people who may change the house.</p>
 {:else if !device}
-	<p class="quiet">
-		{devices.loaded ? `There is no device “${id}”. It may have been deleted.` : 'Loading…'}
-	</p>
+	<SettingsPage title="Device">
+		{#if devices.loaded}
+			<section class="hc-panel">
+				<div class="hc-empty">
+					<strong>There is no such device</strong>
+					It may have been deleted. homeCore knew it as <code>{id}</code>.
+					<a class="hc-btn" href="/settings/devices">All devices</a>
+				</div>
+			</section>
+		{:else}
+			<p class="quiet">Loading…</p>
+		{/if}
+	</SettingsPage>
 {:else}
-	<div class="page">
-		<p class="sub">
-			{#if card?.alarm}<span class="badge"
-					>{card.alarm[0]!.toUpperCase() + card.alarm.slice(1)}</span
-				>{/if}
-			{kindLabel(card?.kind ?? '')} · {pluginLabel(device.plugin_id)} · heard {seenText(
-				device,
-				clock.now
-			)}
-			· <a href={`?device=${encodeURIComponent(id)}`}>Open as the household sees it</a>
-		</p>
-		{#if trouble}<p class="trouble" role="alert">{trouble}</p>{/if}
+	<SettingsPage title={name} state={pageState} {facts}>
+		{#snippet actions()}
+			<a class="hc-btn" href={`?device=${encodeURIComponent(id)}`}>Open as the household sees it</a>
+		{/snippet}
+
+		{#if trouble}
+			<div class="hc-notice bad" role="alert"><span class="hc-notice-text">{trouble}</span></div>
+		{/if}
 
 		<div class="grid">
-			<section>
-				<h2>Identity</h2>
-				<div class="rows">
-					<label class="row">
-						<span class="k">Name</span>
+			<section class="hc-panel">
+				<div class="hc-panel-head"><h2 class="hc-eyebrow">Now</h2></div>
+				<ul class="hc-list readings">
+					{#each readingsOf(device, nameOf) as r (r.attr)}
+						<li class="hc-item" class:diag={r.diagnostic}>
+							<span class="hc-item-body k">{r.label}<code>{r.attr}</code></span>
+							{#if r.detail}
+								<details class="v">
+									<summary>{r.value}</summary>
+									<pre>{r.detail}</pre>
+								</details>
+							{:else}
+								<span class="v"
+									>{#if r.swatch}<span class="swatch" style:background={r.swatch}
+										></span>{/if}{r.value}</span
+								>
+							{/if}
+						</li>
+					{:else}
+						<li class="hc-empty">
+							<strong>Nothing reported yet</strong>
+							Its readings show here once it reports.
+						</li>
+					{/each}
+				</ul>
+			</section>
+
+			<section class="hc-panel">
+				<div class="hc-panel-head"><h2 class="hc-eyebrow">Settings</h2></div>
+				<div class="hc-panel-body rows">
+					<label class="hc-field">
+						<span class="hc-label">Name</span>
 						<input
+							class="hc-input"
 							value={draftName ?? name}
 							oninput={(e) => (draftName = e.currentTarget.value)}
 							class:changed={draftName !== null && draftName.trim() !== name}
 						/>
 					</label>
 					{#if device.name_override && device.name_override !== device.name}
-						<p class="hint">
+						<p class="hc-small">
 							{pluginLabel(device.plugin_id)} calls it “{device.name}”.
 							<button type="button" class="link" onclick={() => (draftName = device.name)}
 								>Use that</button
 							>
 						</p>
 					{/if}
-					<label class="row">
-						<span class="k">Room</span>
-						<select value={roomId} onchange={(e) => (draftRoom = e.currentTarget.value)}>
+					<label class="hc-field">
+						<span class="hc-label">Room</span>
+						<select
+							class="hc-select"
+							value={roomId}
+							onchange={(e) => (draftRoom = e.currentTarget.value)}
+						>
 							<option value="">No room</option>
 							{#each [...rooms.list].sort((a, b) => a.name.localeCompare(b.name)) as r (r.id)}
 								<option value={r.id}>{r.name}</option>
 							{/each}
 						</select>
 					</label>
-					<label class="row">
-						<span class="k">Console tab</span>
+					<label class="hc-field">
+						<span class="hc-label">Shown as</span>
 						<select
+							class="hc-select"
+							value={device.ui_hint ?? ''}
+							onchange={(e) => setHint(e.currentTarget.value)}
+						>
+							<option value=""
+								>As {pluginLabel(device.plugin_id)} says{device.device_type
+									? ` (${kindLabel(device.device_type).toLowerCase()})`
+									: ''}</option
+							>
+							{#each KINDS as k (k)}<option value={k}>{kindLabel(k)}</option>{/each}
+						</select>
+					</label>
+					{#if hintNote}<p class="hc-small" role="status">{hintNote}</p>{/if}
+					{#if ecosystem}
+						<p class="hc-small">
+							It comes in through {ecosystemName(ecosystem.profile)}.
+							<a
+								href={`/settings/mqtt/${encodeURIComponent(ecosystem.profile)}?device=${encodeURIComponent(device.device_id)}`}
+								>{device.device_type ? 'Change what it is' : 'Say what it is, for its controls'}</a
+							>
+						</p>
+					{/if}
+					<label class="hc-field">
+						<span class="hc-label">Symbol</span>
+						<select
+							class="hc-select"
+							value={device.status_icon ?? ''}
+							onchange={(e) => setSymbol(e.currentTarget.value)}
+						>
+							<option value="">The one for what it is</option>
+							{#each SYMBOLS as s (s.icon)}<option value={s.icon}>{s.label}</option>{/each}
+						</select>
+					</label>
+					{#if symbolNote}<p class="hc-small" role="status">{symbolNote}</p>{/if}
+					<label class="hc-field">
+						<span class="hc-label">Console tab</span>
+						<select
+							class="hc-select"
 							value={chosenTab ?? ''}
 							disabled={!session.can('content:write')}
 							onchange={(e) => setTab(e.currentTarget)}
@@ -390,10 +489,11 @@
 							{#each TABS as t (t.id)}<option value={t.id}>{t.name}</option>{/each}
 						</select>
 					</label>
-					{#if tabNote}<p class="hint" role="status">{tabNote}</p>{/if}
-					<label class="row">
-						<span class="k">Security</span>
+					{#if tabNote}<p class="hc-small" role="status">{tabNote}</p>{/if}
+					<label class="hc-field">
+						<span class="hc-label">Security</span>
 						<select
+							class="hc-select"
 							value={security}
 							disabled={!session.can('devices:write')}
 							onchange={(e) => setSecurity(e.currentTarget)}
@@ -409,104 +509,74 @@
 							<option value="out">Not for security</option>
 						</select>
 					</label>
-					{#if securityNote}<p class="hint" role="status">{securityNote}</p>
-					{:else if security === 'out'}<p class="hint">{securityHint('out')}</p>{/if}
-					<div class="row">
-						<span class="k">Name in rules</span>
+					{#if securityNote}<p class="hc-small" role="status">{securityNote}</p>
+					{:else if security === 'out'}<p class="hc-small">{securityHint('out')}</p>{/if}
+					<div class="hc-field">
+						<span class="hc-label">Name in automations</span>
 						{#if renamingRules}
 							<span class="inline">
-								<input class="mono" bind:value={canonical} aria-label="Name in rules" />
-								<button type="button" class="small" onclick={() => (renamingRules = false)}
-									>Cancel</button
+								<input
+									class="hc-input mono"
+									bind:value={canonical}
+									aria-label="Name in automations"
+								/>
+								<button
+									type="button"
+									class="hc-btn small go"
+									disabled={canonical.trim() === ''}
+									onclick={saveCanonical}>Save</button
 								>
 								<button
 									type="button"
-									class="small go"
-									disabled={canonical.trim() === ''}
-									onclick={saveCanonical}>Save</button
+									class="hc-btn small quiet"
+									onclick={() => (renamingRules = false)}>Cancel</button
 								>
 							</span>
 						{:else}
 							<span class="inline">
-								<code>{device.canonical_name ?? 'not given yet'}</code>
+								{#if device.canonical_name}<code>{device.canonical_name}</code>{:else}<span
+										class="hc-small">Not given yet</span
+									>{/if}
 								<button
 									type="button"
-									class="small"
+									class="hc-btn small"
 									onclick={() => {
 										canonical = device.canonical_name ?? '';
 										renamingRules = true;
-									}}>Change…</button
+									}}>Change</button
 								>
 							</span>
 						{/if}
+						<span class="hc-small">
+							Set once, so renaming the device never breaks an automation.
+							{uses && uses.rules.length > 0
+								? `${uses.rules.length === 1 ? 'One automation uses' : `${uses.rules.length} automations use`} it.`
+								: 'No automations use it.'}
+						</span>
 					</div>
-					<p class="hint">
-						Set once, so renaming the device never breaks a rule.
-						{uses && uses.rules.length > 0
-							? `${uses.rules.length === 1 ? 'One rule uses' : `${uses.rules.length} rules use`} it.`
-							: 'No rules use it.'}
-					</p>
-				</div>
-			</section>
-
-			<section>
-				<h2>How it shows</h2>
-				<div class="rows">
-					<label class="row">
-						<span class="k">Shown as</span>
-						<select value={device.ui_hint ?? ''} onchange={(e) => setHint(e.currentTarget.value)}>
-							<option value=""
-								>As {pluginLabel(device.plugin_id)} says{device.device_type
-									? ` (${kindLabel(device.device_type).toLowerCase()})`
-									: ''}</option
-							>
-							{#each KINDS as k (k)}<option value={k}>{kindLabel(k)}</option>{/each}
-						</select>
-					</label>
-					{#if hintNote}<p class="hint" role="status">{hintNote}</p>{/if}
-					{#if ecosystem}
-						<p class="hint">
-							It comes in through {ecosystemName(ecosystem.profile)}.
-							<a
-								href={`/settings/mqtt/${encodeURIComponent(ecosystem.profile)}?device=${encodeURIComponent(device.device_id)}`}
-								>{device.device_type ? 'Change what it is' : 'Say what it is, for its controls'}</a
-							>
-						</p>
-					{/if}
 					{#if itsRotations.length}
-						<p class="hint">
+						<p class="hc-small">
 							In {itsRotations.length === 1 ? 'the rotation' : 'the rotations'}
 							{#each itsRotations as r, i (r.id)}{i ? ', ' : ''}<a
 									href={`/settings/rotations/${r.id}`}>{r.name}</a
 								>{/each}.
 						</p>
 					{:else if mayRotate}
-						<p class="hint">
+						<p class="hc-small">
 							Its presets or playlists can change on their own:
 							<a href={`/settings/rotations/new?for=${encodeURIComponent(device.device_id)}`}
 								>make a rotation</a
 							>.
 						</p>
 					{/if}
-					<label class="row">
-						<span class="k">Symbol</span>
-						<select
-							value={device.status_icon ?? ''}
-							onchange={(e) => setSymbol(e.currentTarget.value)}
-						>
-							<option value="">The one for what it is</option>
-							{#each SYMBOLS as s (s.icon)}<option value={s.icon}>{s.label}</option>{/each}
-						</select>
-					</label>
-					{#if symbolNote}<p class="hint" role="status">{symbolNote}</p>{/if}
 					{#if buttons.length}
-						<p class="hint">
-							Its buttons, by number. A name here wins over what the bridge calls it.
-						</p>
+						<p class="hc-eyebrow">Its buttons, by number</p>
+						<p class="hc-small">A name here wins over what the bridge calls it.</p>
 						{#each buttons as b (b)}
-							<label class="row">
-								<span class="k">Button {b}</span>
+							<label class="hc-field">
+								<span class="hc-label">Button {b}</span>
 								<input
+									class="hc-input"
 									value={buttonDraft[b] ?? device.button_names?.[b] ?? ''}
 									placeholder="As the bridge says"
 									oninput={(e) => (buttonDraft = { ...buttonDraft, [b]: e.currentTarget.value })}
@@ -514,58 +584,20 @@
 							</label>
 						{/each}
 						{#if Object.keys(buttonDraft).length}
-							<button type="button" class="small go" onclick={saveButtons}>Save button names</button
+							<button type="button" class="hc-btn go small" onclick={saveButtons}
+								>Save button names</button
 							>
 						{/if}
-						{#if buttonNote}<p class="hint" role="status">{buttonNote}</p>{/if}
+						{#if buttonNote}<p class="hc-small" role="status">{buttonNote}</p>{/if}
 					{/if}
 				</div>
 			</section>
 
-			{#if device.manufacturer || device.model || device.sw_version}
-				<section>
-					<h2>Hardware</h2>
-					<div class="rows">
-						{#if device.manufacturer}<div class="row">
-								<span class="k">Made by</span><span>{device.manufacturer}</span>
-							</div>{/if}
-						{#if device.model}<div class="row">
-								<span class="k">Model</span><span>{device.model}</span>
-							</div>{/if}
-						{#if device.sw_version}<div class="row">
-								<span class="k">Firmware</span><code>{device.sw_version}</code>
-							</div>{/if}
-					</div>
-				</section>
-			{/if}
-
-			<section>
-				<h2>What it reports</h2>
-				<ul class="readings">
-					{#each readingsOf(device, nameOf) as r (r.attr)}
-						<li class:diag={r.diagnostic}>
-							<span class="k">{r.label}<code>{r.attr}</code></span>
-							{#if r.detail}
-								<details class="v">
-									<summary>{r.value}</summary>
-									<pre>{r.detail}</pre>
-								</details>
-							{:else}
-								<span class="v"
-									>{#if r.swatch}<span class="swatch" style:background={r.swatch}
-										></span>{/if}{r.value}</span
-								>
-							{/if}
-						</li>
-					{/each}
-				</ul>
-			</section>
-
 			{#if charts.length > 0}
-				<section class="wide">
-					<div class="head">
-						<h2>History</h2>
-						<div class="seg" role="radiogroup" aria-label="Period">
+				<section class="hc-panel wide">
+					<div class="hc-panel-head">
+						<h2 class="hc-eyebrow">History</h2>
+						<div class="hc-seg" role="radiogroup" aria-label="Period">
 							{#each PERIODS as p (p.label)}
 								<button
 									type="button"
@@ -579,97 +611,135 @@
 							{/each}
 						</div>
 					</div>
-					<div class="charts">
-						{#each charts as c (c.attr)}
-							<Chart
-								deviceId={id}
-								attr={c.attr}
-								label={c.label}
-								unit={c.unit}
-								bool={c.bool}
-								current={device.attributes[c.attr]}
-								span={period.ms}
-								end={chartEnd}
-							/>
-						{/each}
-					</div>
-					<div class="when">
-						{#if earlier}
-							<button type="button" class="plain" onclick={() => (ago += 1)}
-								>← Earlier {period.label}</button
-							>
-						{/if}
-						{#if ago > 0}
-							<button type="button" class="plain" onclick={() => (ago -= 1)}
-								>Later {period.label} →</button
-							>
-							<button type="button" class="plain" onclick={() => (ago = 0)}>Now</button>
-						{/if}
+					<div class="hc-panel-body">
+						<div class="charts">
+							{#each charts as c (c.attr)}
+								<Chart
+									deviceId={id}
+									attr={c.attr}
+									label={c.label}
+									unit={c.unit}
+									bool={c.bool}
+									current={device.attributes[c.attr]}
+									span={period.ms}
+									end={chartEnd}
+								/>
+							{/each}
+						</div>
+						<div class="when">
+							{#if earlier}
+								<button type="button" class="hc-btn small" onclick={() => (ago += 1)}
+									>Earlier {period.label}</button
+								>
+							{/if}
+							{#if ago > 0}
+								<button type="button" class="hc-btn small" onclick={() => (ago -= 1)}
+									>Later {period.label}</button
+								>
+								<button type="button" class="hc-btn small quiet" onclick={() => (ago = 0)}
+									>Now</button
+								>
+							{/if}
+						</div>
 					</div>
 				</section>
 			{/if}
 
-			<section>
-				<h2>Where it’s used</h2>
+			<section class="hc-panel">
+				<div class="hc-panel-head">
+					<h2 class="hc-eyebrow">Used by</h2>
+					{#if uses}<span class="hc-small"
+							>{uses.rules.length + uses.scenes.length + uses.alertRules.length}</span
+						>{/if}
+				</div>
 				{#if uses && uses.rules.length + uses.scenes.length + uses.alertRules.length > 0}
-					<ul class="uses">
-						{#each uses.rules as r (r.id)}<li>
-								<a href={`/settings/automations/${encodeURIComponent(r.id)}`}>{r.name}</a>
-								<span class="muted">rule</span>
+					<ul class="hc-list uses">
+						{#each uses.rules as r (r.id)}<li class="hc-item">
+								<a class="hc-item-body" href={`/settings/automations/${encodeURIComponent(r.id)}`}
+									>{r.name}</a
+								>
+								<span class="hc-small">Automation</span>
 							</li>{/each}
-						{#each uses.scenes as s (s.id)}<li>{s.name} <span class="muted">scene</span></li>{/each}
-						{#each uses.alertRules as a (a.id)}<li>
-								<a href="/settings/alerts">{a.name}</a> <span class="muted">alert rule</span>
+						{#each uses.scenes as s (s.id)}<li class="hc-item">
+								<a class="hc-item-body" href={`/settings/scenes/${encodeURIComponent(s.id)}`}
+									>{s.name}</a
+								>
+								<span class="hc-small">Scene</span>
+							</li>{/each}
+						{#each uses.alertRules as a (a.id)}<li class="hc-item">
+								<a class="hc-item-body" href="/settings/alerts">{a.name}</a>
+								<span class="hc-small">Alert rule</span>
 							</li>{/each}
 					</ul>
 				{:else}
-					<p class="quiet">No automations, scenes or alert rules name it.</p>
+					<p class="hc-small pad">No automations, scenes or alert rules name it.</p>
 				{/if}
-				{#if card?.alarm}
-					<p class="quiet">Its {card.alarm} is a built-in alert, which needs no rule.</p>
-				{/if}
-				{#if uses?.rules.length && core.since('0.1.82') && session.can('automations:write')}
-					<div class="instead">
-						<label>
-							<span>Replaced? Use another device in its rules</span>
-							<select bind:value={instead}>
-								<option value="">Choose a device…</option>
-								{#each others as d (d.device_id)}<option value={d.device_id}
-										>{displayName(d)}</option
-									>{/each}
-							</select>
+				<div class="hc-panel-body rows">
+					{#if card?.alarm}
+						<p class="hc-small">Its {card.alarm} is a built-in alert, which needs no rule.</p>
+					{/if}
+					{#if uses?.rules.length && core.since('0.1.82') && session.can('automations:write')}
+						<label class="hc-field">
+							<span class="hc-label">Replaced? Use another device in its automations</span>
+							<span class="inline">
+								<select class="hc-select" bind:value={instead}>
+									<option value="">Choose a device…</option>
+									{#each others as d (d.device_id)}<option value={d.device_id}
+											>{displayName(d)}</option
+										>{/each}
+								</select>
+								<button type="button" class="hc-btn small" disabled={!instead} onclick={useInstead}
+									>Use it instead</button
+								>
+							</span>
 						</label>
-						<button type="button" class="small go" disabled={!instead} onclick={useInstead}
-							>Use it instead</button
+						{#if insteadNote}<p class="hc-small" role="status">{insteadNote}</p>{/if}
+					{/if}
+					{#if session.can('audit:read')}
+						<a
+							class="hc-btn small quiet audit"
+							href={`/settings/audit?about=device:${encodeURIComponent(id)}`}
+							>Who has changed it, in the audit</a
 						>
-					</div>
-					{#if insteadNote}<p class="hint" role="status">{insteadNote}</p>{/if}
-				{/if}
-				{#if session.can('audit:read')}
-					<a class="audit" href={`/settings/audit?about=device:${encodeURIComponent(id)}`}
-						>Who has changed it, in the audit</a
-					>
-				{/if}
+					{/if}
+				</div>
 			</section>
 
-			<section>
-				<h2>About this device</h2>
-				<DeviceAbout {device} hubHref={(hub) => `/settings/devices/${encodeURIComponent(hub)}`} />
-			</section>
-
-			<section>
-				<h2>Delete</h2>
-				<p class="quiet">
-					Delete it from homeCore.
-					{#if fromPlugin && core.since('0.1.82')}If {pluginLabel(device.plugin_id)} still reports it,
-						it stays out: Devices lists it under Deleted, to bring back.{:else if fromPlugin}If {pluginLabel(
-							device.plugin_id
-						)} still reports it, it comes back on the next report. Remove it there first.{/if}
-				</p>
-				<button type="button" class="danger" onclick={remove}>Delete…</button>
+			<section class="hc-panel">
+				<div class="hc-panel-head"><h2 class="hc-eyebrow">About</h2></div>
+				<div class="hc-panel-body rows">
+					{#if device.manufacturer || device.model || device.sw_version}
+						<dl class="hc-kv">
+							{#if device.manufacturer}
+								<dt>Made by</dt>
+								<dd>{device.manufacturer}</dd>
+							{/if}
+							{#if device.model}
+								<dt>Model</dt>
+								<dd>{device.model}</dd>
+							{/if}
+							{#if device.sw_version}
+								<dt>Firmware</dt>
+								<dd><code>{device.sw_version}</code></dd>
+							{/if}
+						</dl>
+					{/if}
+					<DeviceAbout {device} hubHref={(hub) => `/settings/devices/${encodeURIComponent(hub)}`} />
+				</div>
 			</section>
 		</div>
-	</div>
+
+		<div class="foot">
+			<button type="button" class="hc-btn danger" onclick={remove}>Delete</button>
+			<span class="hc-small">
+				Delete it from homeCore.
+				{#if fromPlugin && core.since('0.1.82')}If {pluginLabel(device.plugin_id)} still reports it, it
+					stays out: Devices lists it under Deleted, to bring back.{:else if fromPlugin}If {pluginLabel(
+						device.plugin_id
+					)} still reports it, it comes back on the next report. Remove it there first.{/if}
+			</span>
+		</div>
+	</SettingsPage>
 
 	{#if changed}
 		<SaveBar
@@ -693,35 +763,10 @@
 {/if}
 
 <style>
-	.page {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-3);
-	}
-	.sub {
-		margin: 0;
-		color: var(--ink-muted);
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 6px;
-	}
-	.sub a {
-		color: var(--accent);
-		font-weight: 600;
-	}
-	.badge {
-		padding: 2px 10px;
-		border-radius: 11px;
-		background: var(--alert-bg);
-		color: var(--alert);
-		font-weight: 700;
-		font-size: 13px;
-	}
 	.grid {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
-		gap: var(--space-4);
+		gap: var(--space-5);
 		align-items: start;
 	}
 	@media (min-width: 1000px) {
@@ -732,262 +777,142 @@
 			grid-column: 1 / -1;
 		}
 	}
-	section {
-		padding: var(--space-4) var(--space-5);
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--card-line);
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-2);
-	}
-	h2 {
-		margin: 0 0 4px;
-		font-size: 17px;
-	}
 	.rows {
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-2);
-	}
-	.row {
-		display: grid;
-		grid-template-columns: 120px minmax(0, 1fr);
-		align-items: center;
 		gap: var(--space-3);
 	}
-	.k {
-		color: var(--ink-muted);
-		font-weight: 600;
-		font-size: 14px;
+	.rows p {
+		margin: 0;
 	}
-	/* On a phone, a choice takes the full width under its name, so it isn't cut. */
-	@media (max-width: 520px) {
-		.row {
-			grid-template-columns: minmax(0, 1fr);
-			gap: 4px;
-		}
+	.rows:empty {
+		display: none;
 	}
-	input,
-	select {
-		height: 40px;
-		box-sizing: border-box;
-		min-width: 0;
-		padding: 0 12px;
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		background: var(--bg);
-		color: var(--ink);
-		font: inherit;
-	}
-	input.changed {
+	.hc-input.changed {
 		border-color: var(--accent);
 	}
-	.mono,
-	code {
+	.mono {
 		font-family: var(--font-num);
-	}
-	code {
-		font-size: 13px;
-		overflow-wrap: anywhere;
 	}
 	.inline {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-2);
+		min-width: 0;
 	}
-	.hint,
-	.quiet {
-		margin: 0;
-		color: var(--ink-muted);
-		font-size: 13px;
-		line-height: 1.5;
+	.inline .hc-select,
+	.inline .hc-input {
+		flex: 1 1 180px;
+	}
+	code {
+		font-family: var(--font-num);
+		font-size: 12px;
+		overflow-wrap: anywhere;
 	}
 	.link {
-		border: none;
-		background: none;
 		padding: 0;
+		border: 0;
+		background: none;
 		color: var(--accent);
 		font: inherit;
 		font-weight: 600;
-	}
-	.small {
-		height: 34px;
-		padding: 0 12px;
-		border-radius: 17px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
-		font-weight: 600;
-		font-size: 13px;
-	}
-	.small.go {
-		border: none;
-		background: var(--accent);
-		color: var(--accent-ink);
-	}
-	.small:disabled {
-		opacity: 0.5;
-	}
-	.readings,
-	.uses {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-	}
-	.readings li {
-		display: grid;
-		grid-template-columns: minmax(8em, 0.8fr) minmax(0, 2fr);
-		gap: 4px var(--space-3);
-		align-items: baseline;
-		padding: 8px 0;
-		border-top: 1px solid var(--line);
-	}
-	.readings .k {
-		display: flex;
-		flex-direction: column;
-		gap: 1px;
-		min-width: 0;
-	}
-	.readings li:first-child {
-		border-top: none;
-	}
-	.readings li.diag {
-		color: var(--ink-muted);
-	}
-	.readings .v {
-		font-weight: 600;
-		min-width: 0;
-		overflow-wrap: anywhere;
-	}
-	.swatch {
-		display: inline-block;
-		width: 14px;
-		height: 14px;
-		margin-right: 8px;
-		border-radius: 4px;
-		vertical-align: -2px;
-		box-shadow: inset 0 0 0 1px var(--line);
-	}
-	.readings summary {
 		cursor: pointer;
 	}
-	.readings pre {
-		margin: 6px 0 0;
-		padding: 8px 10px;
-		border-radius: 8px;
+	.rows a:not(.hc-btn) {
+		color: var(--accent);
+	}
+	.readings .hc-item {
+		flex-wrap: nowrap;
+		align-items: flex-start;
+		min-height: var(--row);
+	}
+	.readings .diag {
+		color: var(--ink-muted);
+	}
+	.k {
+		display: flex;
+		flex-direction: column;
+		font-weight: 500;
+	}
+	.k code {
+		font-size: var(--text-label);
+		color: var(--ink-3);
+	}
+	.v {
+		flex: 0 1 55%;
+		min-width: 0;
+		display: flex;
+		align-items: center;
+		justify-content: flex-end;
+		gap: var(--space-2);
+		text-align: right;
+		font-weight: 600;
+		overflow-wrap: anywhere;
+	}
+	details.v {
+		display: block;
+	}
+	details.v summary {
+		cursor: pointer;
+	}
+	pre {
+		margin: var(--space-2) 0 0;
+		padding: var(--space-2);
+		border-radius: var(--r-s);
 		background: var(--surface-2);
 		font-family: var(--font-num);
 		font-size: 12px;
 		font-weight: 400;
+		text-align: left;
 		white-space: pre-wrap;
 		overflow-wrap: anywhere;
-		max-height: 320px;
-		overflow: auto;
 	}
-	.readings code {
-		color: var(--ink-muted);
-		font-size: 11px;
-		font-weight: 400;
-		overflow-wrap: anywhere;
-	}
-	.uses li {
-		padding: 6px 0;
-	}
-	.uses a {
-		color: var(--ink);
-		font-weight: 600;
-	}
-	.muted {
-		color: var(--ink-muted);
-		font-size: 13px;
-	}
-	.head {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-	}
-	.seg {
-		display: inline-flex;
-		padding: 3px;
-		border-radius: 12px;
-		background: var(--surface-2);
-	}
-	.seg button {
-		height: 30px;
-		padding: 0 12px;
-		border: none;
-		border-radius: 9px;
-		background: transparent;
-		color: var(--ink-muted);
-		font: inherit;
-		font-weight: 600;
-	}
-	.seg button[aria-checked='true'] {
-		background: var(--surface);
-		color: var(--ink);
+	.swatch {
+		flex: none;
+		width: 16px;
+		height: 16px;
+		border-radius: 50%;
+		border: 1px solid var(--line-strong);
 	}
 	.charts {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-		gap: var(--space-3);
-	}
-	.danger {
-		align-self: flex-start;
-		height: 40px;
-		padding: 0 16px;
-		border-radius: 20px;
-		border: 1px solid var(--alert-line);
-		background: none;
-		color: var(--alert);
-		font: inherit;
-		font-weight: 700;
-	}
-	.trouble {
-		margin: 0;
-		padding: var(--space-3) var(--space-4);
-		border-radius: var(--radius);
-		background: var(--alert-bg);
-		color: var(--alert);
-		font-weight: 600;
-	}
-	.audit {
-		align-self: flex-start;
-		color: var(--accent);
-		font-size: 13px;
-		font-weight: 600;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+		gap: var(--space-4);
 	}
 	.when {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 6px;
-		margin-top: var(--space-2);
+		gap: var(--space-2);
+		margin-top: var(--space-3);
 	}
-	.when .plain {
-		height: 32px;
-		padding: 0 12px;
-		border-radius: 16px;
-		border: 1px solid var(--line);
-		background: var(--surface);
+	.when:empty {
+		display: none;
+	}
+	.uses a {
 		color: var(--ink);
-		font: inherit;
-		font-size: 13px;
-		font-weight: 600;
+		text-decoration: none;
 	}
-	.instead {
+	.uses a:hover {
+		text-decoration: underline;
+	}
+	.pad {
+		margin: 0;
+		padding: var(--space-3) var(--space-4) 0;
+	}
+	.audit {
+		align-self: flex-start;
+	}
+	.foot {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: flex-end;
-		gap: var(--space-2);
-		margin-top: var(--space-2);
+		align-items: center;
+		gap: var(--space-3);
+		padding-top: var(--space-4);
+		border-top: 1px solid var(--card-line);
 	}
-	.instead label {
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
-		font-size: 13px;
+	.quiet {
+		margin: 0;
 		color: var(--ink-muted);
 	}
 </style>

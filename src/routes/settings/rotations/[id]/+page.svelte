@@ -1,7 +1,7 @@
 <!--
 	Making a rotation: a device, what to choose among (its favorites, playlists,
 	presets, as it has them now), in what order, and how often it moves on.
-	Saved, it can be tried here, and played by a rule with Play from a rotation.
+	Saved, it can be tried here, and played by an automation with Play from a rotation.
 -->
 <script lang="ts">
 	import TimeField from '#lib/components/pick/TimeField.svelte';
@@ -11,10 +11,15 @@
 	import ChevronUp from '@lucide/svelte/icons/chevron-up';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import X from '@lucide/svelte/icons/x';
+	import Minus from '@lucide/svelte/icons/minus';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Play from '@lucide/svelte/icons/play';
+	import SettingsPage from '#lib/components/SettingsPage.svelte';
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
 	import { rotations } from '#lib/rotations.svelte.js';
 	import {
 		ORDERS,
+		summary,
 		WEEKDAYS,
 		fullTime,
 		hhmm,
@@ -105,7 +110,14 @@
 	});
 
 	const title = $derived(isNew ? 'New rotation' : (saved?.name ?? 'Rotation'));
-	$effect(() => heading.show(title, { href: '/settings/rotations', label: 'Rotations' }));
+	$effect(() => heading.show(null, { href: '/settings/rotations', label: 'Rotations' }));
+	/** An action's id in words, when its device no longer says what it is called. */
+	const inWords = (id: unknown) => {
+		const w = String(id ?? '')
+			.replace(/[_-]+/g, ' ')
+			.trim();
+		return w ? w.charAt(0).toUpperCase() + w.slice(1) : 'Something to play';
+	};
 
 	// ---- the device and what it offers ----
 	const candidates = $derived(
@@ -169,13 +181,13 @@
 			.map((d) => ({ id: d.device_id, name: displayName(d) }))
 			.sort((a, b) => a.name.localeCompare(b.name))
 	);
-	const modeName = (id: string) => modes.find((m) => m.id === id)?.name ?? id;
+	const modeName = (id: string) => modes.find((m) => m.id === id)?.name ?? 'a mode that is gone';
 	/** The modes to tick for a choice: every mode, and any it names that is gone, to untick. */
 	const modesFor = (w: ChoiceWhen) => [
 		...modes,
 		...(w.modes ?? [])
 			.filter((m) => !modes.some((x) => x.id === m))
-			.map((m) => ({ id: m, name: `${m} (gone)` }))
+			.map((m) => ({ id: m, name: 'A mode that is gone' }))
 	];
 	let openWhen = $state<number | null>(null);
 	function setWhen(i: number, change: (w: ChoiceWhen) => ChoiceWhen) {
@@ -212,6 +224,13 @@
 							: null
 	);
 
+	const facts = $derived(
+		device
+			? `${displayName(device)} · ${summary({ choices, order, advance })}`
+			: deviceId
+				? 'Its device is gone'
+				: 'A device, what to choose among, in what order, and how often it moves on'
+	);
 	const draft = $derived({ name: name.trim(), device_id: deviceId, choices, order, advance });
 	/** Whether there is anything here that isn't saved. */
 	const dirty = $derived(
@@ -279,7 +298,7 @@
 	async function remove() {
 		const yes = await ask({
 			title: `Delete ${saved?.name ?? 'this rotation'}?`,
-			body: 'Rules that play from it will play nothing.',
+			body: 'Automations that play from it will play nothing.',
 			go: 'Delete',
 			danger: true
 		});
@@ -293,104 +312,157 @@
 </script>
 
 {#if !session.can('automations:write')}
-	<p class="quiet">Making rotations is for those who may change automations.</p>
+	<p class="plain">Making rotations is for those who may change automations.</p>
 {:else if !isNew && rotations.loaded && !saved && rotations.failed}
-	<p class="quiet">{rotations.failed} <a href="/settings/rotations">All rotations</a></p>
+	<p class="plain">{rotations.failed} <a href="/settings/rotations">All rotations</a></p>
 {:else if !isNew && rotations.loaded && !saved}
-	<p class="quiet">This rotation is gone. <a href="/settings/rotations">All rotations</a></p>
+	<p class="plain">This rotation is gone. <a href="/settings/rotations">All rotations</a></p>
 {:else}
-	<div class="page">
-		<label class="field">
-			<span>Name</span>
-			<input type="text" bind:value={name} placeholder="Bathroom music" />
-		</label>
+	<SettingsPage title={name.trim() || title} {facts}>
+		{#snippet actions()}
+			{#if !isNew && session.mayUse}
+				<button type="button" class="hc-btn" disabled={busy} onclick={tryIt}
+					><Play size={15} aria-hidden="true" />{dirty ? 'Play as saved' : 'Play now'}</button
+				>
+			{/if}
+			<button type="button" class="hc-btn go" disabled={busy} onclick={save}>Save</button>
+		{/snippet}
 
-		<label class="field">
-			<span>Device</span>
-			<select value={deviceId} onchange={(e) => changeDevice(e.currentTarget)}>
-				<option value="" disabled>Choose a device…</option>
-				{#each candidates as c (c.d.device_id)}
-					<option value={c.d.device_id}>{c.name}{c.room ? ` · ${c.room}` : ''}</option>
-				{/each}
-				{#if deviceId && !device}<option value={deviceId}>{deviceId} (gone)</option>{/if}
-			</select>
-		</label>
+		{#if note}
+			<div class="hc-notice" role="status"><span class="hc-notice-text">{note}</span></div>
+		{/if}
+
+		<section class="hc-panel">
+			<div class="hc-panel-body two">
+				<label class="hc-field">
+					<span class="hc-label">Name</span>
+					<input class="hc-input" type="text" bind:value={name} placeholder="Bathroom music" />
+				</label>
+				<label class="hc-field">
+					<span class="hc-label">Device</span>
+					<select
+						class="hc-select"
+						value={deviceId}
+						onchange={(e) => changeDevice(e.currentTarget)}
+					>
+						<option value="" disabled>Choose a device…</option>
+						{#each candidates as c (c.d.device_id)}
+							<option value={c.d.device_id}>{c.name}{c.room ? ` · ${c.room}` : ''}</option>
+						{/each}
+						{#if deviceId && !device}<option value={deviceId}>A device that is gone</option>{/if}
+					</select>
+					{#if deviceId && !device}<span class="hc-small"
+							>It was <code>{deviceId}</code>. Choose another, or bring it back.</span
+						>{/if}
+				</label>
+			</div>
+		</section>
 
 		{#if device}
-			<section>
-				<h2>What it plays from</h2>
-				{#if sources.every((s) => s.options.length === 0)}
-					<p class="quiet">
-						{displayName(device)} doesn't list any yet. Its plugin fills these in once it has looked.
-					</p>
-				{/if}
-				{#each sources as s (s.action.id)}
-					{#if s.options.length}
-						<fieldset class="source">
-							<legend>{s.action.label}</legend>
-							<div class="opts">
-								{#each s.options as o (o.value)}
-									{@const n = chosenIndex(s, o)}
-									<label class="opt" class:on={n >= 0}>
-										<input type="checkbox" checked={n >= 0} onchange={() => toggle(s, o)} />
-										<span>{o.label}</span>
-										{#if n >= 0}<span class="num">{n + 1}</span>{/if}
-									</label>
-								{/each}
-							</div>
-						</fieldset>
+			<section class="hc-panel">
+				<div class="hc-panel-head">
+					<h2 class="hc-eyebrow">What it plays from</h2>
+					<span class="hc-small"
+						>{choices.length === 0
+							? 'Nothing chosen'
+							: choices.length === 1
+								? 'One chosen'
+								: `${choices.length} chosen`}</span
+					>
+				</div>
+				<div class="hc-panel-body stack">
+					{#if sources.every((s) => s.options.length === 0)}
+						<p class="hc-small">
+							{displayName(device)} doesn't list any yet. Its plugin fills these in once it has looked.
+						</p>
 					{/if}
-				{/each}
+					{#each sources as s (s.action.id)}
+						{#if s.options.length}
+							<fieldset class="source">
+								<legend class="hc-label">{s.action.label}</legend>
+								<div class="opts">
+									{#each s.options as o (o.value)}
+										{@const n = chosenIndex(s, o)}
+										<button
+											type="button"
+											class="hc-chip"
+											class:on={n >= 0}
+											aria-pressed={n >= 0}
+											onclick={() => toggle(s, o)}
+											>{o.label}{#if n >= 0}<span class="n">{n + 1}</span>{/if}</button
+										>
+									{/each}
+								</div>
+							</fieldset>
+						{/if}
+					{/each}
+				</div>
 			</section>
 		{/if}
 
 		{#if choices.length}
-			<section>
-				<h2>In this order</h2>
-				<ol class="chosen">
+			<section class="hc-panel">
+				<div class="hc-panel-head">
+					<h2 class="hc-eyebrow">In this order</h2>
+					<span class="hc-small">{ORDERS.find((o) => o.value === order)?.hint}</span>
+				</div>
+				<div class="cycle" aria-hidden="true">
 					{#each choices as c, i (i)}
-						<li>
-							<span class="text">
-								<span class="nm">{choiceName(c, sources)}</span>
-								<span class="sub">{choiceKind(c, sources) ?? String(c.command.action ?? '')}</span>
+						<span
+							class="stop"
+							class:now={!dirty && saved?.now?.current === i}
+							class:gone={!stillThere(c)}
+							class:limited={!!c.only_when}><b>{i + 1}</b>{choiceName(c, sources)}</span
+						>
+					{/each}
+				</div>
+				<ol class="hc-list">
+					{#each choices as c, i (i)}
+						<li class="hc-item">
+							<span class="hc-item-icon num" aria-hidden="true">{i + 1}</span>
+							<span class="hc-item-body text">
+								<span>{choiceName(c, sources)}</span>
+								<span class="hc-small">{choiceKind(c, sources) ?? inWords(c.command.action)}</span>
 								{#if !stillThere(c)}
 									<span class="warn"
 										><CircleAlert size={14} aria-hidden="true" />Gone from the device; skipped when
 										it comes round</span
 									>
 								{/if}
-								<button
-									type="button"
-									class="when"
-									class:limited={!!c.only_when}
-									aria-expanded={openWhen === i}
-									onclick={() => (openWhen = openWhen === i ? null : i)}
-									>{c.only_when ? whenWords(c.only_when, modeName) : 'Any time · limit it…'}</button
-								>
 							</span>
 							<button
 								type="button"
-								class="icon"
-								aria-label={`Move ${choiceName(c, sources)} up`}
-								disabled={i === 0}
-								onclick={() => move(i, -1)}><ChevronUp size={18} /></button
+								class="hc-btn small"
+								class:quiet={!c.only_when}
+								aria-expanded={openWhen === i}
+								onclick={() => (openWhen = openWhen === i ? null : i)}
+								>{c.only_when ? whenWords(c.only_when, modeName) : 'Any time'}</button
 							>
-							<button
-								type="button"
-								class="icon"
-								aria-label={`Move ${choiceName(c, sources)} down`}
-								disabled={i === choices.length - 1}
-								onclick={() => move(i, 1)}><ChevronDown size={18} /></button
-							>
-							<button
-								type="button"
-								class="icon"
-								aria-label={`Take ${choiceName(c, sources)} out`}
-								onclick={() => {
-									choices = choices.filter((_, j) => j !== i);
-									openWhen = null;
-								}}><X size={18} /></button
-							>
+							<span class="moves">
+								<button
+									type="button"
+									class="hc-btn icon quiet"
+									aria-label={`Move ${choiceName(c, sources)} up`}
+									disabled={i === 0}
+									onclick={() => move(i, -1)}><ChevronUp size={18} /></button
+								>
+								<button
+									type="button"
+									class="hc-btn icon quiet"
+									aria-label={`Move ${choiceName(c, sources)} down`}
+									disabled={i === choices.length - 1}
+									onclick={() => move(i, 1)}><ChevronDown size={18} /></button
+								>
+								<button
+									type="button"
+									class="hc-btn icon quiet"
+									aria-label={`Take ${choiceName(c, sources)} out`}
+									onclick={() => {
+										choices = choices.filter((_, j) => j !== i);
+										openWhen = null;
+									}}><X size={18} /></button
+								>
+							</span>
 							{#if openWhen === i}
 								{@const w = c.only_when ?? {}}
 								{@const ms = modesFor(w)}
@@ -398,11 +470,14 @@
 									{#if ms.length}
 										<div class="wrow">
 											<span class="wk">When</span>
-											<div class="chips">
+											<div class="opts">
 												{#each ms as m (m.id)}
+													{@const on = w.modes?.includes(m.id) ?? false}
 													<button
 														type="button"
-														aria-pressed={w.modes?.includes(m.id) ?? false}
+														class="hc-chip"
+														class:on
+														aria-pressed={on}
 														onclick={() =>
 															setWhen(i, (x) => ({ ...x, modes: flip(x.modes, m.id) }))}
 														>{m.name} is on</button
@@ -415,6 +490,7 @@
 										<label class="wk"
 											><input
 												type="checkbox"
+												class="hc-switch"
 												checked={!!w.between}
 												onchange={(e) =>
 													setWhen(i, (x) => ({
@@ -438,7 +514,7 @@
 														}));
 												}}
 											/>
-											<span>and</span>
+											<span class="hc-small">and</span>
 											<TimeField
 												label="Until"
 												value={hhmm(w.between.end)}
@@ -454,20 +530,23 @@
 									</div>
 									<div class="wrow">
 										<span class="wk">On</span>
-										<div class="chips">
+										<div class="opts">
 											{#each WEEKDAYS as d (d)}
+												{@const on = w.days?.includes(d) ?? false}
 												<button
 													type="button"
-													aria-pressed={w.days?.includes(d) ?? false}
+													class="hc-chip"
+													class:on
+													aria-pressed={on}
 													onclick={() => setWhen(i, (x) => ({ ...x, days: flip(x.days, d) }))}
 													>{d}</button
 												>
 											{/each}
 										</div>
 									</div>
-									<p class="quiet">
+									<p class="hc-small">
 										Outside this it is passed over, and one playing gives way to the next that is
-										for now. No days ticked means every day.
+										for now. No days chosen means every day.
 									</p>
 								</div>
 							{/if}
@@ -477,368 +556,296 @@
 			</section>
 		{/if}
 
-		<section>
-			<h2>Order</h2>
-			<div class="seg" role="radiogroup" aria-label="Order" tabindex="-1" onkeydown={radioKeys}>
-				{#each ORDERS as o (o.value)}
-					<button
-						type="button"
-						role="radio"
-						aria-checked={order === o.value}
-						tabindex={order === o.value ? 0 : -1}
-						onclick={() => (order = o.value)}>{o.label}</button
+		<section class="hc-panel">
+			<div class="hc-panel-head"><h2 class="hc-eyebrow">Order and pace</h2></div>
+			<div class="hc-panel-body stack">
+				<div class="setting">
+					<div class="what">
+						<strong>Order</strong>
+						<span class="hc-small">{ORDERS.find((o) => o.value === order)?.hint}</span>
+					</div>
+					<div
+						class="hc-seg"
+						role="radiogroup"
+						aria-label="Order"
+						tabindex="-1"
+						onkeydown={radioKeys}
 					>
-				{/each}
-			</div>
-			<p class="quiet">{ORDERS.find((o) => o.value === order)?.hint}</p>
-		</section>
-
-		<section>
-			<h2>Moves on</h2>
-			<div class="seg" role="radiogroup" aria-label="Moves on" tabindex="-1" onkeydown={radioKeys}>
-				<button
-					type="button"
-					role="radio"
-					aria-checked={pace === 'each_use'}
-					tabindex={pace === 'each_use' ? 0 : -1}
-					onclick={() => (pace = 'each_use')}>Each time</button
-				>
-				<button
-					type="button"
-					role="radio"
-					aria-checked={pace === 'every'}
-					tabindex={pace === 'every' ? 0 : -1}
-					onclick={() => (pace = 'every')}>Every so often</button
-				>
-				<button
-					type="button"
-					role="radio"
-					aria-checked={pace === 'schedule'}
-					tabindex={pace === 'schedule' ? 0 : -1}
-					onclick={() => (pace = 'schedule')}>On a schedule</button
-				>
-			</div>
-			{#if pace === 'each_use'}
-				<p class="quiet">Every time a rule plays it, the next one.</p>
-			{:else if pace === 'every'}
-				<div class="row">
-					<span>Every</span>
-					<input type="number" min="1" class="n" bind:value={everyN} aria-label="How many" />
-					<select bind:value={everyUnit} aria-label="Hours, days or weeks">
-						<option value="hour">{everyN === 1 ? 'hour' : 'hours'}</option>
-						<option value="day">{everyN === 1 ? 'day' : 'days'}</option>
-						<option value="week">{everyN === 1 ? 'week' : 'weeks'}</option>
-					</select>
+						{#each ORDERS as o (o.value)}
+							<button
+								type="button"
+								role="radio"
+								aria-checked={order === o.value}
+								tabindex={order === o.value ? 0 : -1}
+								onclick={() => (order = o.value)}>{o.label}</button
+							>
+						{/each}
+					</div>
 				</div>
-				<p class="quiet">
-					Until then, every time it plays it plays the same one: one playlist all morning, however
-					often someone walks in.
-				</p>
-			{:else}
-				<label class="field">
-					<span>Schedule</span>
-					<input type="text" class="mono" bind:value={cron} />
-				</label>
-				<p class="quiet">
-					A new one each time this comes round, in the scheduler's form, seconds first:
-					<code>0 0 */2 * * *</code> every two hours, <code>0 0 8 * * Mon-Fri</code> weekday mornings.
-				</p>
-			{/if}
+				<div class="setting">
+					<div class="what">
+						<strong>Moves on</strong>
+						<span class="hc-small">
+							{#if pace === 'each_use'}
+								Every time an automation plays it, the next one.
+							{:else if pace === 'every'}
+								Until then, every time it plays it plays the same one: one playlist all morning,
+								however often someone walks in.
+							{:else}
+								A new one each time this comes round, in the scheduler's form, seconds first:
+								<code>0 0 */2 * * *</code> every two hours, <code>0 0 8 * * Mon-Fri</code> weekday mornings.
+							{/if}
+						</span>
+					</div>
+					<div class="pace">
+						<div
+							class="hc-seg"
+							role="radiogroup"
+							aria-label="Moves on"
+							tabindex="-1"
+							onkeydown={radioKeys}
+						>
+							{#each [{ id: 'each_use', label: 'Each time' }, { id: 'every', label: 'Every so often' }, { id: 'schedule', label: 'On a schedule' }] as const as c (c.id)}
+								<button
+									type="button"
+									role="radio"
+									aria-checked={pace === c.id}
+									tabindex={pace === c.id ? 0 : -1}
+									onclick={() => (pace = c.id)}>{c.label}</button
+								>
+							{/each}
+						</div>
+						{#if pace === 'every'}
+							<div class="every">
+								<span class="hc-small">Every</span>
+								<span class="hc-stepper">
+									<button
+										type="button"
+										aria-label="Fewer"
+										disabled={everyN <= 1}
+										onclick={() => (everyN = Math.max(1, Math.round(everyN) - 1))}
+										><Minus size={16} /></button
+									>
+									<span>{Math.max(1, Math.round(everyN) || 1)}</span>
+									<button
+										type="button"
+										aria-label="More"
+										onclick={() => (everyN = Math.max(1, Math.round(everyN) || 1) + 1)}
+										><Plus size={16} /></button
+									>
+								</span>
+								<div class="hc-seg" role="group" aria-label="Hours, days or weeks">
+									{#each ['hour', 'day', 'week'] as const as u (u)}
+										<button
+											type="button"
+											aria-pressed={everyUnit === u}
+											onclick={() => (everyUnit = u)}>{everyN === 1 ? u : `${u}s`}</button
+										>
+									{/each}
+								</div>
+							</div>
+						{:else if pace === 'schedule'}
+							<label class="hc-field">
+								<span class="hc-label">Schedule</span>
+								<input class="hc-input mono" type="text" bind:value={cron} />
+							</label>
+						{/if}
+					</div>
+				</div>
+			</div>
 		</section>
 
-		{#if note}<p class="note" role="status">{note}</p>{/if}
-
-		<div class="actions">
-			<button type="button" class="primary" disabled={busy} onclick={save}>Save</button>
-			{#if !isNew && session.mayUse}
-				<button type="button" class="btn" disabled={busy} onclick={tryIt}
-					>{dirty ? 'Play as saved' : 'Play now'}</button
-				>
-			{/if}
-			{#if !isNew}
-				<button type="button" class="btn danger" disabled={busy} onclick={remove}>Delete</button>
-			{/if}
-		</div>
+		{#if problem && dirty}<p class="hc-small">{problem}</p>{/if}
 		{#if !isNew}
-			<p class="quiet">
-				A rule plays it with the step <b>Play from a rotation</b>, and moves it on without playing
-				with <b>Move a rotation on</b>.
+			<p class="hc-small">
+				An automation plays it with the step <b>Play from a rotation</b>, and moves it on without
+				playing with <b>Move a rotation on</b>.
 			</p>
+			<section class="hc-panel">
+				<div class="hc-panel-head"><h2 class="hc-eyebrow">Upkeep</h2></div>
+				<div class="hc-panel-body setting">
+					<div class="what">
+						<strong>Delete this rotation</strong>
+						<span class="hc-small">Automations that play from it will play nothing.</span>
+					</div>
+					<button type="button" class="hc-btn danger" disabled={busy} onclick={remove}
+						>Delete</button
+					>
+				</div>
+			</section>
 		{/if}
-	</div>
+	</SettingsPage>
 {/if}
 
 <style>
-	.page {
+	.two {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+		gap: var(--space-4);
+	}
+	.stack {
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-4);
-		max-width: 760px;
-	}
-	section {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-2);
-	}
-	h2 {
-		margin: 0;
-		font-size: 15px;
-	}
-	.field {
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
-		font-weight: 600;
-		font-size: 14px;
-	}
-	input[type='text'],
-	input[type='number'],
-	select {
-		height: 42px;
-		padding: 0 12px;
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
-		font-weight: 400;
-	}
-	.mono {
-		font-family: var(--mono, ui-monospace, monospace);
 	}
 	.source {
 		margin: 0;
-		padding: var(--space-2) var(--space-3) var(--space-3);
-		border: 1px solid var(--card-line);
-		border-radius: var(--radius);
-		background: var(--surface);
+		padding: 0;
+		border: 0;
+		min-width: 0;
 	}
-	legend {
-		padding: 0 6px;
+	.source legend {
+		padding: 0;
+		margin-bottom: var(--space-2);
+		font-size: var(--text-small);
 		font-weight: 600;
-		font-size: 14px;
+		color: var(--ink-2);
 	}
 	.opts {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px;
+		gap: var(--space-2);
 	}
-	.opt {
-		display: inline-flex;
-		align-items: center;
-		gap: 8px;
-		min-height: 40px;
-		padding: 0 12px;
-		border-radius: 20px;
-		border: 1px solid var(--line);
-		background: var(--bg);
-		cursor: pointer;
+	.n {
+		font-variant-numeric: tabular-nums;
+		opacity: 0.7;
 	}
-	.opt.on {
-		border-color: var(--accent);
-		background: color-mix(in srgb, var(--accent) 12%, var(--bg));
-	}
-	.opt input {
-		margin: 0;
-	}
-	.num {
-		display: grid;
-		place-items: center;
-		min-width: 22px;
-		height: 22px;
-		border-radius: 11px;
-		background: var(--accent);
-		color: var(--accent-ink);
-		font-size: 12px;
-		font-weight: 700;
-	}
-	.chosen {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		border-radius: var(--radius);
-		border: 1px solid var(--card-line);
-		background: var(--surface);
-		overflow: hidden;
-	}
-	.chosen li {
+	.cycle {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: center;
-		gap: 4px;
-		padding: 6px var(--space-2) 6px var(--space-3);
-		min-height: 56px;
+		gap: 6px;
+		padding: var(--space-3) var(--space-4);
+		border-bottom: 1px solid var(--card-line);
 	}
-	.chosen li + li {
-		border-top: 1px solid var(--line);
+	.stop {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		max-width: 100%;
+		padding: 2px 10px 2px 2px;
+		border-radius: var(--r-pill);
+		background: var(--surface-2);
+		font-size: var(--text-small);
+		overflow-wrap: anywhere;
+	}
+	.stop b {
+		display: grid;
+		place-items: center;
+		flex: none;
+		width: 20px;
+		height: 20px;
+		border-radius: 50%;
+		background: var(--line-strong);
+		font-size: var(--text-label);
+		font-variant-numeric: tabular-nums;
+	}
+	.stop.limited {
+		box-shadow: inset 0 0 0 1px var(--line-strong);
+	}
+	.stop.now b {
+		background: var(--state-on);
+		color: var(--accent-ink);
+	}
+	.stop.gone {
+		color: var(--ink-muted);
+		text-decoration: line-through;
+	}
+	.num {
+		font-size: var(--text-small);
+		font-weight: 700;
+		font-variant-numeric: tabular-nums;
 	}
 	.text {
 		display: flex;
 		flex-direction: column;
+	}
+	.moves {
+		display: flex;
 		gap: 2px;
-		flex: 1;
-		min-width: 0;
-	}
-	.nm {
-		font-weight: 600;
-	}
-	.sub {
-		color: var(--ink-muted);
-		font-size: 13px;
 	}
 	.warn {
 		display: inline-flex;
 		align-items: center;
 		gap: 4px;
-		color: var(--alert);
-		font-size: 13px;
-	}
-	.icon {
-		flex: none;
-		display: grid;
-		place-items: center;
-		width: 40px;
-		height: 40px;
-		border-radius: 20px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-	}
-	.icon:disabled {
-		opacity: 0.4;
-	}
-	.seg {
-		display: inline-flex;
-		flex-wrap: wrap;
-		gap: 6px;
-	}
-	.seg button {
-		height: 38px;
-		padding: 0 14px;
-		border-radius: 19px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
-		font-weight: 600;
-		font-size: 14px;
-	}
-	.seg button[aria-checked='true'] {
-		background: var(--ink);
-		color: var(--bg);
-		border-color: var(--ink);
-	}
-	.row {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-	}
-	.n {
-		width: 80px;
-	}
-	.quiet {
-		margin: 0;
-		color: var(--ink-muted);
-		font-size: 13px;
-		line-height: 1.45;
-	}
-	.note {
-		margin: 0;
-		padding: var(--space-2) var(--space-3);
-		border-radius: 10px;
-		background: var(--lit-bg);
-		color: var(--lit-ink);
-		font-weight: 600;
-	}
-	.actions {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-2);
-	}
-	.primary,
-	.btn {
-		height: 42px;
-		padding: 0 18px;
-		border-radius: 21px;
-		font: inherit;
-		font-weight: 700;
-	}
-	.primary {
-		border: none;
-		background: var(--accent);
-		color: var(--accent-ink);
-	}
-	.btn {
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-	}
-	.btn.danger {
-		color: var(--alert);
-	}
-	.primary:disabled,
-	.btn:disabled {
-		opacity: 0.6;
-	}
-	.when {
-		align-self: flex-start;
-		padding: 0;
-		border: none;
-		background: none;
-		color: var(--accent);
-		font: inherit;
-		font-size: 13px;
-		font-weight: 600;
-		text-align: left;
-	}
-	.when:not(.limited) {
-		color: var(--ink-muted);
+		color: var(--state-bad-ink);
+		font-size: var(--text-small);
 		font-weight: 500;
 	}
 	.whenedit {
-		flex-basis: 100%;
+		flex: 1 1 100%;
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-2);
-		margin: 4px 0 6px;
+		gap: var(--space-3);
 		padding: var(--space-3);
-		border-radius: 12px;
-		background: var(--bg);
-		border: 1px solid var(--line);
+		border-radius: var(--r-m);
+		background: var(--surface-2);
+	}
+	.whenedit p {
+		margin: 0;
 	}
 	.wrow {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	.wk {
 		display: inline-flex;
 		align-items: center;
-		gap: 6px;
-		min-width: 70px;
+		gap: var(--space-2);
+		min-width: 64px;
+		font-size: var(--text-note);
 		font-weight: 600;
-		font-size: 14px;
+		color: var(--ink-2);
 	}
-	.chips {
+	.setting {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 6px;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-3) var(--space-5);
 	}
-	.chips button {
-		height: 34px;
-		padding: 0 12px;
-		border-radius: 17px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
-		font-weight: 600;
-		font-size: 13px;
+	.setting + .setting {
+		padding-top: var(--space-4);
+		border-top: 1px solid var(--card-line);
 	}
-	.chips button[aria-pressed='true'] {
-		background: var(--ink);
-		color: var(--bg);
-		border-color: var(--ink);
+	.what {
+		flex: 1 1 260px;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		min-width: 0;
+	}
+	.pace {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-end;
+		gap: var(--space-3);
+		min-width: 0;
+	}
+	.every {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2);
+	}
+	.hc-stepper > span {
+		min-width: 40px;
+	}
+	.mono {
+		font-family: var(--font-num);
+		min-width: 0;
+		width: 240px;
+		max-width: 100%;
+	}
+	.plain {
+		margin: 0;
+		color: var(--ink-muted);
+		font-size: var(--text-note);
+	}
+	@media (max-width: 700px) {
+		.pace {
+			align-items: flex-start;
+		}
 	}
 </style>

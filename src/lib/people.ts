@@ -52,7 +52,7 @@ export const ROLE_WORDS: Record<string, RoleWords> = {
 	user: {
 		name: 'User',
 		who: 'Trusted to change how the house works',
-		what: 'Everything a household member can, and changes how the house works: rules, scenes, rooms, shared pages.'
+		what: 'Everything a household member can, and changes how the house works: automations, scenes, rooms, shared pages.'
 	},
 	household_member: {
 		name: 'Household member',
@@ -133,19 +133,19 @@ export const COLUMNS: { label: string; of(s: string[]): Cell }[] = [
 					: '—'
 	},
 	{
-		label: 'Rename & remove devices',
+		label: 'Rename and remove devices',
 		of: (s) => (has(s, 'devices:write') ? 'yes' : '—')
 	},
 	{
-		label: 'Rules, scenes, rooms',
+		label: 'Automations, scenes, rooms',
 		of: (s) => (has(s, 'automations:write') ? 'yes' : '—')
 	},
-	{ label: 'Shared pages & look', of: (s) => (has(s, 'content:write') ? 'yes' : '—') },
+	{ label: 'Shared pages and look', of: (s) => (has(s, 'content:write') ? 'yes' : '—') },
 	{
 		label: 'Plugins',
 		of: (s) => (has(s, 'plugins:write') ? 'yes' : has(s, 'plugins:read') ? 'see' : '—')
 	},
-	{ label: 'People & keys', of: (s) => (has(s, 'users:write') ? 'yes' : '—') },
+	{ label: 'People and keys', of: (s) => (has(s, 'users:write') ? 'yes' : '—') },
 	{ label: 'Audit', of: (s) => (has(s, 'audit:read') ? 'see' : '—') }
 ];
 

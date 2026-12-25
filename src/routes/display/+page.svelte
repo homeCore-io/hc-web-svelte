@@ -102,7 +102,7 @@
 	input {
 		height: var(--target);
 		padding: 0 var(--space-3);
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		border: 1px solid var(--line);
 		background: var(--bg);
 		font-size: 16px;
@@ -114,7 +114,7 @@
 		background: var(--accent);
 		color: var(--accent-ink);
 		font-weight: 600;
-		font-size: 15px;
+		font-size: var(--text-row);
 	}
 	button:disabled {
 		opacity: 0.6;
@@ -126,12 +126,12 @@
 	.note {
 		margin: 0;
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	a {
 		text-align: center;
 		color: var(--accent);
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 	}
 </style>

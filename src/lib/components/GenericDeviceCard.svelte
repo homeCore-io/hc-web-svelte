@@ -469,7 +469,7 @@
 		flex-direction: column;
 		gap: 10px;
 		min-height: 116px;
-		padding: 12px 12px 14px 14px;
+		padding: var(--space-3) var(--space-3) 14px 14px;
 		border-radius: var(--radius);
 		background: var(--surface);
 		border: 1px solid var(--card-line);
@@ -483,7 +483,7 @@
 		display: flex;
 		flex-direction: column;
 		justify-content: center;
-		gap: 4px;
+		gap: var(--space-1);
 		padding: 6px;
 		border-radius: calc(var(--radius) - 4px);
 		background: var(--sheet);
@@ -493,13 +493,13 @@
 	.menu button {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-2);
 		min-height: 36px;
 		padding: 0 10px;
 		border: none;
 		border-radius: 8px;
 		background: var(--surface-2);
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 		text-align: left;
 	}
@@ -553,7 +553,7 @@
 		justify-content: center;
 	}
 	.last {
-		font-size: 12px;
+		font-size: var(--text-small);
 		color: var(--ink-muted);
 	}
 	.channels,
@@ -563,7 +563,7 @@
 	}
 	.card.compact {
 		min-height: 56px;
-		padding: 8px 10px 8px 10px;
+		padding: var(--space-2) 10px var(--space-2) 10px;
 		justify-content: center;
 	}
 	.card.large {
@@ -648,7 +648,7 @@
 		flex: 1;
 	}
 	.name {
-		font-size: 15px;
+		font-size: var(--text-row);
 		font-weight: 600;
 		line-height: 1.25;
 		overflow: hidden;
@@ -668,11 +668,11 @@
 			display: none;
 		}
 		.compact .name {
-			font-size: 14px;
+			font-size: var(--text-body);
 		}
 	}
 	.state {
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 		display: flex;
 		align-items: center;
@@ -710,7 +710,7 @@
 		border-radius: 22px;
 		border: 1px solid var(--line);
 		background: var(--surface-2);
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 		flex: none;
 	}
@@ -749,7 +749,7 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		font-size: 14px;
+		font-size: var(--text-body);
 		min-height: var(--target);
 	}
 	.channels :global(.toggle) {
@@ -766,7 +766,7 @@
 		grid-template-columns: 76px 1fr 44px;
 		align-items: center;
 		gap: 10px;
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
 	.slider input {
@@ -786,11 +786,11 @@
 	}
 	.steps button {
 		height: 36px;
-		padding: 0 12px;
+		padding: 0 var(--space-3);
 		border-radius: 18px;
 		border: 1px solid var(--line);
 		background: var(--surface);
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 		text-transform: capitalize;
 	}
@@ -801,13 +801,13 @@
 	}
 	.transport {
 		display: flex;
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	.reading {
 		margin: 0;
 		display: flex;
 		justify-content: space-between;
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
 </style>

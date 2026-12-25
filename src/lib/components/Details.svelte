@@ -706,8 +706,8 @@
 	header {
 		display: flex;
 		align-items: center;
-		gap: 12px;
-		padding: 4px 8px 12px 20px;
+		gap: var(--space-3);
+		padding: var(--space-1) var(--space-2) var(--space-3) var(--space-5);
 	}
 	.icon {
 		width: 44px;
@@ -728,13 +728,13 @@
 		width: min(240px, 70%);
 		aspect-ratio: 1;
 		object-fit: cover;
-		margin: 0 auto 4px;
+		margin: 0 auto var(--space-1);
 		border-radius: var(--radius);
 		box-shadow: var(--shadow);
 	}
 	.cover.logo {
 		object-fit: contain;
-		padding: 16px;
+		padding: var(--space-4);
 		box-sizing: border-box;
 		background: var(--surface);
 		border: 1px solid var(--card-line);
@@ -753,13 +753,13 @@
 	}
 	h2 {
 		margin: 0;
-		font-size: 20px;
+		font-size: var(--text-section);
 		font-weight: 700;
 		line-height: 1.2;
 	}
 	.title p {
 		margin: 2px 0 0;
-		font-size: 14px;
+		font-size: var(--text-body);
 		color: var(--ink-muted);
 		display: flex;
 		align-items: center;
@@ -773,7 +773,7 @@
 	.title p.warning {
 		display: block;
 		color: var(--lit-ink);
-		font-size: 13px;
+		font-size: var(--text-note);
 		line-height: 1.4;
 	}
 	.close {
@@ -791,8 +791,8 @@
 	.body {
 		display: flex;
 		flex-direction: column;
-		gap: 16px;
-		padding: 4px 20px 28px;
+		gap: var(--space-4);
+		padding: var(--space-1) var(--space-5) 28px;
 	}
 	.hero-row {
 		display: flex;
@@ -822,7 +822,7 @@
 		align-items: center;
 		justify-content: space-between;
 		min-height: var(--target);
-		font-size: 15px;
+		font-size: var(--text-row);
 	}
 	.row :global(.toggle) {
 		margin: 0;
@@ -842,13 +842,13 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	.transport {
 		display: flex;
 		justify-content: center;
 		align-items: center;
-		gap: 16px;
+		gap: var(--space-4);
 	}
 	.round {
 		width: 52px;
@@ -869,7 +869,7 @@
 	.field {
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	.field.inline {
 		flex-direction: row;
@@ -879,7 +879,7 @@
 		flex: 1;
 	}
 	.label {
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 		color: var(--ink-muted);
 	}
@@ -897,7 +897,7 @@
 		border-radius: 20px;
 		border: 1px solid var(--line);
 		background: var(--surface);
-		font-size: 14px;
+		font-size: var(--text-body);
 		font-weight: 600;
 		text-transform: capitalize;
 	}
@@ -924,15 +924,15 @@
 	section {
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	h3 {
-		font-size: 12px;
+		font-size: var(--text-small);
 	}
 	.actions {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	.pill {
 		min-height: var(--target);
@@ -940,7 +940,7 @@
 		border-radius: 22px;
 		border: 1px solid var(--line);
 		background: var(--surface-2);
-		font-size: 14px;
+		font-size: var(--text-body);
 		font-weight: 600;
 	}
 	.unit {
@@ -950,17 +950,17 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-2);
 		width: 100%;
 	}
 	select,
 	input:not([type='checkbox']) {
 		min-height: var(--target);
 		padding: 0 10px;
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		border: 1px solid var(--line);
 		background: var(--surface);
-		font-size: 14px;
+		font-size: var(--text-body);
 		max-width: 100%;
 	}
 	.action select {
@@ -971,7 +971,7 @@
 		display: flex;
 		align-items: center;
 		gap: 6px;
-		font-size: 14px;
+		font-size: var(--text-body);
 	}
 	button:disabled {
 		opacity: 0.5;
@@ -984,10 +984,10 @@
 	dl div {
 		display: flex;
 		justify-content: space-between;
-		gap: 12px;
-		padding: 8px 0;
+		gap: var(--space-3);
+		padding: var(--space-2) 0;
 		border-bottom: 1px solid var(--line);
-		font-size: 14px;
+		font-size: var(--text-body);
 	}
 	dt {
 		color: var(--ink-muted);
@@ -1004,17 +1004,17 @@
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
-		font-size: 14px;
+		font-size: var(--text-body);
 	}
 	.activity li {
 		display: flex;
-		gap: 12px;
+		gap: var(--space-3);
 	}
 	.when {
 		flex: none;
 		width: 72px;
 		color: var(--ink-muted);
-		font-size: 12px;
+		font-size: var(--text-small);
 		padding-top: 2px;
 	}
 	details.group {
@@ -1022,11 +1022,11 @@
 		flex-direction: column;
 	}
 	details.group[open] summary {
-		margin-bottom: 4px;
+		margin-bottom: var(--space-1);
 	}
 	details summary {
 		cursor: pointer;
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 		color: var(--ink-muted);
 		min-height: var(--target);
@@ -1049,7 +1049,7 @@
 	}
 	.quiet {
 		margin: 0;
-		font-size: 14px;
+		font-size: var(--text-body);
 		color: var(--ink-muted);
 	}
 	.working {
@@ -1074,7 +1074,7 @@
 		height: 32px;
 		min-width: 32px;
 		border: none;
-		border-radius: 16px;
+		border-radius: var(--r-l);
 		background: none;
 		color: var(--ink-muted);
 		font: inherit;
@@ -1086,7 +1086,7 @@
 	.what {
 		flex-basis: 100%;
 		margin: 2px 0 0;
-		font-size: 12px;
+		font-size: var(--text-small);
 		color: var(--ink-muted);
 	}
 </style>

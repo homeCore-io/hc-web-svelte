@@ -239,7 +239,7 @@
 		min-height: calc(100dvh - var(--header-h, 52px));
 	}
 	.quiet {
-		padding: 24px 28px;
+		padding: var(--space-6) 28px;
 		color: var(--ink-muted);
 	}
 
@@ -249,8 +249,8 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: flex-end;
-		gap: 20px;
-		padding: 24px 28px 16px;
+		gap: var(--space-5);
+		padding: var(--space-6) 28px var(--space-4);
 	}
 	.hglow {
 		position: absolute;
@@ -276,7 +276,7 @@
 	}
 	.when {
 		margin: 0;
-		font-size: 11px;
+		font-size: var(--text-label);
 		font-weight: 700;
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
@@ -290,12 +290,12 @@
 		line-height: 1;
 	}
 	.line {
-		margin: 4px 0 0;
+		margin: var(--space-1) 0 0;
 		font-size: 13.5px;
 		color: color-mix(in srgb, var(--ink) 80%, transparent);
 	}
 	.hello :global(.pills) {
-		margin-top: 4px;
+		margin-top: var(--space-1);
 	}
 
 	/* ---- what needs attention ---- */
@@ -303,7 +303,7 @@
 		position: relative;
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px;
+		gap: var(--space-2);
 		padding: 0 28px 10px;
 	}
 	.ipill {
@@ -317,7 +317,7 @@
 		background: color-mix(in srgb, var(--alert) 14%, transparent);
 		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--alert) 50%, transparent);
 		color: color-mix(in srgb, var(--alert) 45%, var(--ink));
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 		cursor: pointer;
 	}
@@ -336,7 +336,7 @@
 		place-items: center;
 		background: var(--alert);
 		color: var(--alert-ink);
-		font-size: 12px;
+		font-size: var(--text-small);
 	}
 	.ipill.rest {
 		background: color-mix(in srgb, var(--ink) 6%, transparent);
@@ -397,9 +397,9 @@
 		align-items: center;
 		gap: 10px;
 		height: 48px;
-		padding: 0 14px 0 8px;
+		padding: 0 14px 0 var(--space-2);
 		border: 0;
-		border-radius: 14px;
+		border-radius: var(--radius);
 		background: color-mix(in srgb, var(--ink) 6%, transparent);
 		color: var(--ink);
 		font-size: 12.5px;
@@ -416,7 +416,7 @@
 	.fi {
 		width: 32px;
 		height: 32px;
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		display: grid;
 		place-items: center;
 		background: color-mix(in srgb, var(--ink) 8%, transparent);
@@ -439,7 +439,7 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-		font-size: 11px;
+		font-size: var(--text-label);
 		font-weight: 500;
 		color: var(--ink-muted);
 	}
@@ -453,7 +453,7 @@
 	.tiles {
 		display: grid;
 		grid-template-columns: repeat(4, minmax(0, 1fr));
-		gap: 12px;
+		gap: var(--space-3);
 		padding: 14px 28px 18px;
 		align-content: start;
 		flex: 1;
@@ -474,13 +474,13 @@
 	@container home (max-width: 560px) {
 		.tiles {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
-			padding: 12px 16px 16px;
+			padding: var(--space-3) var(--space-4) var(--space-4);
 		}
 		.homehead,
 		.issues,
 		.favs {
-			padding-left: 16px;
-			padding-right: 16px;
+			padding-left: var(--space-4);
+			padding-right: var(--space-4);
 		}
 		.title {
 			font-size: 36px;
@@ -489,7 +489,7 @@
 	.tile {
 		position: relative;
 		height: 100px;
-		border-radius: 14px;
+		border-radius: var(--radius);
 		overflow: hidden;
 		text-decoration: none;
 		color: #e9ecf2;
@@ -546,7 +546,7 @@
 	}
 	.tinfo small {
 		color: #c7cdd8;
-		font-size: 11px;
+		font-size: var(--text-label);
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -578,7 +578,7 @@
 	/* A shorter window: a slimmer greeting and tiles, so more of the rooms show at once. */
 	@media (max-height: 820px) {
 		.homehead {
-			padding-top: 16px;
+			padding-top: var(--space-4);
 			padding-bottom: 10px;
 		}
 		.title {
@@ -588,8 +588,8 @@
 			padding-bottom: 6px;
 		}
 		.favs {
-			padding-top: 8px;
-			padding-bottom: 8px;
+			padding-top: var(--space-2);
+			padding-bottom: var(--space-2);
 		}
 		.fav {
 			height: 42px;
@@ -610,7 +610,7 @@
 		z-index: 5;
 		display: flex;
 		align-items: center;
-		gap: 24px;
+		gap: var(--space-6);
 		min-height: 76px;
 		box-sizing: border-box;
 		padding: 10px 18px;
@@ -680,8 +680,8 @@
 	.count {
 		flex: none;
 		text-decoration: none;
-		padding: 8px 12px;
-		border-radius: 10px;
+		padding: var(--space-2) var(--space-3);
+		border-radius: var(--r-m);
 		background: rgba(160, 123, 255, 0.18);
 		color: #c9b8ff;
 		font-size: 12.5px;

@@ -133,7 +133,7 @@
 		background: var(--line);
 	}
 	.gone {
-		padding: 8px 20px 28px;
+		padding: var(--space-2) var(--space-5) 28px;
 		color: var(--ink-muted);
 	}
 	@keyframes up {
@@ -158,7 +158,7 @@
 		}
 		.sheet {
 			max-height: 86dvh;
-			padding-top: 12px;
+			padding-top: var(--space-3);
 		}
 		.grab {
 			display: none;

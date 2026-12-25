@@ -249,12 +249,12 @@
 		min-width: 34px;
 		height: 40px;
 		border: none;
-		border-radius: 9px;
+		border-radius: var(--r-m);
 		background: none;
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 700;
 		color: var(--ink);
 	}
@@ -285,20 +285,20 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 4px;
-		padding: 4px 2px 2px;
+		gap: var(--space-1);
+		padding: var(--space-1) 2px 2px;
 		border-top: 1px solid var(--line);
 	}
 	.move-label {
-		font-size: 12px;
+		font-size: var(--text-small);
 		color: var(--ink-muted);
 		padding: 0 6px;
 	}
 	.text-plain {
-		padding: 0 12px;
+		padding: 0 var(--space-3);
 		height: 40px;
 		border: 1px solid var(--line);
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: var(--surface);
 		font-weight: 600;
 	}
@@ -311,11 +311,11 @@
 		height: 34px;
 		border: none;
 		background: none;
-		padding: 0 8px;
+		padding: 0 var(--space-2);
 		outline: none;
 	}
 	.text {
-		padding: 0 12px;
+		padding: 0 var(--space-3);
 		background: var(--accent);
 		color: var(--accent-ink);
 	}

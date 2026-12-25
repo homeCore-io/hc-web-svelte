@@ -68,6 +68,7 @@
 <label class="kind">
 	<span>{label}</span>
 	<select
+		class="hc-select"
 		value={tag}
 		onchange={(e) => onchange(newOf(specs.find((s) => s.tag === e.currentTarget.value)!))}
 	>
@@ -101,8 +102,10 @@
 						)}
 				/>
 			{/each}
-			<button type="button" class="add" onclick={() => set(f.name, [...list, newCheck('device')])}
-				>+ A check</button
+			<button
+				type="button"
+				class="hc-btn quiet small add"
+				onclick={() => set(f.name, [...list, newCheck('device')])}>Add a check</button
 			>
 		</div>
 	{:else if f.kind === 'check'}
@@ -132,14 +135,6 @@
 		font-weight: 600;
 		color: var(--ink-muted);
 	}
-	.add {
-		align-self: flex-start;
-		border: none;
-		background: none;
-		padding: 2px 0;
-		color: var(--accent);
-		font-weight: 600;
-	}
 	.kind {
 		display: flex;
 		flex-direction: column;
@@ -148,15 +143,7 @@
 		font-weight: 600;
 		color: var(--ink-muted);
 	}
-	select {
-		height: 40px;
-		padding: 0 8px;
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
-		font-size: 14px;
-		font-weight: 500;
+	.add {
+		align-self: flex-start;
 	}
 </style>

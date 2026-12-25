@@ -302,7 +302,7 @@
 		flex-direction: column;
 		align-items: center;
 		justify-content: center;
-		gap: 12px;
+		gap: var(--space-3);
 		color: var(--ink-muted);
 	}
 	.gone a {

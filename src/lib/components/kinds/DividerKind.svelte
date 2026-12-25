@@ -17,10 +17,10 @@
 	.divider {
 		display: flex;
 		align-items: center;
-		gap: 12px;
+		gap: var(--space-3);
 		min-height: 24px;
 		color: var(--ink-muted);
-		font-size: 12px;
+		font-size: var(--text-small);
 		font-weight: 700;
 		letter-spacing: 0.06em;
 		text-transform: uppercase;

@@ -132,8 +132,8 @@
 				</p>
 			</div>
 			<div class="acts">
-				<button type="button" class="plain" onclick={() => (editing = true)}>Change…</button>
-				<button type="button" class="plain bad" onclick={stop}>Stop…</button>
+				<button type="button" class="hc-btn" onclick={() => (editing = true)}>Change</button>
+				<button type="button" class="hc-btn danger" onclick={stop}>Stop</button>
 			</div>
 		{:else}
 			<p class="sub">
@@ -142,12 +142,12 @@
 			</p>
 			<button
 				type="button"
-				class="plain"
+				class="hc-btn"
 				onclick={() => {
 					draft = { on: [newCheck('device')], explicit: false, off: [], every: 1 };
 					onOpen.set(0, true);
 					editing = true;
-				}}>Make it switch itself…</button
+				}}>Make it switch itself</button
 			>
 		{/if}
 	{:else}
@@ -173,11 +173,11 @@
 			{/each}
 			<button
 				type="button"
-				class="add"
+				class="hc-btn quiet small add"
 				onclick={() => {
 					onOpen.set(draft.on.length, true);
 					set('on', [...draft.on, newCheck('device')]);
-				}}>+ And…</button
+				}}>And</button
 			>
 		</div>
 
@@ -224,14 +224,15 @@
 				{/each}
 				<button
 					type="button"
-					class="add"
-					onclick={() => set('off', [...draft.off, newCheck('device')])}>+ And…</button
+					class="hc-btn quiet small add"
+					onclick={() => set('off', [...draft.off, newCheck('device')])}>And</button
 				>
 			{/if}
 		</div>
 
 		<label class="every"
 			>Also look again every <input
+				class="hc-input"
 				type="number"
 				min="1"
 				value={draft.every}
@@ -249,13 +250,13 @@
 			</ul>
 		{/if}
 		<div class="acts">
-			<button type="button" class="go" disabled={busy || problems.length > 0} onclick={save}
-				>{busy ? 'Saving…' : 'Save'}</button
+			<button type="button" class="hc-btn go" disabled={busy || problems.length > 0} onclick={save}
+				>{busy ? 'Saving' : 'Save'}</button
 			>
-			<button type="button" class="plain" onclick={cancel}>Cancel</button>
+			<button type="button" class="hc-btn" onclick={cancel}>Cancel</button>
 		</div>
 	{/if}
-	{#if note}<p class="note" role="alert">{note}</p>{/if}
+	{#if note}<p class="hc-notice bad" role="alert">{note}</p>{/if}
 </section>
 
 <style>
@@ -270,7 +271,7 @@
 	}
 	h4 {
 		margin: 0 0 4px;
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 700;
 	}
 	h4 span {
@@ -287,7 +288,7 @@
 	.sub {
 		margin: 0;
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 		line-height: 1.45;
 	}
 	.part {
@@ -305,60 +306,22 @@
 		gap: 8px;
 		font-size: 14px;
 	}
-	.every input {
-		width: 64px;
-		min-height: 34px;
-		border-radius: 8px;
-		border: 1px solid var(--line);
-		background: var(--sheet);
-		padding: 0 8px;
-	}
-	.add {
-		align-self: flex-start;
-		border: none;
-		background: none;
-		padding: 4px 0;
-		color: var(--accent);
-		font-weight: 600;
-	}
 	.acts {
 		display: flex;
 		flex-wrap: wrap;
 		gap: 8px;
 	}
 	.go,
-	.plain {
-		min-height: 38px;
-		padding: 0 14px;
-		border-radius: 19px;
-		font-weight: 700;
-		border: 1px solid var(--line);
-		background: var(--surface);
-	}
-	.go {
-		border: none;
-		background: var(--accent);
-		color: var(--accent-ink);
-	}
-	.go:disabled {
-		opacity: 0.5;
-	}
-	.plain.bad {
-		color: var(--alert);
-		border-color: var(--alert-line);
-	}
 	.problems {
 		margin: 0;
 		padding-left: 18px;
-		color: var(--alert);
-		font-size: 13px;
+		color: var(--state-bad-ink);
+		font-size: var(--text-note);
 	}
-	.note {
-		margin: 0;
-		padding: var(--space-2) var(--space-3);
-		border-radius: 10px;
-		background: var(--alert-bg);
-		color: var(--alert);
-		font-weight: 600;
+	.add {
+		align-self: flex-start;
+	}
+	.every input {
+		width: 72px;
 	}
 </style>

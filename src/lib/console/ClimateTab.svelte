@@ -237,8 +237,8 @@
 		display: grid;
 		grid-template-columns: repeat(var(--n), minmax(0, 1fr));
 		gap: 2px;
-		padding: 4px;
-		border-radius: 14px;
+		padding: var(--space-1);
+		border-radius: var(--radius);
 		background: linear-gradient(180deg, #0c0d11, #17191f);
 		box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.8);
 	}
@@ -250,7 +250,7 @@
 		height: calc(32px + 10px * var(--k, 1));
 		padding: 0 2px;
 		border: 0;
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		background: transparent;
 		color: var(--ink-muted);
 		font: 700 11.5px var(--font);
@@ -304,13 +304,13 @@
 		background: none;
 		color: var(--ink);
 		font: inherit;
-		font-size: 13px;
+		font-size: var(--text-note);
 		text-align: left;
 		cursor: pointer;
 	}
 	.plain small {
 		display: block;
-		font-size: 11px;
+		font-size: var(--text-label);
 		color: var(--ink-muted);
 	}
 	.warn {

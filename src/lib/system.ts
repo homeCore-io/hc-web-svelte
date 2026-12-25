@@ -648,6 +648,8 @@ export function auditWords(a: AuditEntry): { t: string; strong?: boolean }[] {
 			return [who, p(' removed an account')];
 		case 'automation.bulk_changed':
 			return [who, p(` changed ${String(d.count ?? 'several')} rules at once`)];
+		case 'device.brought_back':
+			return [who, p(' brought back'), ...named('the device')];
 		case 'device.bulk_updated':
 			return [who, p(` moved ${String(d.count ?? 'several')} devices`)];
 		case 'device.bulk_deleted':
@@ -781,4 +783,60 @@ export function pluginHealthLine(h: PluginHealth): string {
 	if (parts.length === 0) parts.push('All well');
 	if (h.off) parts.push(`${h.off} turned off`);
 	return parts.join(' · ');
+}
+
+// ---- memory over the day (System) ----
+
+/** Bytes as a short size for a difference: "12 MB", "640 KB". */
+function roughSize(bytes: number): string {
+	const mb = bytes / 1_000_000;
+	return mb >= 1 ? `${Math.round(mb)} MB` : `${Math.max(1, Math.round(bytes / 1000))} KB`;
+}
+
+const spanText = (ms: number) =>
+	ms < 3_600_000
+		? `${Math.max(1, Math.round(ms / 60_000))} min`
+		: `${Math.round(ms / 3_600_000)} h`;
+
+/**
+ * How homeCore's memory has moved over the notes kept: "Steady over 9 h",
+ * "Up 12 MB over 9 h". Steady under 5% either way; with fewer than two
+ * notes there is no trend to say yet.
+ */
+export function memoryTrend(history: { at: string; bytes: number }[] | undefined): string {
+	if (!history || history.length < 2) return 'Trend shows after a few minutes';
+	const first = history[0]!;
+	const last = history[history.length - 1]!;
+	const over = spanText(Date.parse(last.at) - Date.parse(first.at));
+	const change = last.bytes - first.bytes;
+	if (first.bytes <= 0 || Math.abs(change) / first.bytes < 0.05) return `Steady over ${over}`;
+	return `${change > 0 ? 'Up' : 'Down'} ${roughSize(Math.abs(change))} over ${over}`;
+}
+
+/** The notes as an SVG polyline's points in a `w` by `h` box; '' with fewer than two. */
+export function sparkPoints(values: number[], w: number, h: number): string {
+	if (values.length < 2) return '';
+	const min = Math.min(...values);
+	const max = Math.max(...values);
+	const range = max - min || 1;
+	return values
+		.map((v, i) => {
+			const x = (i / (values.length - 1)) * w;
+			// A flat line sits in the middle, not on the floor.
+			const y = max === min ? h / 2 : h - 1 - ((v - min) / range) * (h - 2);
+			return `${x.toFixed(1)},${y.toFixed(1)}`;
+		})
+		.join(' ');
+}
+
+/** The lengths of history the stepper moves through, in days; 0 keeps all of it. */
+export const HISTORY_STEPS = [7, 14, 30, 60, 90, 180, 365, 0];
+
+/** The step before or after `days`; a length not on the list moves to its nearest neighbor. */
+export function historyStep(days: number, by: 1 | -1): number {
+	const at = HISTORY_STEPS.indexOf(days);
+	if (at >= 0) return HISTORY_STEPS[Math.min(HISTORY_STEPS.length - 1, Math.max(0, at + by))]!;
+	const limited = HISTORY_STEPS.filter((d) => d > 0);
+	if (by > 0) return limited.find((d) => d > days) ?? 0;
+	return [...limited].reverse().find((d) => d < days) ?? limited[0]!;
 }

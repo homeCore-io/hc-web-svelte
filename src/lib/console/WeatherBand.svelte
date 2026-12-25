@@ -189,7 +189,7 @@
 		gap: 18px;
 		align-items: start;
 		margin: 0 28px 10px;
-		padding: 14px 16px;
+		padding: 14px var(--space-4);
 		border-radius: 18px;
 		background:
 			linear-gradient(160deg, rgba(90, 120, 255, 0.1), rgba(255, 170, 80, 0.08)),
@@ -224,13 +224,13 @@
 	.wx:not(.full) {
 		display: flex;
 		width: fit-content;
-		padding: 10px 16px;
+		padding: 10px var(--space-4);
 	}
 
 	.nowtop {
 		display: flex;
 		align-items: center;
-		gap: 12px;
+		gap: var(--space-3);
 	}
 	.sky {
 		display: grid;
@@ -264,7 +264,7 @@
 	.from {
 		position: relative;
 		justify-self: start;
-		font-size: 12px;
+		font-size: var(--text-small);
 		color: var(--ink-muted);
 	}
 	/* The menu sits over its words, unseen: tapping "From …" opens it. */
@@ -293,7 +293,7 @@
 	.facts {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 4px 14px;
+		gap: var(--space-1) 14px;
 		margin: 0;
 		font-size: 12.5px;
 		color: var(--ink-muted);
@@ -317,9 +317,9 @@
 		display: flex;
 		justify-content: space-between;
 		align-items: baseline;
-		gap: 8px;
+		gap: var(--space-2);
 		margin: 0 0 6px;
-		font-size: 11px;
+		font-size: var(--text-label);
 		font-weight: 700;
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
@@ -377,7 +377,7 @@
 		position: relative;
 		height: 16px;
 		margin-top: 2px;
-		font-size: 11px;
+		font-size: var(--text-label);
 		color: var(--ink-muted);
 	}
 	.ticks span {
@@ -401,11 +401,11 @@
 	.r {
 		display: grid;
 		grid-template-columns: 50px 24px 36px 34px minmax(40px, 1fr) 36px;
-		gap: 8px;
+		gap: var(--space-2);
 		align-items: center;
-		padding: 3px 4px;
+		padding: 3px var(--space-1);
 		border-radius: 8px;
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.r.today {
 		background: color-mix(in srgb, var(--ink) 7%, transparent);
@@ -455,7 +455,7 @@
 		.wx {
 			grid-template-columns: minmax(190px, 0.8fr) minmax(0, 1.1fr) minmax(0, 1.3fr);
 			gap: 14px;
-			padding: 12px 14px;
+			padding: var(--space-3) 14px;
 		}
 		.big {
 			font-size: 40px;
@@ -487,7 +487,7 @@
 	/* Narrower still: one above the other. */
 	@container home (max-width: 560px) {
 		.wx {
-			margin: 0 16px 10px;
+			margin: 0 var(--space-4) 10px;
 		}
 		.wx.full {
 			grid-template-columns: minmax(0, 1fr);
@@ -515,8 +515,8 @@
 	.wx.phone {
 		display: flex;
 		flex-direction: column;
-		gap: 12px;
-		margin: 12px 16px 0;
+		gap: var(--space-3);
+		margin: var(--space-3) var(--space-4) 0;
 		padding: 14px;
 	}
 	.phone .days {

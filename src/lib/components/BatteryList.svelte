@@ -41,7 +41,7 @@
 	button {
 		display: flex;
 		align-items: center;
-		gap: 12px;
+		gap: var(--space-3);
 		width: 100%;
 		padding: 9px 14px;
 		border: none;
@@ -60,11 +60,11 @@
 		flex-direction: column;
 	}
 	b {
-		font-size: 14px;
+		font-size: var(--text-body);
 		font-weight: 600;
 	}
 	small {
-		font-size: 12px;
+		font-size: var(--text-small);
 		color: var(--ink-muted);
 	}
 	.low small {
@@ -81,7 +81,7 @@
 	.bar span {
 		display: block;
 		height: 100%;
-		background: #6fd39a;
+		background: var(--state-good);
 	}
 	.half .bar span {
 		background: var(--accent);
@@ -93,7 +93,7 @@
 		width: 42px;
 		text-align: right;
 		font-family: var(--font-num);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.low .pct {
 		color: var(--alert);

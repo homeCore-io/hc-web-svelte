@@ -102,7 +102,7 @@
 					>
 				{:else}
 					<button type="button" class="siren" disabled={!may || !siren.available} onclick={sound}
-						>Sound the siren…</button
+						>Sound the siren</button
 					>
 				{/if}
 			{/if}
@@ -165,12 +165,12 @@
 	}
 	.ctl.side {
 		flex-wrap: wrap;
-		gap: 12px 14px;
+		gap: var(--space-3) 14px;
 	}
 	.grp {
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: var(--space-2);
 		min-width: 0;
 	}
 	.ctl:not(.side) .grp:first-child {
@@ -184,7 +184,7 @@
 		gap: 10px 14px;
 	}
 	.lbl {
-		font-size: 11px;
+		font-size: var(--text-label);
 		font-weight: 700;
 		letter-spacing: 0.06em;
 		text-transform: uppercase;
@@ -202,7 +202,7 @@
 		height: 34px;
 		padding: 0 13px;
 		border: 0;
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		background: rgba(255, 107, 91, 0.14);
 		color: #ffb3a8;
 		font-size: 12.5px;
@@ -323,10 +323,10 @@
 		height: 28px;
 		padding: 0 11px;
 		border: 0;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: color-mix(in srgb, var(--ink) 8%, transparent);
 		color: var(--ink);
-		font-size: 12px;
+		font-size: var(--text-small);
 		font-weight: 600;
 		cursor: pointer;
 	}

@@ -259,9 +259,9 @@
 	.gh {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-2);
 		min-height: 28px;
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 700;
 	}
 	.ttl {
@@ -273,7 +273,7 @@
 	.cn {
 		flex: none;
 		color: var(--ink-muted);
-		font-size: 12px;
+		font-size: var(--text-small);
 		font-weight: 500;
 	}
 	.pl {
@@ -282,7 +282,7 @@
 		margin-left: auto;
 	}
 	.warn {
-		font-size: 12px;
+		font-size: var(--text-small);
 		font-weight: 500;
 		color: var(--alert);
 	}
@@ -315,7 +315,7 @@
 	.faders {
 		display: grid;
 		grid-template-columns: repeat(var(--n), minmax(0, 1fr));
-		gap: 14px 8px;
+		gap: 14px var(--space-2);
 		align-items: end;
 		justify-items: center;
 	}
@@ -323,8 +323,8 @@
 		width: 100%;
 	}
 	.cap {
-		margin: 4px 0 -2px;
-		font-size: 12px;
+		margin: var(--space-1) 0 -2px;
+		font-size: var(--text-small);
 		color: var(--ink-muted);
 	}
 	.scn {
@@ -340,7 +340,7 @@
 		min-height: 44px;
 		padding: 0 13px 0 7px;
 		border: 0;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: color-mix(in srgb, var(--ink) 6%, transparent);
 		color: color-mix(in srgb, var(--ink) 85%, transparent);
 		font: 600 12.5px var(--font);
@@ -367,7 +367,7 @@
 	}
 	.sh {
 		margin: 0;
-		font-size: 11px;
+		font-size: var(--text-label);
 		font-weight: 700;
 		letter-spacing: 0.08em;
 		text-transform: uppercase;

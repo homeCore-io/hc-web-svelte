@@ -72,7 +72,7 @@
 		border-radius: 9px;
 		background: var(--con-raise);
 		color: var(--ink);
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 	}
 	.console:hover:not([aria-expanded='true']) {

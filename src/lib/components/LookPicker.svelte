@@ -31,18 +31,30 @@
 
 <div class="looks" role="radiogroup" aria-label={label}>
 	{#if house !== undefined}
-		<button role="radio" aria-checked={current === undefined} onclick={() => pick(undefined)}>
-			<b>Same as the house</b>
-			<small>{house.name}</small>
+		<button
+			class="hc-choice"
+			class:on={current === undefined}
+			role="radio"
+			aria-checked={current === undefined}
+			onclick={() => pick(undefined)}
+		>
+			<strong>Same as the house</strong>
+			<span class="hc-small">{house.name}</span>
 		</button>
 	{/if}
 	{#each looks as l (l.id)}
-		<button role="radio" aria-checked={current === l.id} onclick={() => pick(l.id)}>
+		<button
+			class="hc-choice"
+			class:on={current === l.id}
+			role="radio"
+			aria-checked={current === l.id}
+			onclick={() => pick(l.id)}
+		>
 			<span class="sample" class:lit={glows(l)} class:desk={desk(l)} aria-hidden="true"
 				><span></span><span></span><span></span></span
 			>
-			<b>{l.name}</b>
-			{#if l.sub}<small>{l.sub}</small>{/if}
+			<strong>{l.name}</strong>
+			{#if l.sub}<span class="hc-small">{l.sub}</span>{/if}
 		</button>
 	{/each}
 </div>
@@ -51,28 +63,7 @@
 	.looks {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-		gap: 8px;
-	}
-	button {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: 4px;
-		padding: 12px;
-		border-radius: var(--radius);
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		text-align: left;
-	}
-	button[aria-checked='true'] {
-		border-color: var(--ink);
-		box-shadow: inset 0 0 0 1px var(--ink);
-	}
-	small {
-		color: var(--ink-muted);
-		font-size: 12px;
-		line-height: 1.35;
+		gap: var(--space-2);
 	}
 	/* A hint of each: Classic's even tiles; Lit's glow and a card filled as it dims. */
 	.sample {
@@ -81,10 +72,9 @@
 		gap: 3px;
 		width: 100%;
 		height: 34px;
-		margin-bottom: 4px;
-		padding: 4px;
+		padding: var(--space-1);
 		box-sizing: border-box;
-		border-radius: 8px;
+		border-radius: var(--r-s);
 		background: var(--bg);
 	}
 	.sample span {

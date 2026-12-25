@@ -19,7 +19,8 @@
 	import X from '@lucide/svelte/icons/x';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
-	import Toggle from '#lib/components/Toggle.svelte';
+	import Plus from '@lucide/svelte/icons/plus';
+	import SettingsPage from '#lib/components/SettingsPage.svelte';
 	import Words from '#lib/components/rules/Words.svelte';
 	import { devices } from '#lib/devices.svelte.js';
 	import { rooms } from '#lib/rooms.svelte.js';
@@ -231,14 +232,14 @@
 		const n = rows.filter((r) => r.rule.tags?.includes(tag) && r.rule.enabled !== on).length;
 		if (n === 0) return;
 		const yes = await ask({
-			title: `Turn ${on ? 'on' : 'off'} ${n === 1 ? 'one rule' : `${n} rules`} tagged “${title}”?`,
+			title: `Turn ${on ? 'on' : 'off'} ${n === 1 ? 'one automation' : `${n} automations`} tagged “${title}”?`,
 			go: on ? 'Turn on' : 'Turn off'
 		});
 		if (!yes) return;
 		const ids = rows.filter((r) => r.rule.tags?.includes(tag)).map((r) => r.rule.id);
 		const res = await setManyEnabled(ids, on);
 		note = res.ok
-			? `${title}: ${n === 1 ? 'one rule' : `${n} rules`} turned ${on ? 'on' : 'off'}.`
+			? `${title}: ${n === 1 ? 'one automation' : `${n} automations`} turned ${on ? 'on' : 'off'}.`
 			: res.error;
 		await load();
 	}
@@ -304,7 +305,7 @@
 	async function removeSet(g: RuleGroup) {
 		const yes = await ask({
 			title: `Delete the set “${g.name}”?`,
-			body: 'Its rules stay as they are, on or off. Only the set goes.',
+			body: 'Its automations stay as they are, on or off. Only the set goes.',
 			go: 'Delete',
 			danger: true
 		});
@@ -325,7 +326,7 @@
 		const gone = goneFrom(g);
 		const res = await changeGroup(g.id, { rule_ids: withMembers(g, gone, false) });
 		note = res.ok
-			? `${g.name}: forgot ${gone.length === 1 ? 'one deleted rule' : `${gone.length} deleted rules`}.`
+			? `${g.name}: forgot ${gone.length === 1 ? 'one deleted automation' : `${gone.length} deleted automations`}.`
 			: res.error;
 		await reloadGroups();
 	}
@@ -369,7 +370,7 @@
 		);
 		busy = false;
 		note = res.ok
-			? `${count(selected.length)} turned ${on ? 'on' : 'off'}.${selected.some((r) => byMode[r.id]) ? ' Rules a mode made are left as they are.' : ''}`
+			? `${count(selected.length)} turned ${on ? 'on' : 'off'}.${selected.some((r) => byMode[r.id]) ? ' Automations a mode made are left as they are.' : ''}`
 			: res.error;
 		if (res.ok) picked = {};
 		await load();
@@ -396,7 +397,7 @@
 	async function bulkDelete() {
 		const list = selected.filter((r) => !byMode[r.id]);
 		const yes = await ask({
-			title: `Delete ${list.length === 1 ? `“${list[0]!.name}”` : `${list.length} rules`}?`,
+			title: `Delete ${list.length === 1 ? `“${list[0]!.name}”` : `${list.length} automations`}?`,
 			body:
 				list.length > 1
 					? list
@@ -423,7 +424,7 @@
 		await load();
 	}
 
-	const count = (n: number) => (n === 1 ? 'One rule' : `${n} rules`);
+	const count = (n: number) => (n === 1 ? 'One automation' : `${n} automations`);
 	const stamp = () => new Date().toISOString().slice(0, 10);
 
 	// ---- import and export ----
@@ -450,8 +451,8 @@
 		}
 		if (n > 0) {
 			const yes = await ask({
-				title: `Add ${n === 1 ? 'one rule' : `${n} rules`} from ${f.name}?`,
-				body: 'Each is added as a new rule, as it is in the file, on or off. Rules already here that are the same aren’t replaced: you’ll have both.',
+				title: `Add ${n === 1 ? 'one automation' : `${n} automations`} from ${f.name}?`,
+				body: 'Each is added as a new automation, as it is in the file, on or off. Automations already here that are the same aren’t replaced: you’ll have both.',
 				go: 'Add'
 			});
 			if (!yes) return;
@@ -463,13 +464,33 @@
 			await load();
 		}
 	}
+
+	// ---- the page's own line: how many, how many on, how many need a look ----
+	const failing = $derived(rows.filter((r) => runs[r.rule.id]?.failed).length);
+	const facts = $derived(
+		rules === null
+			? undefined
+			: [
+					count(rows.length).toLowerCase(),
+					`${onCount} on`,
+					tally.attention > 0
+						? `${tally.attention} ${tally.attention === 1 ? 'needs' : 'need'} a look`
+						: '',
+					failing > 0 ? `${failing} failed lately` : ''
+				]
+					.filter(Boolean)
+					.join(' · ')
+	);
 </script>
 
 {#snippet rowOf(row: Row, inFamily = false)}
 	{@const r = row.rule}
 	{@const last = runs[r.id]}
 	{@const href = `/settings/automations/${encodeURIComponent(r.id)}`}
-	<div class="row" class:off={!r.enabled} class:kin={inFamily} class:picked={picked[r.id]}>
+	{@const trouble = row.byAlert?.alert_deleted
+		? row.trouble.filter((t) => !t.startsWith('Its alert was deleted'))
+		: row.trouble}
+	<li class="hc-item row" class:kin={inFamily} class:picked={picked[r.id]}>
 		{#if wide.current && canWrite}
 			<input
 				type="checkbox"
@@ -477,48 +498,55 @@
 				checked={!!picked[r.id]}
 				onchange={() => pick(r.id)}
 			/>
-			<Toggle
-				on={r.enabled}
-				label={`${r.name} on`}
+			<input
+				type="checkbox"
+				class="hc-switch"
+				checked={r.enabled}
 				disabled={!!row.byMode}
-				onchange={(on) => void turn(r, on)}
+				aria-label={`${r.name} on`}
+				onchange={(e) => void turn(r, e.currentTarget.checked)}
 			/>
 		{/if}
-		<a class="say" {href}>
+		<a class="hc-item-body say" class:off={!r.enabled} {href}>
 			<span class="words"><Words words={row.words} /></span>
-			<span class="meta">
+			<span class="hc-small meta">
 				<span class="name">{r.name}</span>
 				{#if !wide.current && !r.enabled}<span>· off</span>{/if}
-				{#if row.byAlert?.waiting}<span class="waitingby">· waiting</span>{/if}
+				{#if row.byAlert?.waiting}<span>· waiting</span>{/if}
 				{#if row.byMode}<span>· made by {row.byMode}</span>{/if}
-				{#if paused.has(r.id)}<span class="pausedby">· paused by a rule</span>{/if}
+				{#if paused.has(r.id)}<span>· paused by an automation</span>{/if}
 			</span>
 		</a>
 		<span
-			class="last"
+			class="hc-state last"
+			class:bad={!!last?.failed}
+			class:good={!last?.failed && !!last?.ran}
+			class:off={!last?.ran && !last?.failed}
 			title={last?.tried && last.tried !== last.ran
 				? `Last checked ${whenText(last.tried, clock.now)}`
-				: undefined}>{last?.ran ? `ran ${whenText(last.ran, clock.now)}` : ''}</span
+				: undefined}
+			>{last?.failed
+				? `Failed ${last.ran ? whenText(last.ran, clock.now) : 'last time'}`
+				: last?.ran
+					? `Ran ${whenText(last.ran, clock.now)}`
+					: 'Not run lately'}</span
 		>
 		{#if !wide.current}<ChevronRight size={18} aria-hidden="true" />{/if}
-	</div>
-	{@const trouble = row.byAlert?.alert_deleted
-		? row.trouble.filter((t) => !t.startsWith('Its alert was deleted'))
-		: row.trouble}
-	{#if row.byAlert}
-		{@const said = cardLine(row.byAlert, alertNames)}
-		<a class="trouble by {said.tone}" {href}
-			><Bell size={14} aria-hidden="true" /><span>{said.text}</span></a
-		>
-	{/if}
-	{#if trouble.length > 0}
-		<a class="trouble bad" {href}>{trouble.join(' · ')}</a>
-	{:else if row.alertish && !row.byAlert && r.enabled !== false && show !== 'off'}
-		<p class="trouble lit">
-			It only sends a message. If it’s about something staying open or on, an
-			<a href="/settings/alerts">alert</a> does that without a rule.
-		</p>
-	{/if}
+		{#if row.byAlert}
+			{@const said = cardLine(row.byAlert, alertNames)}
+			<a class="under by {said.tone}" {href}
+				><Bell size={14} aria-hidden="true" /><span>{said.text}</span></a
+			>
+		{/if}
+		{#if trouble.length > 0}
+			<a class="under hc-state bad" {href}>{trouble.join(' · ')}</a>
+		{:else if row.alertish && !row.byAlert && r.enabled !== false && show !== 'off'}
+			<p class="under hc-small">
+				It only sends a message. If it’s about something staying open or on, an
+				<a href="/settings/alerts">alert</a> does that without an automation.
+			</p>
+		{/if}
+	</li>
 {/snippet}
 
 {#snippet setForm(g: RuleGroup | null)}
@@ -529,29 +557,43 @@
 			void saveSet();
 		}}
 	>
-		<label>Name <input bind:value={setName} required /></label>
-		<label>What it’s for <input bind:value={setAbout} placeholder="Optional" /></label>
-		{#if setProblem && setName.trim() !== ''}<p class="bad" role="alert">{setProblem}</p>{/if}
+		<label class="hc-field"
+			><span class="hc-label">Name</span><input
+				class="hc-input"
+				bind:value={setName}
+				required
+			/></label
+		>
+		<label class="hc-field"
+			><span class="hc-label">What it’s for</span><input
+				class="hc-input"
+				bind:value={setAbout}
+				placeholder="Optional"
+			/></label
+		>
+		{#if setProblem && setName.trim() !== ''}<p class="problem" role="alert">{setProblem}</p>{/if}
 		{#if !g && selected.length}
-			<p class="quiet">
+			<p class="hc-small wide-line">
 				It starts with the {selected.length === 1
-					? 'selected rule'
-					: `${selected.length} selected rules`}{selected.some((r) => byMode[r.id])
-					? ', leaving out rules a mode made'
+					? 'selected automation'
+					: `${selected.length} selected automations`}{selected.some((r) => byMode[r.id])
+					? ', leaving out automations a mode made'
 					: ''}.
 			</p>
 		{/if}
 		<div class="buttons">
-			<button type="submit" disabled={busy || !!setProblem}>{g ? 'Save' : 'Make the set'}</button>
-			<button type="button" class="plain" onclick={() => (editing = null)}>Cancel</button>
+			<button type="submit" class="hc-btn go" disabled={busy || !!setProblem}
+				>{g ? 'Save' : 'Make the set'}</button
+			>
+			<button type="button" class="hc-btn quiet" onclick={() => (editing = null)}>Cancel</button>
 			{#if g && goneFrom(g).length}
-				<button type="button" class="plain" onclick={() => forgetGone(g)}
-					>Forget the deleted rules</button
+				<button type="button" class="hc-btn" onclick={() => forgetGone(g)}
+					>Forget the deleted automations</button
 				>
 			{/if}
 			{#if g}
-				<span class="spacer"></span>
-				<button type="button" class="danger" onclick={() => removeSet(g)}>Delete set…</button>
+				<span class="grow"></span>
+				<button type="button" class="hc-btn danger" onclick={() => removeSet(g)}>Delete set</button>
 			{/if}
 		</div>
 	</form>
@@ -563,17 +605,18 @@
 	{:else}
 		{@const open = isOpen(item.family.key)}
 		{@const on = item.rows.filter((r) => r.rule.enabled).length}
-		<div class="family" class:open>
+		<li class="hc-item family" class:open>
 			{#if wide.current && canWrite}
 				<input
 					type="checkbox"
-					aria-label={`Select the ${item.rows.length} rules of ${item.family.label}`}
+					aria-label={`Select the ${item.rows.length} automations of ${item.family.label}`}
 					checked={item.rows.every((r) => picked[r.rule.id])}
 					onchange={() => pickAll(item.rows)}
 				/>
 			{/if}
 			<button
 				type="button"
+				class="fold"
 				aria-expanded={open}
 				onclick={() => (unfolded = { ...unfolded, [item.family.key]: !open })}
 			>
@@ -582,22 +625,22 @@
 						aria-hidden="true"
 					/>{/if}
 				<strong>{item.family.label}</strong>
-				<span class="chip"
-					>{item.rows.length} rules{on < item.rows.length
+				<span class="hc-small"
+					>{item.rows.length} automations{on < item.rows.length
 						? `, ${item.rows.length - on} off`
 						: ''}</span
 				>
-				{#if item.rows.some((r) => r.trouble.length)}<span class="chip bad">needs attention</span
+				{#if item.rows.some((r) => r.trouble.length)}<span class="hc-state bad">Needs a look</span
 					>{/if}
 			</button>
 			{#if canCombine}
 				<a
-					class="link"
+					class="hc-btn small quiet"
 					href={`/settings/automations/new?combine=${item.rows.map((r) => r.rule.id).join(',')}`}
-					>Combine…</a
+					>Combine</a
 				>
 			{/if}
-		</div>
+		</li>
 		{#if open}
 			{#each item.rows as row (row.rule.id)}{@render rowOf(row, true)}{/each}
 		{/if}
@@ -607,35 +650,15 @@
 {#if !session.can('automations:read')}
 	<p class="quiet">Settings are for people who may change the house.</p>
 {:else}
-	<div class="page">
-		<div class="tools">
-			<label class="search">
-				<Search size={18} aria-hidden="true" />
-				<input
-					type="search"
-					bind:value={query}
-					onchange={() => set('q', query.trim())}
-					placeholder="A device, a room or a rule"
-					aria-label="Find automations"
-				/>
-			</label>
-			<div class="chips" role="group" aria-label="Show">
-				{#each CHIPS.filter((c) => c.id !== 'alerts' || alertLinks.known) as c (c.id)}
-					<button
-						type="button"
-						aria-pressed={show === c.id}
-						class:bad={c.id === 'attention' && tally.attention > 0}
-						onclick={() => set('show', c.id === 'all' ? null : c.id)}
-						>{c.label} <span class="n">{tally[c.id]}</span></button
-					>
-				{/each}
-			</div>
-			<span class="spacer"></span>
+	<SettingsPage title="Automations" {facts}>
+		{#snippet actions()}
+			<button type="button" class="hc-btn" onclick={exportEvery}>Export all</button>
 			{#if canWrite}
-				<a class="new" href="/settings/automations/new">+ New automation</a>
-				<button type="button" class="plain" onclick={() => file?.click()}>Import…</button>
+				<button type="button" class="hc-btn" onclick={() => file?.click()}>Import</button>
+				<a class="hc-btn go" href="/settings/automations/new"
+					><Plus size={16} aria-hidden="true" />New automation</a
+				>
 			{/if}
-			<button type="button" class="plain" onclick={exportEvery}>Export all</button>
 			<input
 				bind:this={file}
 				type="file"
@@ -643,186 +666,258 @@
 				hidden
 				onchange={importFile}
 			/>
+		{/snippet}
+
+		<div class="hc-toolbar">
+			<label class="search">
+				<Search size={18} aria-hidden="true" />
+				<input
+					type="search"
+					bind:value={query}
+					onchange={() => set('q', query.trim())}
+					placeholder="A device, a room or an automation"
+					aria-label="Find automations"
+				/>
+			</label>
+			<div class="chips" role="group" aria-label="Show">
+				{#each CHIPS.filter((c) => c.id !== 'alerts' || alertLinks.known) as c (c.id)}
+					<button
+						type="button"
+						class="hc-chip"
+						class:on={show === c.id}
+						aria-pressed={show === c.id}
+						onclick={() => set('show', c.id === 'all' ? null : c.id)}
+						>{c.label}
+						<span class="n" class:bad={c.id === 'attention' && tally.attention > 0 && show !== c.id}
+							>{tally[c.id]}</span
+						></button
+					>
+				{/each}
+			</div>
 		</div>
 
 		{#if note}<p class="note" role="status">{note}</p>{/if}
 
 		{#if imported?.error}
-			<div class="failures" role="alert">
-				<strong>Nothing was added. {imported.error}</strong>
-				{#if imported.failures?.length}
-					<ul>
-						{#each imported.failures as f (f.index)}<li>
-								<b>{f.name || `Rule ${f.index + 1}`}</b>: {f.error}
-							</li>{/each}
-					</ul>
-					<span
-						>homeCore adds all of a file or none of it. Change those, or take them out of the file,
-						and try again.</span
-					>
-				{/if}
-				<button type="button" class="plain" onclick={() => (imported = null)}>Close</button>
+			<div class="hc-notice bad failures" role="alert">
+				<div class="hc-notice-text">
+					<strong>Nothing was added. {imported.error}</strong>
+					{#if imported.failures?.length}
+						<ul>
+							{#each imported.failures as f (f.index)}<li>
+									<b>{f.name || `Automation ${f.index + 1}`}</b>: {f.error}
+								</li>{/each}
+						</ul>
+						<span
+							>homeCore adds all of a file or none of it. Change those, or take them out of the
+							file, and try again.</span
+						>
+					{/if}
+				</div>
+				<button type="button" class="hc-btn small" onclick={() => (imported = null)}>Close</button>
 			</div>
 		{/if}
 
 		{#if rules && rows.length > 0}
-			<section class="sets" aria-label="Sets of rules">
-				<header>
-					<h2>Sets</h2>
+			<section class="hc-panel" aria-label="Sets of automations">
+				<div class="hc-panel-head">
+					<h2 class="hc-eyebrow">Sets</h2>
 					{#if editing !== 'new' && canWrite}
-						<button type="button" class="link" onclick={() => editSet(null)}
-							>{selected.length
-								? `New set of the ${selected.length} selected…`
-								: 'New set…'}</button
+						<button type="button" class="hc-btn small" onclick={() => editSet(null)}
+							>{selected.length ? `New set of the ${selected.length} selected` : 'New set'}</button
 						>
 					{/if}
-				</header>
+				</div>
 				{#if groups.length === 0 && editing !== 'new'}
-					<p class="quiet">
-						A set is rules you turn on and off together, for when you’re away, say. Select rules and
-						make one, or make it empty and add rules later.
+					<p class="hc-small pad">
+						A set is automations you turn on and off together, for when you’re away, say. Select
+						some and make one, or make it empty and add to it later.
 					</p>
 				{/if}
-				{#each groups as g (g.id)}
-					{@const inSet = rows.filter((r) => g.rule_ids.includes(r.rule.id))}
-					{@const gone = goneFrom(g)}
-					<div class="set" class:looking={setId === g.id}>
-						<span
-							><strong>{g.name}</strong> · {inSet.filter((r) => r.rule.enabled).length} of {inSet.length}
-							on{#if gone.length}<span class="gone">
-									· {gone.length === 1 ? 'one deleted rule' : `${gone.length} deleted rules`}</span
+				<ul class="hc-list">
+					{#each groups as g (g.id)}
+						{@const inSet = rows.filter((r) => g.rule_ids.includes(r.rule.id))}
+						{@const gone = goneFrom(g)}
+						<li class="hc-item" class:looking={setId === g.id}>
+							<span class="hc-item-body set-body">
+								<span>{g.name}</span>
+								<span class="hc-small"
+									>{inSet.filter((r) => r.rule.enabled).length} of {inSet.length} on{g.description
+										? ` · ${g.description}`
+										: ''}</span
+								>
+							</span>
+							{#if gone.length}<span class="hc-state bad"
+									>{gone.length === 1
+										? 'One deleted automation'
+										: `${gone.length} deleted automations`}</span
 								>{/if}
-							{#if g.description}<small>{g.description}</small>{/if}</span
-						>
-						<button
-							type="button"
-							class="plain"
-							aria-pressed={setId === g.id}
-							onclick={() => set('set', setId === g.id ? null : g.id)}
-							>{setId === g.id ? 'Show all' : 'Show'}</button
-						>
-						{#if canWrite}
 							<button
 								type="button"
-								class="plain"
-								disabled={inSet.length === 0}
-								onclick={() => turnGroup(g, true)}>All on</button
+								class="hc-btn small"
+								aria-pressed={setId === g.id}
+								onclick={() => set('set', setId === g.id ? null : g.id)}
+								>{setId === g.id ? 'Show all' : 'Show'}</button
 							>
-							<button
-								type="button"
-								class="plain"
-								disabled={inSet.length === 0}
-								onclick={() => turnGroup(g, false)}>All off</button
-							>
-							<button
-								type="button"
-								class="plain"
-								aria-expanded={editing === g.id}
-								onclick={() => (editing === g.id ? (editing = null) : editSet(g))}>Change…</button
-							>
-						{/if}
-					</div>
-					{#if editing === g.id}{@render setForm(g)}{/if}
-				{/each}
-				{#if editing === 'new'}{@render setForm(null)}{/if}
+							{#if canWrite}
+								<button
+									type="button"
+									class="hc-btn small"
+									disabled={inSet.length === 0}
+									onclick={() => turnGroup(g, true)}>All on</button
+								>
+								<button
+									type="button"
+									class="hc-btn small"
+									disabled={inSet.length === 0}
+									onclick={() => turnGroup(g, false)}>All off</button
+								>
+								<button
+									type="button"
+									class="hc-btn small quiet"
+									aria-expanded={editing === g.id}
+									onclick={() => (editing === g.id ? (editing = null) : editSet(g))}>Change</button
+								>
+							{/if}
+							{#if editing === g.id}{@render setForm(g)}{/if}
+						</li>
+					{/each}
+					{#if editing === 'new'}<li class="hc-item">{@render setForm(null)}</li>{/if}
+				</ul>
 			</section>
 		{/if}
 
 		{#if lookingAt}
 			<p class="note" role="status">
 				Showing the set “{lookingAt.name}”.
-				<button type="button" class="link" onclick={() => set('set', null)}>Show all rules</button>
+				<button type="button" class="hc-btn small quiet" onclick={() => set('set', null)}
+					>Show all automations</button
+				>
 			</p>
 		{/if}
 
 		{#if failed}
-			<p class="note bad" role="alert">{failed}</p>
+			<div class="hc-notice bad" role="alert"><span class="hc-notice-text">{failed}</span></div>
 		{:else if rules === null}
-			<p class="quiet">Loading rules…</p>
+			<p class="quiet">Loading automations…</p>
 		{:else if shown.length === 0}
-			<p class="quiet">
-				{#if rows.length === 0}The house has no rules yet.{:else}No rule matches{query.trim()
-						? ` “${query.trim()}”`
-						: ' this filter'}.
-					<button
-						type="button"
-						class="link"
-						onclick={() => {
-							query = '';
-							set('q', null);
-							set('show', null);
-						}}>Show them all</button
-					>{/if}
-			</p>
+			<section class="hc-panel">
+				<div class="hc-empty">
+					{#if rows.length === 0}
+						<strong>No automations yet</strong>
+						An automation does something when something happens: lights on at sunset, a message when a
+						door stays open.
+						{#if canWrite}<a class="hc-btn go" href="/settings/automations/new"
+								><Plus size={16} aria-hidden="true" />New automation</a
+							>{/if}
+					{:else}
+						<strong>Nothing matches</strong>
+						No automation matches{query.trim() ? ` “${query.trim()}”` : ' this filter'}.
+						<button
+							type="button"
+							class="hc-btn"
+							onclick={() => {
+								query = '';
+								set('q', null);
+								set('show', null);
+							}}>Show them all</button
+						>
+					{/if}
+				</div>
+			</section>
 		{:else}
 			{#each grouped as g (g.tag)}
-				<section class="group">
-					<header>
-						<h2>{g.title} <span class="n">{g.count}</span></h2>
+				<section class="hc-panel group">
+					<div class="hc-panel-head">
+						<h2 class="hc-section-title">{g.title}</h2>
+						{#if g.tag !== '' && g.tag !== g.title}<code class="tag">{g.tag}</code>{/if}
+						<span class="hc-small">{g.count}</span>
+						<span class="grow"></span>
 						{#if g.tag !== '' && wide.current && canWrite}
-							<button type="button" class="link" onclick={() => turnTag(g.tag, g.title, true)}
-								>All on</button
+							<button
+								type="button"
+								class="hc-btn small quiet"
+								onclick={() => turnTag(g.tag, g.title, true)}>All on</button
 							>
-							<button type="button" class="link" onclick={() => turnTag(g.tag, g.title, false)}
-								>All off</button
+							<button
+								type="button"
+								class="hc-btn small quiet"
+								onclick={() => turnTag(g.tag, g.title, false)}>All off</button
 							>
 						{/if}
-					</header>
-					<div class="card">
+					</div>
+					<ul class="hc-list">
 						{#each g.items as item ('row' in item ? item.row.rule.id : item.family.key)}
 							{@render itemOf(item)}
 						{/each}
-					</div>
+					</ul>
 				</section>
 			{/each}
 		{/if}
 		{#if rules && shown.length > 0}
-			<p class="quiet">
-				{rows.length === 1 ? 'One rule' : `${rows.length} rules`}, {onCount} on. A rule with two tags
-				is under both.
-			</p>
+			<p class="hc-small">An automation with two tags is under both.</p>
 		{/if}
 		{#if values.length}
-			<details class="values">
-				<summary>House values rules keep <span class="n">{values.length}</span></summary>
-				<dl>
+			<details class="hc-panel values">
+				<summary>House values automations keep <span class="n">{values.length}</span></summary>
+				<dl class="hc-kv">
 					{#each values as [name, v] (name)}
 						<dt><code>{name}</code></dt>
 						<dd>{typeof v === 'string' ? v : JSON.stringify(v)}</dd>
 					{/each}
 				</dl>
-				<p class="quiet">As they are now. homeCore forgets them when it restarts.</p>
+				<p class="hc-small">As they are now. homeCore forgets them when it restarts.</p>
 			</details>
 		{/if}
-	</div>
+	</SettingsPage>
 
 	{#if selected.length > 0}
-		<div class="bulk" role="region" aria-label="Selected rules">
+		<div class="bulk" role="region" aria-label="Selected automations">
 			<strong>{selected.length} selected</strong>
-			<button type="button" disabled={busy} onclick={() => bulkTurn(true)}>Turn on</button>
-			<button type="button" disabled={busy} onclick={() => bulkTurn(false)}>Turn off</button>
-			<span class="tag">
-				<input bind:value={tagText} placeholder="A tag" aria-label="Tag" list="known-tags" />
-				<button type="button" disabled={busy || tagText.trim() === ''} onclick={() => bulkTag(true)}
-					>Tag</button
+			<button type="button" class="hc-btn small" disabled={busy} onclick={() => bulkTurn(true)}
+				>Turn on</button
+			>
+			<button type="button" class="hc-btn small" disabled={busy} onclick={() => bulkTurn(false)}
+				>Turn off</button
+			>
+			<span class="tagset">
+				<input
+					class="hc-input"
+					bind:value={tagText}
+					placeholder="A tag"
+					aria-label="Tag"
+					list="known-tags"
+				/>
+				<button
+					type="button"
+					class="hc-btn small"
+					disabled={busy || tagText.trim() === ''}
+					onclick={() => bulkTag(true)}>Tag</button
 				>
 				<button
 					type="button"
+					class="hc-btn small"
 					disabled={busy || tagText.trim() === ''}
 					onclick={() => bulkTag(false)}>Untag</button
 				>
 			</span>
 			{#if groups.length}
-				<span class="tag">
-					<select bind:value={intoSet} aria-label="Set">
-						<option value="">A set…</option>
+				<span class="tagset">
+					<select class="hc-select" bind:value={intoSet} aria-label="Set">
+						<option value="">A set</option>
 						{#each groups as g (g.id)}<option value={g.id}>{g.name}</option>{/each}
 					</select>
-					<button type="button" disabled={busy || !intoSet} onclick={() => bulkSet(true)}
-						>Add to set</button
+					<button
+						type="button"
+						class="hc-btn small"
+						disabled={busy || !intoSet}
+						onclick={() => bulkSet(true)}>Add to set</button
 					>
-					<button type="button" disabled={busy || !intoSet} onclick={() => bulkSet(false)}
-						>Take out</button
+					<button
+						type="button"
+						class="hc-btn small"
+						disabled={busy || !intoSet}
+						onclick={() => bulkSet(false)}>Take out</button
 					>
 				</span>
 			{/if}
@@ -833,55 +928,40 @@
 			</datalist>
 			<button
 				type="button"
+				class="hc-btn small"
 				disabled={busy}
 				onclick={() => download($state.snapshot(selected), `homecore-rules-${stamp()}.json`)}
 				>Export</button
 			>
-			<button type="button" class="danger" disabled={busy} onclick={bulkDelete}>Delete…</button>
-			<button type="button" class="clear" aria-label="Clear selection" onclick={() => (picked = {})}
-				><X size={18} aria-hidden="true" /></button
+			<button type="button" class="hc-btn small danger" disabled={busy} onclick={bulkDelete}
+				>Delete</button
+			>
+			<button
+				type="button"
+				class="hc-btn icon quiet"
+				aria-label="Clear selection"
+				onclick={() => (picked = {})}><X size={18} aria-hidden="true" /></button
 			>
 		</div>
 	{/if}
 {/if}
 
 <style>
-	.page {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-4);
-	}
-	.tools {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-2) var(--space-3);
-	}
-	.spacer {
-		flex: 1;
-	}
-	/* On a phone the buttons start the line under the filters, not off to one
-	   side (#59); the filters wrap, nothing to scroll sideways. */
-	@media (max-width: 699px) {
-		.spacer {
-			display: none;
-		}
-		.tools .chips {
-			width: 100%;
-		}
-	}
 	.search {
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
 		flex: 1 1 260px;
-		max-width: 420px;
-		height: 42px;
+		max-width: 320px;
+		height: var(--control);
 		padding: 0 var(--space-3);
-		border-radius: 21px;
+		border-radius: var(--r-m);
 		background: var(--surface);
 		border: 1px solid var(--line);
 		color: var(--ink-muted);
+	}
+	.search:focus-within {
+		border-color: var(--accent);
 	}
 	.search input {
 		flex: 1;
@@ -891,111 +971,41 @@
 		outline: none;
 		color: var(--ink);
 		font: inherit;
+		font-size: var(--text-note);
 	}
 	.chips {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 6px;
-	}
-	.chips button {
-		height: 34px;
-		padding: 0 12px;
-		border-radius: 17px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
-		font-weight: 600;
-		font-size: 13px;
-	}
-	.chips button.bad {
-		color: var(--alert);
-		border-color: var(--alert-line);
-	}
-	.chips button[aria-pressed='true'] {
-		background: var(--ink);
-		color: var(--bg);
-		border-color: var(--ink);
+		gap: var(--space-2);
 	}
 	.n {
 		opacity: 0.7;
 		font-variant-numeric: tabular-nums;
-		font-weight: 500;
 	}
-	.plain {
-		height: 34px;
-		padding: 0 14px;
-		border-radius: 17px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
-		font-weight: 600;
-		font-size: 13px;
+	.n.bad {
+		opacity: 1;
+		color: var(--state-bad-ink);
 	}
-	.new {
-		height: 34px;
-		padding: 0 14px;
-		border-radius: 17px;
-		display: inline-flex;
-		align-items: center;
-		background: var(--accent);
-		color: var(--accent-ink);
-		font-weight: 700;
-		font-size: 13px;
-		text-decoration: none;
-	}
-	/* One link style for the list's small actions — Combine… was underlined (#56). */
-	.link {
-		border: none;
-		background: none;
-		padding: 0 4px;
-		text-decoration: none;
-		color: var(--accent);
-		font: inherit;
-		font-size: 12px;
-		font-weight: 700;
-	}
-	.group {
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
-	}
-	.group header {
-		display: flex;
-		align-items: baseline;
-		gap: var(--space-2);
-		margin: 0 4px;
-	}
-	h2 {
-		margin: 0;
-		font-size: 12px;
-		font-weight: 600;
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-		color: var(--ink-muted);
-	}
-	.group header h2 {
+	.grow {
 		flex: 1;
 	}
-	.card {
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--card-line);
-		overflow: hidden;
+	.group .hc-panel-head {
+		gap: var(--space-2);
 	}
-	.card > :global(* + *) {
-		border-top: 1px solid var(--line);
+	.tag {
+		padding: 1px 6px;
+		border-radius: var(--r-s);
+		background: var(--surface-2);
+		font-family: var(--font-num);
+		font-size: var(--text-label);
+		color: var(--ink-muted);
 	}
 	.row {
-		display: flex;
-		align-items: center;
-		gap: var(--space-3);
-		padding: 10px var(--space-4);
+		flex-wrap: wrap;
 	}
 	.row.kin {
-		padding-left: calc(var(--space-4) + 28px);
-		background: color-mix(in srgb, var(--surface-2) 35%, var(--surface));
+		padding-left: calc(var(--space-4) + 26px);
+		background: color-mix(in srgb, var(--ink) 3%, transparent);
 	}
 	.row.picked {
 		background: var(--nav-on);
@@ -1005,258 +1015,146 @@
 		color: var(--ink-muted);
 	}
 	.say {
-		flex: 1;
-		min-width: 0;
 		display: flex;
 		flex-direction: column;
 		gap: 2px;
 		color: var(--ink);
+		font-weight: 500;
 		text-decoration: none;
-		line-height: 1.45;
 	}
-	.off .say {
-		opacity: 0.6;
+	.say.off .words {
+		color: var(--ink-muted);
 	}
 	.say:hover .words {
 		text-decoration: underline;
-		text-decoration-color: var(--line);
+		text-decoration-color: var(--line-strong);
 	}
 	.meta {
 		display: flex;
 		flex-wrap: wrap;
 		gap: 4px;
-		font-size: 12.5px;
-		color: var(--ink-muted);
 	}
 	.last {
 		flex: none;
-		width: 120px;
-		text-align: right;
-		font-size: 12.5px;
+		white-space: nowrap;
+	}
+	.under {
+		flex: 1 1 100%;
+		min-width: 0;
+		margin: 0;
+		white-space: normal;
+		overflow-wrap: anywhere;
+		text-decoration: none;
+	}
+	.under.by {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
-	@media (max-width: 699px) {
-		.last {
-			width: auto;
-			max-width: 84px;
-		}
+	.under.by.wait {
+		color: var(--state-on-ink);
 	}
-	.trouble {
-		display: block;
-		margin: 0;
-		padding: 8px var(--space-4) 10px calc(var(--space-4) + 98px);
-		font-size: 13px;
-		font-weight: 600;
-		line-height: 1.45;
-		text-decoration: none;
-		border-top: none !important;
+	.under.by.bad {
+		color: var(--state-bad-ink);
 	}
-	@media (max-width: 699px) {
-		.trouble {
-			padding-left: var(--space-4);
-		}
-	}
-	.trouble.bad {
-		color: var(--alert);
-	}
-	.trouble.by {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		font-weight: 500;
-		color: var(--lit-ink);
-	}
-	.trouble.by :global(svg) {
-		flex: none;
-	}
-	.trouble.by.wait {
-		font-weight: 600;
-	}
-	.trouble.by.bad {
-		color: var(--alert);
-		font-weight: 600;
-	}
-	.waitingby {
-		color: var(--lit-ink);
-		font-weight: 600;
-	}
-	.trouble.lit {
-		color: var(--lit-ink);
-		font-weight: 500;
-	}
-	.trouble.lit a {
-		color: inherit;
-		font-weight: 700;
+	.under a {
+		color: var(--accent);
 	}
 	.family {
-		display: flex;
-		align-items: center;
-		gap: var(--space-3);
-		padding: 6px var(--space-4);
+		background: color-mix(in srgb, var(--ink) 3%, transparent);
 	}
-	.family button {
+	.fold {
 		flex: 1;
+		min-width: 0;
 		display: flex;
-		align-items: center;
 		flex-wrap: wrap;
+		align-items: center;
 		gap: var(--space-2);
-		min-height: 40px;
-		border: none;
-		background: none;
+		min-height: var(--row);
 		padding: 0;
+		border: 0;
+		background: none;
 		color: var(--ink);
 		font: inherit;
 		text-align: left;
+		cursor: pointer;
 	}
-	.family button :global(svg) {
+	.fold :global(svg) {
+		flex: none;
 		color: var(--ink-muted);
 	}
-	.chip {
-		height: 24px;
-		padding: 0 10px;
-		border-radius: 12px;
-		display: inline-flex;
-		align-items: center;
-		font-size: 12px;
-		font-weight: 700;
-		background: var(--surface-2);
-		color: var(--ink-muted);
-	}
-	.chip.bad {
-		background: var(--alert-bg);
-		color: var(--alert);
-	}
-	.sets {
+	.set-body {
 		display: flex;
 		flex-direction: column;
-		gap: 6px;
 	}
-	.sets header {
-		display: flex;
-		align-items: baseline;
-		gap: var(--space-3);
+	.looking {
+		box-shadow: inset 3px 0 0 var(--accent);
 	}
-	.set {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-2);
-		padding: var(--space-2) var(--space-4);
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--card-line);
-	}
-	.set.looking {
-		border-color: var(--accent);
-	}
-	.set > span {
-		flex: 1 1 200px;
-	}
-	.set small {
-		display: block;
-		color: var(--ink-muted);
-	}
-	.set .gone,
-	.set-form .bad {
-		color: var(--alert);
-	}
-	.set-form .danger {
-		height: 34px;
-		padding: 0 14px;
-		border-radius: 17px;
-		border: none;
-		background: var(--alert);
-		color: var(--alert-ink);
-		font: inherit;
-		font-weight: 600;
-	}
-	.set-form .spacer {
-		flex: 1;
+	.pad {
+		margin: 0;
+		padding: var(--space-3) var(--space-4);
 	}
 	.set-form {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-2);
-		padding: var(--space-3) var(--space-4);
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--card-line);
+		flex: 1 1 100%;
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+		gap: var(--space-3);
+		padding: var(--space-2) 0;
 	}
-	.set-form label {
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
-		font-size: 13px;
-		font-weight: 600;
-	}
-	.set-form input {
-		max-width: 420px;
-		height: 38px;
-		padding: 0 var(--space-3);
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		background: var(--bg);
-		color: var(--ink);
-		font: inherit;
-		font-weight: 400;
-	}
-	.set-form button[type='submit'] {
-		height: 34px;
-		padding: 0 14px;
-		border-radius: 17px;
-		border: none;
-		background: var(--accent);
-		color: var(--accent-ink);
-		font: inherit;
-		font-weight: 700;
-		font-size: 13px;
-	}
-	.set-form button:disabled {
-		opacity: 0.5;
+	.set-form .buttons,
+	.set-form .problem,
+	.set-form .wide-line {
+		grid-column: 1 / -1;
+		margin: 0;
 	}
 	.set-form .buttons {
 		display: flex;
 		flex-wrap: wrap;
+		align-items: center;
 		gap: var(--space-2);
 	}
-	.set-form p {
-		margin: 0;
-		font-size: 13px;
+	.problem {
+		font-size: var(--text-note);
+		color: var(--state-bad-ink);
 	}
 	.quiet {
 		margin: 0;
-		font-size: 13px;
 		color: var(--ink-muted);
+		font-size: var(--text-note);
 	}
 	.note {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2);
 		margin: 0;
 		padding: var(--space-2) var(--space-3);
-		border-radius: 10px;
-		background: var(--lit-bg);
-		color: var(--lit-ink);
-		font-weight: 600;
-	}
-	.note.bad,
-	.failures {
-		background: var(--alert-bg);
-		color: var(--alert);
-	}
-	.failures {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: var(--space-2);
-		padding: var(--space-3) var(--space-4);
-		border-radius: var(--radius);
+		border-radius: var(--r-m);
+		border: 1px solid var(--line);
+		background: var(--surface);
+		font-size: var(--text-note);
 	}
 	.failures ul {
-		margin: 0;
+		margin: var(--space-2) 0;
 		padding-left: 18px;
-		color: var(--ink);
 	}
 	.failures span {
-		color: var(--ink);
-		font-size: 13px;
+		display: block;
+	}
+	.values {
+		padding: var(--space-3) var(--space-4);
+	}
+	.values summary {
+		font-weight: 600;
+		cursor: pointer;
+	}
+	.values dl {
+		margin: var(--space-3) 0;
+	}
+	.values dd {
+		overflow-wrap: anywhere;
 	}
 	.bulk {
 		position: sticky;
@@ -1268,9 +1166,9 @@
 		gap: var(--space-2) var(--space-3);
 		margin-top: var(--space-3);
 		padding: var(--space-3) var(--space-4);
-		border-radius: var(--radius);
-		background: var(--ink);
-		color: var(--bg);
+		border-radius: var(--r-l);
+		border: 1px solid var(--line-strong);
+		background: var(--surface-2);
 		box-shadow: var(--shadow);
 	}
 	@media (min-width: 700px) and (orientation: landscape), (min-width: 1100px) {
@@ -1279,78 +1177,28 @@
 		}
 	}
 	.bulk strong {
-		flex: 1;
+		flex: 1 1 auto;
 	}
-	.bulk button,
-	.bulk input {
-		height: 36px;
-		padding: 0 14px;
-		border-radius: 18px;
-		border: 1px solid color-mix(in srgb, var(--bg) 40%, transparent);
-		background: none;
-		color: var(--bg);
-		font: inherit;
-		font-weight: 700;
-	}
-	.bulk select {
-		height: 36px;
-		max-width: 160px;
-		padding: 0 10px;
-		border-radius: 18px;
-		border: 1px solid color-mix(in srgb, var(--bg) 40%, transparent);
-		background: var(--ink);
-		color: var(--bg);
-		font: inherit;
-	}
-	.bulk input {
-		width: 120px;
-		font-weight: 500;
-	}
-	.bulk input::placeholder {
-		color: color-mix(in srgb, var(--bg) 60%, transparent);
-	}
-	.bulk .tag {
+	.tagset {
 		display: flex;
-		gap: 6px;
-	}
-	.bulk .danger {
-		border: none;
-		background: var(--alert);
-		color: var(--alert-ink);
-	}
-	.bulk .clear {
-		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
-		justify-content: center;
-		width: 36px;
-		padding: 0;
+		gap: var(--space-2);
 	}
-	.bulk button:disabled {
-		opacity: 0.5;
+	.tagset .hc-input {
+		width: 12ch;
+		height: var(--control-s);
 	}
-	.pausedby {
-		color: var(--lit-ink);
-		font-weight: 600;
+	.tagset .hc-select {
+		height: var(--control-s);
 	}
-	.values {
-		margin-top: var(--space-3);
-		padding: var(--space-3);
-		border-radius: 12px;
-		background: var(--surface);
-		border: 1px solid var(--card-line);
-	}
-	.values summary {
-		cursor: pointer;
-		font-weight: 600;
-	}
-	.values dl {
-		display: grid;
-		grid-template-columns: max-content minmax(0, 1fr);
-		gap: 4px 12px;
-		margin: var(--space-2) 0;
-	}
-	.values dd {
-		margin: 0;
-		overflow-wrap: anywhere;
+	@media (max-width: 699px) {
+		.last {
+			flex: 1 1 100%;
+			order: 5;
+		}
+		.chips {
+			width: 100%;
+		}
 	}
 </style>

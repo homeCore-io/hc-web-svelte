@@ -85,7 +85,7 @@
 		background: var(--surface);
 		color: var(--ink);
 		font: inherit;
-		font-size: 14px;
+		font-size: var(--text-body);
 		font-weight: 600;
 	}
 	.note {

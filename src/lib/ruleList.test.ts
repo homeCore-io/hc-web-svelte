@@ -7,6 +7,7 @@ import {
 	familiesOf,
 	familyKey,
 	groupsOf,
+	tagTitle,
 	houseOf,
 	likelyFor,
 	nameKey,
@@ -116,6 +117,16 @@ describe('the list', () => {
 			'r-dry',
 			'Keypad Btn1 - Den'
 		]);
+	});
+
+	test('a tag reads as a heading', () => {
+		expect(tagTitle('tv_time')).toBe('TV time');
+		expect(tagTitle('front-door')).toBe('Front door');
+		expect(tagTitle('Den')).toBe('Den');
+		expect(tagTitle('living room')).toBe('Living room');
+		expect(tagTitle('')).toBe('Not tagged');
+		expect(tagTitle('mode:core.mode_warm_indoors')).toBe('Mode: Warm indoors');
+		expect(tagTitle('_')).toBe('_');
 	});
 
 	test('a mode’s rules and message-only rules are known', () => {

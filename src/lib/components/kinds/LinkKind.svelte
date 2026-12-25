@@ -31,7 +31,7 @@
 		height: 100%;
 		box-sizing: border-box;
 		margin: 0;
-		padding: 0 16px;
+		padding: 0 var(--space-4);
 		border: 1px solid var(--card-line);
 		border-radius: var(--feel-card-radius, var(--radius));
 		background: var(--surface);
@@ -54,6 +54,6 @@
 	.gone {
 		color: var(--ink-muted);
 		font-weight: 500;
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 </style>

@@ -6,6 +6,10 @@
 	from the look it was made from, with a way back.
 -->
 <script lang="ts">
+	import ArrowUp from '@lucide/svelte/icons/arrow-up';
+	import ArrowDown from '@lucide/svelte/icons/arrow-down';
+	import GripVertical from '@lucide/svelte/icons/grip-vertical';
+	import X from '@lucide/svelte/icons/x';
 	import { untrack } from 'svelte';
 	import { cardFor } from '#lib/card.js';
 	import { clock } from '#lib/clock.svelte.js';
@@ -336,12 +340,18 @@
 	/>
 {:else}
 	<div class="editor">
-		<div class="bar">
-			<button class="plain" onclick={back}>‹ Looks</button>
-			<input class="name" aria-label="The look's name" bind:value={draft.name} maxlength="60" />
-			<span class="from">made from {base.name}</span>
+		<div class="hc-panel bar">
+			<button class="hc-btn quiet small" onclick={back}>Back to Looks</button>
+			<input
+				class="hc-input name"
+				aria-label="The look's name"
+				bind:value={draft.name}
+				maxlength="60"
+			/>
+			<span class="hc-small">Made from {base.name}</span>
 			<button
-				class="changes"
+				class="hc-chip"
+				class:on={showChanges}
 				aria-expanded={showChanges}
 				onclick={() => (showChanges = !showChanges)}
 				>{changes.length
@@ -351,7 +361,7 @@
 			<span class="grow"></span>
 			<label class="pick"
 				>Preview
-				<select bind:value={shownAs}>
+				<select class="hc-select" bind:value={shownAs}>
 					<option value="room">A room</option>
 					<option value="home">Home</option>
 					<option value="display">A display at rest</option>
@@ -359,6 +369,7 @@
 			</label>
 			{#if shownAs === 'room'}
 				<select
+					class="hc-select"
 					aria-label="Which room"
 					value={room}
 					onchange={(e) => (picked = e.currentTarget.value)}
@@ -366,40 +377,49 @@
 					{#each roomsBySize as r (r.id)}<option value={r.id}>{r.name}</option>{/each}
 				</select>
 			{/if}
-			<button class="primary" disabled={saving} onclick={keep}>Save</button>
+			<button class="hc-btn go" disabled={saving} onclick={keep}>Save</button>
 		</div>
 
 		{#if showChanges}
-			<div class="changed">
-				<b>What changed from {base.name}</b>
-				{#each changes as c (c)}<span>· {c}</span>{/each}
-				{#if !changes.length}<span class="quiet">Nothing yet. It draws as {base.name} does.</span
+			<div class="hc-panel changed">
+				<strong>What changed from {base.name}</strong>
+				<ul>
+					{#each changes as c (c)}<li>{c}</li>{/each}
+				</ul>
+				{#if !changes.length}<span class="hc-small">Nothing yet. It draws as {base.name} does.</span
 					>{/if}
-				<button class="plain" onclick={backToBase}>Back to {base.name}’s</button>
+				<button class="hc-btn small" onclick={backToBase}>Back to {base.name}’s</button>
 			</div>
 		{/if}
-		{#if said}<p class="said" role="status">{said}</p>{/if}
-		{#if trouble}<p class="trouble" role="alert">{trouble}</p>{/if}
+		{#if said}<p class="hc-small said" role="status">{said}</p>{/if}
+		{#if trouble}<div class="hc-notice bad" role="alert">
+				<span class="hc-notice-text">{trouble}</span>
+			</div>{/if}
 
 		<div class="split">
 			<div class="choices">
-				<div class="tabs" role="tablist" aria-label="Choices">
+				<div class="hc-tabs" data-scroll-x role="tablist" aria-label="Choices">
 					{#each TABS as [id, label] (id)}
-						<button role="tab" aria-selected={tab === id} onclick={() => (tab = id)}>{label}</button
+						<button
+							class="hc-tab"
+							class:on={tab === id}
+							role="tab"
+							aria-selected={tab === id}
+							onclick={() => (tab = id)}>{label}</button
 						>
 					{/each}
 				</div>
 
-				<div class="panel" role="tabpanel">
+				<div class="hc-panel panel" role="tabpanel">
 					{#if tab === 'drawings'}
-						<p class="quiet">
+						<p class="hc-small quiet">
 							How each kind of thing is drawn, shown with one of the house's own. A card given its
 							own drawing on a page keeps it.
 						</p>
 						{#each FAMILIES as f (f)}
 							{@const sample = samples[f][0]}
 							<div class="family">
-								<span class="label">{FAMILY_NAMES[f]}</span>
+								<span class="hc-eyebrow">{FAMILY_NAMES[f]}</span>
 								{#if sample}
 									<div class="options">
 										{#each optionsFor(f) as o (o.id)}
@@ -420,12 +440,12 @@
 													{@const made = o.made}
 													<span class="made-tools">
 														<button
-															class="plain small"
+															class="hc-btn small quiet"
 															onclick={() =>
 																(making = structuredClone($state.snapshot(made) as MadeDrawing))}
 															>Change</button
 														>
-														<button class="plain small" onclick={() => dropDrawing(made)}
+														<button class="hc-btn small quiet" onclick={() => dropDrawing(made)}
 															>Remove</button
 														>
 													</span>
@@ -456,17 +476,19 @@
 										</div>
 									{/if}
 									{#if MAKEABLE.includes(f)}
-										<button class="make" onclick={() => makeFor(f)}>Make a drawing…</button>
+										<button class="hc-btn small make" onclick={() => makeFor(f)}
+											>Make a drawing</button
+										>
 									{/if}
 								{:else}
-									<span class="quiet">The house has none of these yet.</span>
+									<span class="hc-small">The house has none of these yet.</span>
 								{/if}
 							</div>
 						{/each}
 					{:else if tab === 'feel'}
 						<fieldset>
 							<legend>Spacing</legend>
-							<div class="seg">
+							<div class="hc-seg">
 								{#each DENSITY as [id, name] (id)}
 									<button
 										aria-pressed={draft.feel.density === id}
@@ -477,7 +499,7 @@
 						</fieldset>
 						<fieldset>
 							<legend>Corners</legend>
-							<div class="seg">
+							<div class="hc-seg">
 								{#each CORNERS as [id, name] (id)}
 									<button
 										aria-pressed={draft.feel.corners === id}
@@ -492,7 +514,7 @@
 						</label>
 						<fieldset>
 							<legend>Motion</legend>
-							<div class="seg">
+							<div class="hc-seg">
 								{#each MOTION as [id, name] (id)}
 									<button
 										aria-pressed={draft.feel.motion === id}
@@ -501,11 +523,11 @@
 								{/each}
 							</div>
 						</fieldset>
-						<p class="quiet">Reduced motion on a device always wins over the look.</p>
+						<p class="hc-small quiet">Reduced motion on a device always wins over the look.</p>
 					{:else if tab === 'colors'}
 						<fieldset>
 							<legend>A theme of its own</legend>
-							<div class="seg wrap">
+							<div class="hc-seg">
 								<button
 									aria-pressed={draft.theme === undefined}
 									onclick={() => (draft.theme = undefined)}>None</button
@@ -517,20 +539,21 @@
 								{/each}
 							</div>
 						</fieldset>
-						<p class="quiet">
+						<p class="hc-small quiet">
 							Used where neither the person nor the house chose a theme. It shows here as you pick.
 						</p>
 						<label class="check"
-							><input type="checkbox" bind:checked={draft.ownColors} /> Lights in their own colors
+							><input class="hc-switch" type="checkbox" bind:checked={draft.ownColors} /> Lights in their
+							own colors
 						</label>
-						<p class="quiet">
+						<p class="hc-small quiet">
 							A colored bulb shows its color in its card and the room's glow. Off, everything that's
 							on is the theme's color.
 						</p>
 					{:else if tab === 'frame'}
 						<fieldset>
 							<legend>A room's header</legend>
-							<div class="seg">
+							<div class="hc-seg">
 								<button
 									aria-pressed={draft.frame.header === 'glow'}
 									onclick={() => (draft.frame.header = 'glow')}>Glowing, with its name</button
@@ -548,47 +571,49 @@
 							</div>
 						</fieldset>
 						<label class="check"
-							><input type="checkbox" bind:checked={draft.frame.chips} /> Status chips in the header</label
+							><input class="hc-switch" type="checkbox" bind:checked={draft.frame.chips} /> Status chips
+							in the header</label
 						>
 						<label class="check"
-							><input type="checkbox" bind:checked={draft.frame.needs} /> What needs someone, first</label
+							><input class="hc-switch" type="checkbox" bind:checked={draft.frame.needs} /> What needs
+							someone, first</label
 						>
 						<label class="check"
-							><input type="checkbox" bind:checked={draft.frame.more} /> Fold what's rarely used under
-							"More"</label
+							><input class="hc-switch" type="checkbox" bind:checked={draft.frame.more} /> Fold what's
+							rarely used under "More"</label
 						>
 						<label class="check"
-							><input type="checkbox" bind:checked={draft.frame.sheet} /> Open a room over Home, rather
-							than as its page</label
+							><input class="hc-switch" type="checkbox" bind:checked={draft.frame.sheet} /> Open a room
+							over Home, rather than as its page</label
 						>
 						{#if !draft.grouping.room}
-							<p class="quiet">
+							<p class="hc-small quiet">
 								These are for rooms grouped by sections of the look's own (the Rooms tab).
 							</p>
 						{/if}
 					{:else if tab === 'rooms'}
 						{#if !draft.grouping.room}
-							<p class="quiet">
+							<p class="hc-small quiet">
 								Rooms are grouped as Classic groups them: things to use, scenes, readings, the rest.
 							</p>
 							<button
-								class="make"
+								class="hc-btn small make"
 								onclick={() =>
 									setRules(structuredClone($state.snapshot(LIT.grouping.room!)) as Rule[])}
 								>Start rooms this look's own way</button
 							>
 						{:else}
-							<p class="quiet">
+							<p class="hc-small quiet">
 								How this look starts every room, and where new things land in a room someone has
 								arranged. Arranging one room stays with that room.
 							</p>
-							<h3 class="sub">Areas</h3>
+							<h3 class="hc-eyebrow sub">Areas</h3>
 							<AreasEditor
 								grouping={draft.grouping}
 								set={(rows) => (draft.grouping = { ...draft.grouping, areas: rows })}
 							/>
-							<h3 class="sub">What starts where, in order</h3>
-							<p class="quiet">
+							<h3 class="hc-eyebrow sub">What starts where, in order</h3>
+							<p class="hc-small quiet">
 								Each takes what it names, and a thing goes to the first that takes it. Anything none
 								takes goes in the last area. A title is a widget it puts above them to start; on the
 								page it holds nothing, and hiding it hides only the title.
@@ -598,44 +623,47 @@
 									<div class="rule" data-item>
 										<div class="rule-top">
 											<span class="grip" data-grip aria-hidden="true" title="Drag to reorder"
-												>⋮⋮</span
+												><GripVertical size={16} /></span
 											>
 											<input
+												class="hc-input"
 												aria-label="Title"
 												value={r.title}
 												oninput={(e) => editRule(i, { title: e.currentTarget.value })}
 											/>
 											<button
-												class="icon"
+												class="hc-btn icon small quiet"
 												aria-label="Earlier"
 												disabled={i === 0}
-												onclick={() => moveRule(i, -1)}>↑</button
+												onclick={() => moveRule(i, -1)}><ArrowUp size={16} /></button
 											>
 											<button
-												class="icon"
+												class="hc-btn icon small quiet"
 												aria-label="Later"
 												disabled={i === rules.length - 1}
-												onclick={() => moveRule(i, 1)}>↓</button
+												onclick={() => moveRule(i, 1)}><ArrowDown size={16} /></button
 											>
 											<button
-												class="icon"
+												class="hc-btn icon small quiet"
 												aria-label={`Remove ${r.title}`}
-												onclick={() => setRules(rules.filter((_, k) => k !== i))}>✕</button
+												onclick={() => setRules(rules.filter((_, k) => k !== i))}
+												><X size={16} /></button
 											>
 										</div>
 										<div class="takes">
-											<span class="quiet">Takes</span>
+											<span class="hc-small">Takes</span>
 											{#each r.takes as t (t)}
 												<span class="take"
 													>{TAKES[t]}<button
 														aria-label={`Stop taking ${TAKES[t]}`}
 														onclick={() => editRule(i, { takes: r.takes.filter((x) => x !== t) })}
-														>×</button
+														><X size={12} /></button
 													></span
 												>
 											{/each}
 											{#if untaken.length}
 												<select
+													class="hc-select slim"
 													aria-label="Also takes"
 													value=""
 													onchange={(e) => {
@@ -644,13 +672,14 @@
 														e.currentTarget.value = '';
 													}}
 												>
-													<option value="">+ also…</option>
+													<option value="">Also takes</option>
 													{#each untaken as t (t)}<option value={t}>{TAKES[t]}</option>{/each}
 												</select>
 											{/if}
 										</div>
 										<div class="takes">
 											<select
+												class="hc-select slim"
 												aria-label="Layout"
 												value={r.layout}
 												onchange={(e) => editRule(i, { layout: e.currentTarget.value as Layout })}
@@ -660,6 +689,7 @@
 													>{/each}
 											</select>
 											<select
+												class="hc-select slim"
 												aria-label={`Where ${r.title} starts`}
 												value={areaFor(draft.grouping, r)?.id}
 												onchange={(e) => editRule(i, { area: e.currentTarget.value })}
@@ -686,7 +716,7 @@
 											>
 											{#if r.stack !== undefined}
 												<input
-													class="count"
+													class="hc-input count"
 													type="number"
 													min="2"
 													max="50"
@@ -697,7 +727,7 @@
 															stack: Math.min(50, Math.max(2, Number(e.currentTarget.value) || 5))
 														})}
 												/>
-												<span class="quiet">things</span>
+												<span class="hc-small">things</span>
 											{/if}
 										</div>
 									</div>
@@ -706,7 +736,7 @@
 							<div class="row">
 								{#if untaken.length}
 									<select
-										class="make"
+										class="hc-select"
 										value=""
 										onchange={(e) => {
 											const t = e.currentTarget.value as Take;
@@ -714,19 +744,19 @@
 											e.currentTarget.value = '';
 										}}
 									>
-										<option value="">+ Add one that takes…</option>
+										<option value="">Add one that takes</option>
 										{#each untaken as t (t)}<option value={t}>{TAKES[t]}</option>{/each}
 									</select>
 								{/if}
 								<button
-									class="plain"
+									class="hc-btn small"
 									onclick={() => (draft.grouping = { ...draft.grouping, room: undefined })}
 									>Back to Classic's rooms</button
 								>
 							</div>
 						{/if}
 					{:else if tab === 'home'}
-						<p class="quiet">
+						<p class="hc-small quiet">
 							The order Home's sections start in, and its layout. Anyone can still arrange their own
 							Home.
 						</p>
@@ -745,10 +775,12 @@
 						>
 							{#each homeRows as s, i (s.id)}
 								<div class="home-row" data-item class:off={home.hidden.includes(s.id)}>
-									<span class="grip" data-grip aria-hidden="true" title="Drag to reorder">⋮⋮</span>
+									<span class="grip" data-grip aria-hidden="true" title="Drag to reorder"
+										><GripVertical size={16} /></span
+									>
 									<span class="grow">{s.title}</span>
 									<button
-										class="plain small"
+										class="hc-btn small quiet"
 										onclick={() =>
 											setHome({
 												hidden: home.hidden.includes(s.id)
@@ -757,23 +789,23 @@
 											})}>{home.hidden.includes(s.id) ? 'Starts hidden' : 'Shown'}</button
 									>
 									<button
-										class="icon"
+										class="hc-btn icon small quiet"
 										aria-label="Earlier"
 										disabled={i === 0}
-										onclick={() => moveHome(i, -1)}>↑</button
+										onclick={() => moveHome(i, -1)}><ArrowUp size={16} /></button
 									>
 									<button
-										class="icon"
+										class="hc-btn icon small quiet"
 										aria-label="Later"
 										disabled={i === homeRows.length - 1}
-										onclick={() => moveHome(i, 1)}>↓</button
+										onclick={() => moveHome(i, 1)}><ArrowDown size={16} /></button
 									>
 								</div>
 							{/each}
 						</div>
 						<fieldset>
 							<legend>Home layout</legend>
-							<div class="seg wrap">
+							<div class="hc-seg">
 								{#each STYLES.filter((s) => s.id !== 'side') as s (s.id)}
 									<button
 										aria-pressed={home.layout === s.id}
@@ -785,19 +817,23 @@
 						</fieldset>
 						{#if draft.grouping.home}
 							<button
-								class="plain"
+								class="hc-btn small"
 								onclick={() => (draft.grouping = { ...draft.grouping, home: undefined })}
 								>As Home comes</button
 							>
 						{/if}
 					{:else if tab === 'displays'}
 						<label class="check"
-							><input type="checkbox" bind:checked={draft.frame.rest.on} /> Settle into a rest view when
-							untouched</label
+							><input class="hc-switch" type="checkbox" bind:checked={draft.frame.rest.on} /> Settle into
+							a rest view when untouched</label
 						>
 						<label class="pick" class:off={!draft.frame.rest.on}
 							>After
-							<select bind:value={draft.frame.rest.after} disabled={!draft.frame.rest.on}>
+							<select
+								class="hc-select"
+								bind:value={draft.frame.rest.after}
+								disabled={!draft.frame.rest.on}
+							>
 								<option value={30}>30 seconds</option>
 								<option value={60}>a minute</option>
 								<option value={120}>2 minutes</option>
@@ -809,6 +845,7 @@
 							<label class="pick" class:off={!draft.frame.rest.on}
 								>Rest view
 								<select
+									class="hc-select"
 									value={draft.frame.rest.piece ?? ''}
 									disabled={!draft.frame.rest.on}
 									onchange={(e) => {
@@ -822,23 +859,27 @@
 								</select>
 							</label>
 						{/if}
-						<p class="quiet">
+						<p class="hc-small quiet">
 							A display's own night and awake settings stay on Settings › Displays.
 						</p>
 					{:else}
-						<div class="seg column">
+						<div class="reach">
 							<button
+								class="hc-choice"
+								class:on={draft.reaches === 'household'}
 								aria-pressed={draft.reaches === 'household'}
 								onclick={() => (draft.reaches = 'household')}
-								><b>Household pages and displays</b><small
-									>Rooms, Home, the house's pages and displays. Settings keep homeCore's own look.</small
+								><strong>Household pages and displays</strong><span class="hc-small"
+									>Rooms, Home, the house's pages and displays. Settings keep homeCore's own look.</span
 								></button
 							>
 							<button
+								class="hc-choice"
+								class:on={draft.reaches === 'everywhere'}
 								aria-pressed={draft.reaches === 'everywhere'}
 								onclick={() => (draft.reaches = 'everywhere')}
-								><b>Every screen, settings too</b><small
-									>Its feel and theme reach Settings, Me and the admin screens as well.</small
+								><strong>Every screen, settings too</strong><span class="hc-small"
+									>Its feel and theme reach Settings, Me and the admin screens as well.</span
 								></button
 							>
 						</div>
@@ -847,7 +888,7 @@
 			</div>
 
 			<div class="preview-side">
-				<span class="label">Live preview · this house's own devices</span>
+				<span class="hc-eyebrow">Live preview · this house's own devices</span>
 				<LookPreview {draft} show={shownAs} {room} />
 			</div>
 		</div>
@@ -858,34 +899,18 @@
 	.editor {
 		display: flex;
 		flex-direction: column;
-		gap: 14px;
+		gap: var(--space-4);
 	}
 	.bar {
 		display: flex;
 		align-items: center;
 		flex-wrap: wrap;
-		gap: 10px;
-		padding: 10px 12px;
-		border-radius: 14px;
-		background: var(--surface);
-		border: 1px solid var(--line);
+		gap: var(--space-3);
+		padding: var(--space-3) var(--space-4);
 	}
 	.name {
-		width: 180px;
+		flex: 0 1 200px;
 		font-weight: 700;
-	}
-	.from {
-		font-size: 13px;
-		color: var(--ink-muted);
-	}
-	.changes {
-		padding: 4px 12px;
-		border-radius: 999px;
-		border: 1px solid var(--lit-card-line);
-		background: var(--lit-bg);
-		color: var(--lit-ink);
-		font-size: 13px;
-		font-weight: 600;
 	}
 	.grow {
 		flex: 1;
@@ -893,8 +918,8 @@
 	.pick {
 		display: flex;
 		align-items: center;
-		gap: 6px;
-		font-size: 13px;
+		gap: var(--space-2);
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
 	.off {
@@ -903,31 +928,26 @@
 	.changed {
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
-		padding: 12px 16px;
-		border-radius: 14px;
-		border: 1px dashed var(--lit-card-line);
-		font-size: 14px;
+		gap: var(--space-1);
+		padding: var(--space-3) var(--space-4);
+		font-size: var(--text-body);
+	}
+	.changed ul {
+		margin: 0;
+		padding-left: var(--space-4);
+		color: var(--ink-2);
 	}
 	.changed button {
 		align-self: flex-start;
-		margin-top: 6px;
-	}
-	.said,
-	.trouble {
-		margin: 0;
-		font-size: 14px;
+		margin-top: var(--space-2);
 	}
 	.said {
-		color: var(--ink-muted);
-	}
-	.trouble {
-		color: var(--alert);
+		margin: 0;
 	}
 	.split {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 20px;
+		gap: var(--space-5);
 		align-items: flex-start;
 	}
 	.choices {
@@ -936,68 +956,35 @@
 		min-width: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
+		gap: var(--space-3);
 	}
 	.preview-side {
 		flex: 999 1 520px;
 		min-width: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: var(--space-2);
 	}
-	.label {
-		font-size: 12px;
-		font-weight: 700;
-		letter-spacing: 0.12em;
-		text-transform: uppercase;
-		color: var(--ink-muted);
-	}
-	.tabs {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 6px;
-	}
-	.tabs button,
-	.seg button {
-		padding: 6px 12px;
-		border-radius: 999px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font-size: 13px;
-		font-weight: 600;
-	}
-	.tabs button[aria-selected='true'],
-	.seg button[aria-pressed='true'] {
-		border-color: var(--accent);
-		background: var(--lit-bg);
-		color: var(--lit-ink);
+	.hc-tabs {
+		gap: 0 var(--space-4);
 	}
 	.panel {
 		display: flex;
 		flex-direction: column;
-		gap: 14px;
-		padding: 16px;
-		border-radius: 18px;
-		background: var(--surface);
-		border: 1px solid var(--line);
+		gap: var(--space-4);
+		padding: var(--space-4);
 	}
 	.sub {
-		margin: 6px 0 0;
-		font-size: 13px;
-		font-weight: 700;
-		letter-spacing: 0.04em;
+		margin: var(--space-2) 0 0;
 	}
 	.quiet {
 		margin: 0;
-		font-size: 13px;
-		color: var(--ink-muted);
 	}
 	.drawing-options {
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-2) var(--space-4);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.drawing-options label {
 		display: inline-flex;
@@ -1007,35 +994,36 @@
 	.family {
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	.options {
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	.option-wrap {
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
+		gap: var(--space-1);
 		min-width: 0;
 	}
 	.option {
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
-		padding: 8px;
-		border-radius: 14px;
-		border: 2px solid var(--line);
+		padding: var(--space-2);
+		border-radius: var(--r-m);
+		border: 1px solid var(--line);
 		background: var(--bg);
 		color: var(--ink);
 		text-align: left;
-		font-size: 13px;
+		font-size: var(--text-note);
 		min-width: 0;
 		overflow: hidden;
 	}
 	.option[aria-pressed='true'] {
 		border-color: var(--accent);
+		box-shadow: 0 0 0 1px var(--accent);
 	}
 	.made-tools {
 		display: flex;
@@ -1043,13 +1031,6 @@
 	}
 	.make {
 		align-self: flex-start;
-		padding: 8px 14px;
-		border-radius: 10px;
-		border: 1px dashed var(--lit-card-line);
-		background: var(--surface);
-		color: var(--lit-ink);
-		font-size: 13px;
-		font-weight: 600;
 	}
 	fieldset {
 		border: none;
@@ -1057,76 +1038,70 @@
 		padding: 0;
 		display: flex;
 		flex-direction: column;
+		align-items: flex-start;
 		gap: 6px;
 	}
 	legend {
-		font-size: 14px;
+		font-size: var(--text-note);
+		font-weight: 600;
+		color: var(--ink-2);
 		margin-bottom: 6px;
 	}
-	.seg {
-		display: flex;
-		gap: 6px;
-	}
-	.seg.wrap {
-		flex-wrap: wrap;
-	}
-	.seg.column {
-		flex-direction: column;
-	}
-	.seg.column button {
+	.reach {
 		display: flex;
 		flex-direction: column;
-		gap: 3px;
-		align-items: flex-start;
-		border-radius: 12px;
-		padding: 12px;
-		text-align: left;
+		gap: var(--space-2);
 	}
-	.seg.column small {
-		font-weight: 400;
-		color: var(--ink-muted);
+	.reach .hc-choice {
+		cursor: pointer;
 	}
 	.swatch {
 		display: inline-block;
 		width: 12px;
 		height: 12px;
 		margin-right: 6px;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		vertical-align: -1px;
 	}
 	.range {
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
-		font-size: 14px;
+		gap: var(--space-1);
+		font-size: var(--text-body);
 	}
 	.range input {
 		accent-color: var(--accent);
 	}
 	.check {
 		display: flex;
-		gap: 10px;
+		gap: var(--space-3);
 		align-items: center;
-		font-size: 14px;
+		font-size: var(--text-body);
 	}
 	.check.small {
+		gap: 6px;
 		font-size: 12.5px;
+	}
+	.slim {
+		height: var(--control-s);
+		font-size: var(--text-note);
 	}
 	.count {
 		width: 64px;
-		min-height: 36px;
+		height: var(--control-s);
 	}
 	.rule {
 		display: flex;
 		flex-direction: column;
-		gap: 6px;
-		padding: 10px;
-		border-radius: 12px;
+		gap: var(--space-2);
+		padding: var(--space-3);
+		border-radius: var(--r-m);
 		border: 1px solid var(--line);
 		background: var(--bg);
 	}
 	.rule-top {
 		display: flex;
+		align-items: center;
 		gap: 6px;
 	}
 	.rule-top input {
@@ -1144,61 +1119,50 @@
 	.take {
 		display: inline-flex;
 		align-items: center;
-		gap: 4px;
+		gap: var(--space-1);
 		padding: 2px 4px 2px 10px;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: var(--surface-2);
 	}
 	.take button {
+		display: flex;
 		border: none;
 		background: transparent;
-		color: var(--ink-muted);
-	}
-	.icon {
-		width: 30px;
-		height: 30px;
-		border-radius: 8px;
-		border: 1px solid var(--line);
-		background: var(--surface);
 		color: var(--ink-muted);
 	}
 	.list {
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	.grip {
+		display: flex;
 		align-self: center;
 		padding: 4px 2px;
 		color: var(--ink-muted);
-		letter-spacing: -2px;
-		font-weight: 700;
 		cursor: grab;
 		touch-action: none;
 		user-select: none;
 	}
 	:global(.lifted) {
-		box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+		box-shadow: var(--shadow-2, 0 10px 28px rgb(0 0 0 / 0.35));
 		outline: 1px solid var(--accent);
 	}
 	.home-row {
 		display: flex;
 		align-items: center;
 		gap: 6px;
-		padding: 6px 8px;
-		border-radius: 10px;
+		padding: 6px var(--space-2);
+		border-radius: var(--r-m);
 		border: 1px solid var(--line);
 		background: var(--bg);
-		font-size: 14px;
+		font-size: var(--text-body);
 	}
 	.row {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px;
+		gap: var(--space-2);
 		align-items: center;
-	}
-	.small {
-		font-size: 12px;
 	}
 
 	/* On a phone, the preview is above, and the choices scroll under it (13 §11). */

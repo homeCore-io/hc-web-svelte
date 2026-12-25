@@ -169,7 +169,7 @@
 	}
 	.drop small,
 	.sub {
-		font-size: 12px;
+		font-size: var(--text-small);
 		color: var(--ink-muted);
 	}
 	.sub.alert {
@@ -217,7 +217,7 @@
 	.state {
 		display: flex;
 		align-items: center;
-		gap: 12px;
+		gap: var(--space-3);
 		flex-wrap: wrap;
 	}
 	.state b {
@@ -233,7 +233,7 @@
 	}
 	.dbtn {
 		height: calc(36px + 8px * var(--k, 1));
-		padding: 0 16px;
+		padding: 0 var(--space-4);
 		border: 0;
 		border-radius: 12px;
 		font: 700 13.5px var(--font);

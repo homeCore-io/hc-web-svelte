@@ -299,14 +299,14 @@
 	.st {
 		margin: 0;
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 500;
 	}
 	/* ---- the bars: brightness, then white ---- */
 	.big {
 		position: relative;
 		height: 64px;
-		margin-top: 16px;
+		margin-top: var(--space-4);
 		border-radius: 20px;
 		overflow: hidden;
 		background: color-mix(in srgb, var(--ink) 7%, transparent);
@@ -365,9 +365,9 @@
 	.ends {
 		display: flex;
 		justify-content: space-between;
-		margin: 4px 2px 0;
+		margin: var(--space-1) 2px 0;
 		color: var(--ink-muted);
-		font-size: 11px;
+		font-size: var(--text-label);
 	}
 	@media (prefers-reduced-motion: no-preference) {
 		.fill {
@@ -376,17 +376,17 @@
 	}
 	/* ---- scenes ---- */
 	.lbl {
-		margin: 18px 0 8px;
-		font-size: 11px;
+		margin: 18px 0 var(--space-2);
+		font-size: var(--text-label);
 		font-weight: 700;
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
 		color: var(--ink-muted);
 	}
 	.note {
-		margin: 0 0 8px;
+		margin: 0 0 var(--space-2);
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.scn {
 		display: flex;
@@ -399,9 +399,9 @@
 		gap: 6px;
 		max-width: 100%;
 		min-height: 44px;
-		padding: 0 13px 0 8px;
+		padding: 0 13px 0 var(--space-2);
 		border: 0;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: color-mix(in srgb, var(--ink) 7%, transparent);
 		color: color-mix(in srgb, var(--ink) 85%, transparent);
 		font: 600 13px var(--font);
@@ -428,8 +428,8 @@
 	/* ---- where it shows, and details ---- */
 	.foot {
 		display: flex;
-		gap: 8px;
-		margin-top: 20px;
+		gap: var(--space-2);
+		margin-top: var(--space-5);
 	}
 	.foot button {
 		flex: 1;

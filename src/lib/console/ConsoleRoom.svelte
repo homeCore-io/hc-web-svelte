@@ -307,7 +307,7 @@
 		min-height: calc(100dvh - var(--header-h, 52px));
 	}
 	.pad {
-		padding: 24px 28px;
+		padding: var(--space-6) 28px;
 	}
 	.quiet {
 		color: var(--ink-muted);
@@ -386,22 +386,22 @@
 	.chips {
 		display: flex;
 		gap: 6px;
-		margin-top: 12px;
+		margin-top: var(--space-3);
 		flex-wrap: wrap;
 	}
 	.acts {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	.ghost {
 		display: inline-flex;
 		align-items: center;
 		gap: 6px;
 		height: 32px;
-		padding: 0 12px;
+		padding: 0 var(--space-3);
 		border: 0;
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		background: rgba(12, 13, 18, 0.62);
 		text-decoration: none;
 		backdrop-filter: blur(18px);
@@ -428,12 +428,12 @@
 		display: flex;
 		flex-direction: column;
 		align-items: flex-end;
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	.trouble {
 		margin: 0;
 		max-width: 320px;
-		font-size: 12px;
+		font-size: var(--text-small);
 		color: var(--alert);
 		text-align: right;
 	}
@@ -454,7 +454,7 @@
 		border-radius: 9px;
 		background: transparent;
 		color: var(--ink);
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 		cursor: pointer;
 	}
@@ -470,7 +470,7 @@
 	.favs {
 		display: flex;
 		gap: 10px;
-		padding: 14px 24px;
+		padding: 14px var(--space-6);
 		overflow-x: auto;
 		box-shadow: inset 0 -1px 0 var(--con-edge);
 	}
@@ -480,9 +480,9 @@
 		align-items: center;
 		gap: 10px;
 		height: 48px;
-		padding: 0 14px 0 8px;
+		padding: 0 14px 0 var(--space-2);
 		border: 0;
-		border-radius: 14px;
+		border-radius: var(--radius);
 		background: color-mix(in srgb, var(--ink) 6%, transparent);
 		color: var(--ink);
 		font-size: 12.5px;
@@ -496,7 +496,7 @@
 	.fi {
 		width: 32px;
 		height: 32px;
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		display: grid;
 		place-items: center;
 		background: color-mix(in srgb, var(--ink) 8%, transparent);
@@ -511,7 +511,7 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-		font-size: 11px;
+		font-size: var(--text-label);
 		font-weight: 500;
 		color: var(--ink-muted);
 	}
@@ -519,22 +519,22 @@
 	/* ---- tabs ---- */
 	.subs {
 		display: flex;
-		gap: 4px;
-		padding: 12px 24px 0;
+		gap: var(--space-1);
+		padding: var(--space-3) var(--space-6) 0;
 		overflow-x: auto;
 	}
 	.sub {
 		flex: none;
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-2);
 		height: 38px;
-		padding: 0 16px;
+		padding: 0 var(--space-4);
 		border: 0;
 		border-radius: 11px 11px 0 0;
 		background: transparent;
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 		cursor: pointer;
 	}
@@ -554,8 +554,8 @@
 		color: var(--ink-muted);
 	}
 	.panel {
-		margin: 0 24px 18px;
-		padding: 18px 4px 18px 0;
+		margin: 0 var(--space-6) 18px;
+		padding: 18px var(--space-1) 18px 0;
 		border-radius: 0 16px 16px 16px;
 		background: color-mix(in srgb, var(--ink) 6%, transparent);
 		flex: 1;
@@ -563,18 +563,18 @@
 
 	@media (max-width: 1100px) {
 		.hc {
-			padding: 22px 16px 18px;
+			padding: 22px var(--space-4) 18px;
 		}
 		.title {
 			font-size: 36px;
 		}
 		.favs,
 		.subs {
-			padding-left: 16px;
-			padding-right: 16px;
+			padding-left: var(--space-4);
+			padding-right: var(--space-4);
 		}
 		.panel {
-			margin: 0 16px 16px;
+			margin: 0 var(--space-4) var(--space-4);
 		}
 	}
 	/* A shorter window: a slimmer header, so the tab below keeps its room. */
@@ -583,21 +583,21 @@
 			min-height: 0;
 		}
 		.hc {
-			padding-top: 16px;
-			padding-bottom: 12px;
+			padding-top: var(--space-4);
+			padding-bottom: var(--space-3);
 		}
 		.title {
 			font-size: 32px;
 		}
 		.chips {
-			margin-top: 8px;
+			margin-top: var(--space-2);
 		}
 		.subs {
-			padding-top: 8px;
+			padding-top: var(--space-2);
 		}
 		.panel {
-			padding-top: 12px;
-			padding-bottom: 12px;
+			padding-top: var(--space-3);
+			padding-bottom: var(--space-3);
 		}
 	}
 </style>

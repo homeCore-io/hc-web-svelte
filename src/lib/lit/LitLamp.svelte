@@ -204,10 +204,10 @@
 	}
 	.name {
 		font-weight: 700;
-		font-size: 15px;
+		font-size: var(--text-row);
 	}
 	.sub {
-		font-size: 12px;
+		font-size: var(--text-small);
 		color: var(--ink-muted);
 	}
 	.sub.note {
@@ -235,7 +235,7 @@
 		width: 20px;
 		height: 20px;
 		padding: 0;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		border: 2px solid var(--ink-muted);
 		background: transparent;
 	}
@@ -249,7 +249,7 @@
 		height: 28px;
 		padding: 3px;
 		border: none;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: var(--surface-2);
 		display: flex;
 	}
@@ -260,7 +260,7 @@
 	.all span {
 		width: 22px;
 		height: 22px;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: #fff;
 	}
 </style>

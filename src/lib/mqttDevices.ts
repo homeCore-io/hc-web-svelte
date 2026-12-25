@@ -125,6 +125,8 @@ export const setDevices = (name: string, changes: DeviceChange[]) =>
 /** The shipped profiles' names, as people know them. */
 const ECOSYSTEMS: Record<string, string> = {
 	tasmota: 'Tasmota',
+	esphome: 'ESPHome',
+	espresense: 'ESPresense',
 	zigbee2mqtt: 'Zigbee2MQTT',
 	'shelly-gen1': 'Shelly (original firmware)',
 	'shelly-gen2': 'Shelly Plus, Pro and Mini'

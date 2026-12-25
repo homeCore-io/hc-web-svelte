@@ -174,8 +174,8 @@
 	.box {
 		display: flex;
 		flex-direction: column;
-		gap: 16px;
-		padding: 16px 18px 20px;
+		gap: var(--space-4);
+		padding: var(--space-4) 18px var(--space-5);
 	}
 	header {
 		display: flex;
@@ -184,7 +184,7 @@
 	}
 	h2 {
 		margin: 0;
-		font-size: 20px;
+		font-size: var(--text-section);
 	}
 	.x {
 		display: grid;
@@ -192,7 +192,7 @@
 		width: 40px;
 		height: 40px;
 		border: 1px solid var(--line);
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: var(--surface);
 		color: var(--ink-muted);
 	}
@@ -200,19 +200,19 @@
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 	}
 	input,
 	select {
 		height: 42px;
-		padding: 0 12px;
+		padding: 0 var(--space-3);
 		border: 1px solid var(--line);
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		background: var(--surface);
 		color: var(--ink);
 		font: inherit;
-		font-size: 15px;
+		font-size: var(--text-row);
 		font-weight: 400;
 	}
 	.room {
@@ -227,20 +227,20 @@
 	legend {
 		padding: 0;
 		margin-bottom: 6px;
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 	}
 	.choices {
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
+		gap: var(--space-1);
 	}
 	.choices button {
 		display: flex;
 		align-items: center;
-		gap: 12px;
+		gap: var(--space-3);
 		min-height: 44px;
-		padding: 8px 12px;
+		padding: var(--space-2) var(--space-3);
 		border: 1px solid transparent;
 		border-radius: 12px;
 		background: transparent;
@@ -269,28 +269,28 @@
 		flex-direction: column;
 	}
 	.what b {
-		font-size: 14px;
+		font-size: var(--text-body);
 		font-weight: 600;
 	}
 	small {
 		color: var(--ink-muted);
-		font-size: 12px;
+		font-size: var(--text-small);
 	}
 	.seg {
 		display: flex;
 		padding: 3px;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: var(--surface-2);
 	}
 	.seg button {
 		flex: 1;
 		height: 38px;
 		border: none;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: transparent;
 		color: var(--ink-muted);
 		font: inherit;
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 	}
 	.seg button[aria-checked='true'] {
@@ -300,13 +300,13 @@
 	}
 	.who {
 		margin: 0;
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
 	.make {
 		height: 44px;
 		border: none;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: var(--accent);
 		color: var(--accent-ink);
 		font-weight: 700;

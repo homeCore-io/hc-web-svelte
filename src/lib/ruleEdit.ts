@@ -1514,7 +1514,7 @@ export function withPickers(tag: string, f: Field, lists: Lists): Field {
 			kind: 'choice',
 			...base,
 			label: 'Rule',
-			blank: optional && (tag === 'CancelRuleTimers' ? 'This rule' : 'Any rule'),
+			blank: optional && (tag === 'CancelRuleTimers' ? 'This automation' : 'Any automation'),
 			options: [...lists.rules]
 				.sort((a, b) => a.name.localeCompare(b.name))
 				.map((r) => ({ value: r.id, label: r.name }))

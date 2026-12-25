@@ -273,7 +273,7 @@
 		align-items: center;
 		min-height: 38px;
 		border: 1px solid var(--line);
-		border-radius: 9px;
+		border-radius: var(--r-m);
 		background: var(--surface);
 		color: var(--ink);
 		padding: 0 2px 0 10px;
@@ -363,16 +363,16 @@
 	.foot {
 		display: flex;
 		align-items: center;
-		gap: 4px;
-		margin-top: 8px;
-		padding-top: 8px;
+		gap: var(--space-1);
+		margin-top: var(--space-2);
+		padding-top: var(--space-2);
 		border-top: 1px solid var(--line);
 	}
 	.link {
 		border: 0;
 		background: none;
 		color: var(--accent);
-		padding: 6px 8px;
+		padding: 6px var(--space-2);
 		border-radius: 7px;
 		cursor: pointer;
 		font-weight: 600;

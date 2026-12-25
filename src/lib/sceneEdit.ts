@@ -39,9 +39,9 @@ export function settingsOf(d: CoreDevice, max = FIRST): Setting[] {
 		const label = spec.display_name ?? cap(words(attr));
 		if (spec.kind === 'bool') out.push({ attr, label, kind: 'bool' });
 		else if (spec.kind === 'color_xy')
-			out.push({ attr, label: spec.display_name ?? 'Colour', kind: 'colour' });
+			out.push({ attr, label: spec.display_name ?? 'Color', kind: 'colour' });
 		else if (spec.kind === 'color_rgb')
-			out.push({ attr, label: spec.display_name ?? 'Colour', kind: 'rgb' });
+			out.push({ attr, label: spec.display_name ?? 'Color', kind: 'rgb' });
 		else if (
 			(spec.kind === 'integer' || spec.kind === 'float' || spec.kind === 'color_temp') &&
 			spec.min !== undefined &&

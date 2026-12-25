@@ -53,9 +53,9 @@
 		gap: 2px;
 		max-width: 100%;
 		height: 40px;
-		padding: 0 4px 0 5px;
+		padding: 0 var(--space-1) 0 5px;
 		box-sizing: border-box;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		border: 1px solid var(--card-line);
 		background: var(--surface);
 		color: var(--ink);
@@ -79,7 +79,7 @@
 		flex: none;
 		padding: 0;
 		border: none;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: var(--surface-2);
 		color: var(--ink-muted);
 	}
@@ -93,7 +93,7 @@
 	.words {
 		display: inline-flex;
 		align-items: baseline;
-		gap: 8px;
+		gap: var(--space-2);
 		min-width: 0;
 		padding: 0 10px 0 6px;
 		border: none;

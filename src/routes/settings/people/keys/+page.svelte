@@ -6,7 +6,11 @@
 	have their own keys, under Displays.
 -->
 <script lang="ts">
+	import { pluginLabel } from '#lib/inventory.js';
 	import { fullDateOf } from '#lib/when.js';
+	import Plus from '@lucide/svelte/icons/plus';
+	import KeyRound from '@lucide/svelte/icons/key-round';
+	import SettingsPage from '#lib/components/SettingsPage.svelte';
 	import { copyText } from '#lib/runtimes.js';
 	import { onMount } from 'svelte';
 	import { onReturn } from '#lib/refresh.js';
@@ -42,9 +46,9 @@
 
 	$effect(() =>
 		heading.show(
-			'API keys',
+			null,
 			session.isAdmin
-				? { href: '/settings/people', label: 'People & access' }
+				? { href: '/settings/people', label: 'People and access' }
 				: { href: '/me', label: 'Me' }
 		)
 	);
@@ -92,6 +96,27 @@
 			.map((x) => x.trim())
 			.filter(Boolean);
 	const when = (iso: string | null) => (iso ? daysAgo(iso, clock.now) : 'never');
+	const facts = $derived(
+		[
+			'For scripts and other programs',
+			keys
+				? groups.live.length === 1
+					? 'one in use'
+					: `${groups.live.length || 'none'} in use`
+				: '',
+			groups.stopped.length ? `${groups.stopped.length} stopped` : ''
+		]
+			.filter(Boolean)
+			.join(' · ')
+	);
+	let formEl = $state<HTMLElement | undefined>(undefined);
+	function startNew() {
+		made = null;
+		copied = '';
+		fresh();
+		formEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+		formEl?.querySelector('input')?.focus();
+	}
 
 	// ---- a new key, or editing one ----
 	let editing = $state<ApiKey | null>(null);
@@ -179,7 +204,7 @@
 
 	async function rotate(k: ApiKey) {
 		const ok = await ask({
-			title: `A new secret for “${k.label}”?`,
+			title: `A new secret for “${keyName(k.label)}”?`,
 			body: 'The old one stops working now. Put the new one where the program reads it.',
 			go: 'New secret',
 			danger: true
@@ -194,7 +219,7 @@
 
 	async function revoke(k: ApiKey) {
 		const ok = await ask({
-			title: `Revoke “${k.label}”?`,
+			title: `Revoke “${keyName(k.label)}”?`,
 			body: 'It stops working at once, and can’t be turned back on.',
 			go: 'Revoke',
 			danger: true
@@ -205,189 +230,254 @@
 		if (editing?.id === k.id) fresh();
 		await load();
 	}
+	/** A key homeCore made for a plugin is labeled with its id: said by its name. */
+	const keyName = (label: string) => {
+		const m = /^plugin (plugin\.[\w-]+)$/.exec(label);
+		return m ? `${pluginLabel(m[1])} plugin` : label;
+	};
 </script>
 
 {#if !session.can('devices:read')}
 	<p class="quiet">Keys are for people who can see the house.</p>
 {:else}
-	<p class="quiet top">
-		For scripts and other programs. Wall tablets have their own: <a href="/settings/displays"
-			>Displays</a
-		>.
-	</p>
-	<div class="split">
-		<section class="col">
-			<h2>In use</h2>
-			{#if failed}
-				<p class="note bad" role="alert">{failed}</p>
-			{:else if keys === null}
-				<p class="quiet">Loading…</p>
-			{:else if groups.live.length === 0}
-				<p class="empty">None.</p>
-			{:else}
-				{#each groups.live as k (k.id)}
-					<article class="key" class:on={editing?.id === k.id}>
-						<strong>{k.label}</strong>
-						<span class="sub"
-							>Made by {nameOf(k.owner_uid)}
-							{daysAgo(k.created_at, clock.now)} · last used {when(k.last_used_at)}{k.expires_at
-								? ` · stops ${fullDateOf(k.expires_at)}`
-								: ''}</span
-						>
-						<span class="sub">Can {keyWords(k.scopes)}</span>
-						{#if k.allowed_cidrs?.length}<span class="sub"
-								>Only from {k.allowed_cidrs.join(', ')}{checksAddresses
-									? ''
-									: ' (not checked by this homeCore)'}</span
-							>{/if}
-						<span class="mono">hc_sk_{k.prefix}…</span>
-						<div class="acts">
-							<button class="plain" onclick={() => edit(k)}>Change</button>
-							<button class="plain" onclick={() => rotate(k)}>New secret</button>
-							<button class="plain bad" onclick={() => revoke(k)}>Revoke</button>
-						</div>
-					</article>
-				{/each}
-			{/if}
-			{#if groups.stopped.length}
-				<h2>Stopped</h2>
-				{#each groups.stopped as k (k.id)}
-					<article class="key old">
-						<strong>{k.label}</strong>
-						<span class="sub"
-							>Made by {nameOf(k.owner_uid)}
-							{daysAgo(k.created_at, clock.now)} · {keyState(k, clock.now)}</span
-						>
-						<span class="sub">Could {keyWords(k.scopes)}</span>
-					</article>
-				{/each}
-			{/if}
-		</section>
-
-		<section class="card">
-			{#if made}
-				<h2 class="big">“{made.label}”</h2>
-				<p>
-					Here is the key. It’s shown <strong>only now</strong>, so put it where the program reads
-					it.
-				</p>
-				<code class="token">{made.token}</code>
-				<div class="acts">
-					<button class="go" onclick={copy}>{copied === 'yes' ? 'Copied' : 'Copy'}</button>
-					<button class="plain" onclick={() => ((made = null), (copied = ''))}>Done</button>
-				</div>
-				{#if copied === 'no'}<p class="note bad" role="alert">
-						The browser wouldn’t copy it. Select the key above and copy it by hand.
-					</p>{/if}
-			{:else}
-				<h2 class="big">{editing ? `Editing “${editing.label}”` : 'New key'}</h2>
-				<form onsubmit={save}>
-					<label class="field">
-						<span>What it’s for</span>
-						<input bind:value={label} placeholder="Backup script on the NAS" autocomplete="off" />
-					</label>
-					{#if !editing && canForOthers}
-						<label class="field row">
-							<span>Whose key</span>
-							<select bind:value={owner} onchange={() => (custom = [])}>
-								<option value="">Yours</option>
-								{#each people.filter((p) => p.id !== session.me?.id) as p (p.id)}<option
-										value={p.id}>{p.username}’s</option
-									>{/each}
-							</select>
-						</label>
-					{/if}
-					<fieldset>
-						<legend>What it may do</legend>
-						{#each Object.entries(LEVEL_WORDS) as [id, w] (id)}
-							<label class="choice" class:on={level === id}>
-								<input
-									type="radio"
-									name="level"
-									checked={level === id}
-									onchange={() => pickLevel(id as KeyLevel)}
-								/>
-								<span><strong>{w.name}</strong><span class="sub">{w.what}</span></span>
-							</label>
-						{/each}
-					</fieldset>
-					{#if level === 'custom'}
-						<div class="scopes">
-							{#each scopeChoices(holds) as g (g.group)}
-								<div class="group">
-									<span class="gname">{g.group}</span>
-									{#each g.scopes as s (s)}
-										<label class="check"
-											><input type="checkbox" value={s} bind:group={custom} />
-											<span class="mono">{s.split(':')[1]}</span></label
-										>
-									{/each}
-								</div>
-							{/each}
-						</div>
-					{/if}
-					{#if !editing}
-						<label class="field row">
-							<span>Stops working</span>
-							<select bind:value={expiry}>
-								{#each EXPIRY as e (e.label)}<option value={e.days}>{e.label}</option>{/each}
-							</select>
-						</label>
-					{:else}
-						<label class="field row">
-							<span>Stops working</span>
-							<select bind:value={extend}>
-								<option value={null}
-									>{editing.expires_at
-										? `as now: ${fullDateOf(editing.expires_at)}`
-										: 'as now: never'}</option
-								>
-								{#each EXPIRY.filter((e) => e.days !== null) as e (e.label)}<option value={e.days}
-										>{e.label} from today</option
-									>{/each}
-							</select>
-						</label>
-					{/if}
-					{#if checksAddresses}
-						<label class="field">
-							<span>Only from (optional)</span>
-							<input
-								bind:value={addresses}
-								placeholder="192.168.1.0/24, 192.168.1.7"
-								autocomplete="off"
-								spellcheck="false"
-							/>
-							<span class="sub"
-								>Networks or single addresses, from where the program runs. Leave it empty for
-								anywhere. A program that reaches homeCore through this app is seen at the app’s
-								address.</span
-							>
-						</label>
-					{/if}
-					{#if note}<p class="note bad" role="alert">{note}</p>{/if}
-					<div class="acts">
-						<button class="go" type="submit" disabled={busy}
-							>{editing ? 'Save' : busy ? 'Making…' : 'Make the key'}</button
-						>
-						{#if editing}<button type="button" class="plain" onclick={fresh}>Cancel</button>{/if}
+	<SettingsPage title="API keys" {facts}>
+		{#snippet actions()}
+			<a class="hc-btn" href="/settings/displays">Displays</a>
+			<button type="button" class="hc-btn go" onclick={startNew}
+				><Plus size={16} aria-hidden="true" />New key</button
+			>
+		{/snippet}
+		<div class="split">
+			<div class="col">
+				<section class="hc-panel">
+					<div class="hc-panel-head">
+						<h2 class="hc-eyebrow">In use</h2>
+						{#if keys}<span class="hc-small">{groups.live.length}</span>{/if}
 					</div>
-					{#if !checksAddresses}
-						<p class="sub">
-							This homeCore keeps addresses a key may be used from but doesn’t check them, so this
-							page doesn’t offer it. homeCore 0.1.80 does.
-						</p>
+					{#if failed}
+						<div class="hc-notice bad inset" role="alert">
+							<span class="hc-notice-text">{failed}</span>
+						</div>
+					{:else if keys === null}
+						<p class="hc-small pad">Loading…</p>
+					{:else if groups.live.length === 0}
+						<div class="hc-empty">
+							<strong>No keys in use</strong>
+							A key lets a script or another program reach the house without a person’s password. Wall
+							tablets have their own, under Displays.
+						</div>
+					{:else}
+						<ul class="hc-list">
+							{#each groups.live as k (k.id)}
+								<li class="hc-item key" class:now={editing?.id === k.id}>
+									<span class="hc-item-icon" aria-hidden="true"><KeyRound size={17} /></span>
+									<span class="hc-item-body">
+										{keyName(k.label)}
+										<span class="hc-small"
+											>Made by {nameOf(k.owner_uid)}
+											{daysAgo(k.created_at, clock.now)} · last used {when(
+												k.last_used_at
+											)}{k.expires_at ? ` · stops ${fullDateOf(k.expires_at)}` : ''}</span
+										>
+										<span class="hc-small">Can {keyWords(k.scopes)}</span>
+										{#if k.allowed_cidrs?.length}<span class="hc-small"
+												>Only from {k.allowed_cidrs.join(', ')}{checksAddresses
+													? ''
+													: ' (not checked by this homeCore)'}</span
+											>{/if}
+										<span class="mono">hc_sk_{k.prefix}…</span>
+									</span>
+									<span class="hc-state good">In use</span>
+									<div class="acts">
+										<button type="button" class="hc-btn small" onclick={() => edit(k)}
+											>Change</button
+										>
+										<button type="button" class="hc-btn small" onclick={() => rotate(k)}
+											>New secret</button
+										>
+										<button
+											type="button"
+											class="hc-btn small quiet danger"
+											onclick={() => revoke(k)}>Revoke</button
+										>
+									</div>
+								</li>
+							{/each}
+						</ul>
 					{/if}
-				</form>
-			{/if}
-		</section>
-	</div>
+				</section>
+				{#if groups.stopped.length}
+					<section class="hc-panel">
+						<div class="hc-panel-head">
+							<h2 class="hc-eyebrow">Stopped</h2>
+							<span class="hc-small">{groups.stopped.length}</span>
+						</div>
+						<ul class="hc-list">
+							{#each groups.stopped as k (k.id)}
+								<li class="hc-item">
+									<span class="hc-item-icon" aria-hidden="true"><KeyRound size={17} /></span>
+									<span class="hc-item-body old">
+										{keyName(k.label)}
+										<span class="hc-small"
+											>Made by {nameOf(k.owner_uid)}
+											{daysAgo(k.created_at, clock.now)}</span
+										>
+										<span class="hc-small">Could {keyWords(k.scopes)}</span>
+									</span>
+									<span class="hc-state off">{keyState(k, clock.now)}</span>
+								</li>
+							{/each}
+						</ul>
+					</section>
+				{/if}
+			</div>
+
+			<section class="hc-panel" bind:this={formEl}>
+				{#if made}
+					<div class="hc-panel-head">
+						<h2 class="hc-section-title">“{made.label}”</h2>
+					</div>
+					<div class="hc-panel-body form">
+						<p class="say">
+							Here is the key. It’s shown <strong>only now</strong>, so put it where the program
+							reads it.
+						</p>
+						<code class="token">{made.token}</code>
+						<div class="acts">
+							<button type="button" class="hc-btn go" onclick={copy}
+								>{copied === 'yes' ? 'Copied' : 'Copy'}</button
+							>
+							<button type="button" class="hc-btn" onclick={() => ((made = null), (copied = ''))}
+								>Done</button
+							>
+						</div>
+						{#if copied === 'no'}
+							<div class="hc-notice bad" role="alert">
+								<span class="hc-notice-text"
+									>The browser wouldn’t copy it. Select the key above and copy it by hand.</span
+								>
+							</div>
+						{/if}
+					</div>
+				{:else}
+					<div class="hc-panel-head">
+						<h2 class="hc-section-title">{editing ? `Editing “${editing.label}”` : 'New key'}</h2>
+					</div>
+					<form class="hc-panel-body form" onsubmit={save}>
+						<label class="hc-field">
+							<span class="hc-label">What it’s for</span>
+							<input
+								class="hc-input"
+								bind:value={label}
+								placeholder="Backup script on the NAS"
+								autocomplete="off"
+							/>
+						</label>
+						{#if !editing && canForOthers}
+							<label class="hc-field">
+								<span class="hc-label">Whose key</span>
+								<select class="hc-select" bind:value={owner} onchange={() => (custom = [])}>
+									<option value="">Yours</option>
+									{#each people.filter((p) => p.id !== session.me?.id) as p (p.id)}<option
+											value={p.id}>{p.username}’s</option
+										>{/each}
+								</select>
+							</label>
+						{/if}
+						<fieldset>
+							<legend class="hc-label">What it may do</legend>
+							{#each Object.entries(LEVEL_WORDS) as [id, w] (id)}
+								<label class="hc-choice choice" class:on={level === id}>
+									<input
+										type="radio"
+										name="level"
+										checked={level === id}
+										onchange={() => pickLevel(id as KeyLevel)}
+									/>
+									<span><strong>{w.name}</strong><span class="hc-small">{w.what}</span></span>
+								</label>
+							{/each}
+						</fieldset>
+						{#if level === 'custom'}
+							<div class="scopes">
+								{#each scopeChoices(holds) as g (g.group)}
+									<div class="group">
+										<span class="gname">{g.group}</span>
+										{#each g.scopes as s (s)}
+											<label class="check"
+												><input type="checkbox" value={s} bind:group={custom} />
+												<span class="mono">{s.split(':')[1]}</span></label
+											>
+										{/each}
+									</div>
+								{/each}
+							</div>
+						{/if}
+						{#if !editing}
+							<label class="hc-field">
+								<span class="hc-label">Stops working</span>
+								<select class="hc-select" bind:value={expiry}>
+									{#each EXPIRY as e (e.label)}<option value={e.days}>{e.label}</option>{/each}
+								</select>
+							</label>
+						{:else}
+							<label class="hc-field">
+								<span class="hc-label">Stops working</span>
+								<select class="hc-select" bind:value={extend}>
+									<option value={null}
+										>{editing.expires_at
+											? `as now: ${fullDateOf(editing.expires_at)}`
+											: 'as now: never'}</option
+									>
+									{#each EXPIRY.filter((e) => e.days !== null) as e (e.label)}<option value={e.days}
+											>{e.label} from today</option
+										>{/each}
+								</select>
+							</label>
+						{/if}
+						{#if checksAddresses}
+							<label class="hc-field">
+								<span class="hc-label">Only from (optional)</span>
+								<input
+									class="hc-input"
+									bind:value={addresses}
+									placeholder="192.168.1.0/24, 192.168.1.7"
+									autocomplete="off"
+									spellcheck="false"
+								/>
+								<span class="hc-small"
+									>Networks or single addresses, from where the program runs. Leave it empty for
+									anywhere. A program that reaches homeCore through this app is seen at the app’s
+									address.</span
+								>
+							</label>
+						{/if}
+						{#if note}
+							<div class="hc-notice bad" role="alert">
+								<span class="hc-notice-text">{note}</span>
+							</div>
+						{/if}
+						<div class="acts">
+							<button class="hc-btn go" type="submit" disabled={busy}
+								>{editing ? 'Save' : busy ? 'Making…' : 'Make the key'}</button
+							>
+							{#if editing}<button type="button" class="hc-btn quiet" onclick={fresh}>Cancel</button
+								>{/if}
+						</div>
+						{#if !checksAddresses}
+							<p class="hc-small">
+								This homeCore keeps addresses a key may be used from but doesn’t check them, so this
+								page doesn’t offer it. homeCore 0.1.80 does.
+							</p>
+						{/if}
+					</form>
+				{/if}
+			</section>
+		</div>
+	</SettingsPage>
 {/if}
 
 <style>
-	/* Over .quiet's margin, which comes later: a gap before In use. */
-	.quiet.top {
-		margin-bottom: var(--space-4);
-	}
 	.split {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
@@ -397,211 +487,130 @@
 	.col {
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-2);
+		gap: var(--space-5);
+		min-width: 0;
 	}
-	h2 {
-		margin: var(--space-2) 4px 0;
-		font-size: 12px;
-		font-weight: 600;
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-		color: var(--ink-muted);
+	.hc-item-body {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
 	}
-	h2:first-child {
-		margin-top: 0;
-	}
-	h2.big {
-		margin: 0;
-		font-size: 18px;
-		font-weight: 700;
-		letter-spacing: 0;
-		text-transform: none;
-		color: var(--ink);
-	}
-	.empty {
-		margin: 0;
-		padding: 14px 16px;
-		border-radius: var(--radius);
-		border: 1px dashed var(--line);
+	.hc-item-body.old {
 		color: var(--ink-muted);
 	}
 	.key {
+		align-items: flex-start;
+	}
+	.key.now {
+		box-shadow: inset 3px 0 0 var(--accent);
+	}
+	.mono {
+		font-family: var(--font-num);
+		font-size: var(--text-small);
+		color: var(--ink-2);
+		overflow-wrap: anywhere;
+	}
+	.acts {
 		display: flex;
-		flex-direction: column;
-		gap: 3px;
-		padding: 14px 16px;
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--card-line);
+		flex-wrap: wrap;
+		gap: var(--space-2);
 	}
-	.key.on {
-		border-color: var(--accent);
+	.key .acts {
+		flex: 1 1 100%;
+		padding-left: 44px;
 	}
-	.key.old {
-		opacity: 0.75;
-	}
-	.card {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-3);
-		padding: var(--space-4);
-		border-radius: 16px;
-		background: var(--surface);
-		border: 1px solid var(--card-line);
-	}
-	.card p {
+	.pad,
+	.say {
 		margin: 0;
-		line-height: 1.5;
 	}
-	form {
+	.pad {
+		padding: var(--space-4);
+	}
+	.inset {
+		margin: var(--space-3) var(--space-4);
+	}
+	.form {
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-3);
+		gap: var(--space-4);
 	}
-	.field {
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
+	.say {
+		font-size: var(--text-body);
+		line-height: 20px;
 	}
-	.field.row {
-		flex-direction: row;
-		align-items: center;
-		gap: 10px;
-	}
-	.field > span {
-		font-weight: 600;
-		flex: 1;
-	}
-	input:not([type]),
-	select {
-		min-height: var(--target);
-		box-sizing: border-box;
-		padding: 0 12px;
-		border-radius: 10px;
+	.token {
+		display: block;
+		padding: var(--space-3);
+		border-radius: var(--r-m);
 		border: 1px solid var(--line);
-		background: var(--sheet);
+		background: var(--surface-2);
+		font-family: var(--font-num);
+		font-size: var(--text-note);
+		overflow-wrap: anywhere;
+		user-select: all;
 	}
 	fieldset {
-		margin: 0;
-		padding: 0;
-		border: none;
 		display: flex;
 		flex-direction: column;
-		gap: 6px;
+		gap: var(--space-2);
+		min-width: 0;
+		margin: 0;
+		padding: 0;
+		border: 0;
 	}
 	legend {
+		padding: 0;
+		margin-bottom: 6px;
+		font-size: var(--text-small);
 		font-weight: 600;
-		padding-bottom: 6px;
+		color: var(--ink-2);
 	}
 	.choice {
-		display: flex;
+		flex-direction: row;
 		align-items: flex-start;
-		gap: 10px;
-		padding: 10px 12px;
-		border-radius: 12px;
-		border: 1px solid var(--line);
-		background: var(--bg);
+		gap: var(--space-3);
+		padding: var(--space-3);
 		cursor: pointer;
-	}
-	.choice.on {
-		border-color: var(--accent);
-		box-shadow: inset 0 0 0 1px var(--accent);
-	}
-	.choice input {
-		margin: 3px 0 0;
-		accent-color: var(--accent);
 	}
 	.choice > span {
 		display: flex;
 		flex-direction: column;
 		gap: 2px;
+		min-width: 0;
+	}
+	.choice input {
+		margin-top: 3px;
+		accent-color: var(--accent);
 	}
 	.scopes {
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
-		padding: 10px 12px;
-		border-radius: 12px;
+		gap: var(--space-2);
+		padding: var(--space-3);
+		border-radius: var(--r-m);
 		background: var(--surface-2);
 	}
 	.group {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 4px 14px;
+		gap: var(--space-2) var(--space-3);
 	}
 	.gname {
-		width: 96px;
-		font-weight: 700;
-		font-size: 13px;
+		flex: none;
+		width: 110px;
+		font-size: var(--text-note);
+		font-weight: 600;
 	}
 	.check {
 		display: inline-flex;
 		align-items: center;
 		gap: 6px;
-		min-height: 32px;
-	}
-	.sub {
-		display: block;
-		color: var(--ink-muted);
-		font-size: 13px;
-		line-height: 1.45;
-	}
-	.mono {
-		font-family: var(--font-num);
-		font-size: 12.5px;
-		color: var(--ink-muted);
-	}
-	.token {
-		padding: 12px 14px;
-		border-radius: 10px;
-		background: var(--surface-2);
-		font-family: var(--font-num);
-		font-size: 13px;
-		word-break: break-all;
-	}
-	.acts {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 8px;
-		margin-top: 4px;
-	}
-	.go,
-	.plain {
-		min-height: 38px;
-		padding: 0 14px;
-		border-radius: 19px;
-		font-weight: 700;
-	}
-	.go {
-		border: none;
-		background: var(--accent);
-		color: var(--accent-ink);
-	}
-	.go:disabled {
-		opacity: 0.5;
-	}
-	.plain {
-		border: 1px solid var(--line);
-		background: var(--surface);
-	}
-	.plain.bad {
-		color: var(--alert);
-		border-color: var(--alert-line);
-	}
-	.note {
-		margin: 0;
-		padding: var(--space-2) var(--space-3);
-		border-radius: 10px;
-		background: var(--alert-bg);
-		font-weight: 600;
-	}
-	.bad {
-		color: var(--alert);
+		font-size: var(--text-note);
 	}
 	.quiet {
 		margin: 0;
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 </style>

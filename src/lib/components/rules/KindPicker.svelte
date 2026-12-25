@@ -24,7 +24,7 @@
 			>
 		{/each}
 	</div>
-	<button type="button" class="cancel" onclick={oncancel}>Cancel</button>
+	<button type="button" class="hc-btn quiet small" onclick={oncancel}>Cancel</button>
 </div>
 
 <style>
@@ -57,16 +57,5 @@
 	.menu span {
 		font-size: 12px;
 		color: var(--ink-muted);
-	}
-	.cancel {
-		align-self: flex-start;
-		min-height: 0;
-		padding: 2px 4px;
-		border: none;
-		background: none;
-		color: var(--ink-muted);
-		font: inherit;
-		font-size: 13px;
-		font-weight: 600;
 	}
 </style>

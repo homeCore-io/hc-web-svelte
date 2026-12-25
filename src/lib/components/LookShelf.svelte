@@ -86,25 +86,28 @@
 
 <div class="shelf" role="group" aria-label={label}>
 	<div class="make">
-		<label>
-			<span>Make a copy of {chosen.name}</span>
-			<input bind:value={name} placeholder="{chosen.name} copy" maxlength="60" />
+		<label class="hc-field">
+			<span class="hc-label">Make a copy of {chosen.name}</span>
+			<input class="hc-input" bind:value={name} placeholder="{chosen.name} copy" maxlength="60" />
 		</label>
-		<button onclick={copy}>Make</button>
+		<button class="hc-btn" onclick={copy}>Make a copy</button>
 	</div>
 
 	{#if own.length}
-		<ul>
+		<ul class="hc-list own">
 			{#each own as l (l.id)}
-				<li>
-					<span class="name"
-						>{l.name}{#if l.from}<small>
-								from {all.find((x) => x.id === l.from)?.name ?? l.from}</small
-							>{/if}</span
-					>
-					<a class="change" href={editHref(l.id)}>Change</a>
-					<button class="plain" onclick={() => download(l)}>Save to a file</button>
-					<button class="plain" onclick={() => remove(l)}>Remove</button>
+				<li class="hc-item">
+					<span class="hc-item-body">
+						<strong>{l.name}</strong>
+						{#if l.from}<span class="hc-small"
+								>Made from {all.find((x) => x.id === l.from)?.name ?? l.from}</span
+							>{/if}
+					</span>
+					<span class="acts">
+						<a class="hc-btn small go" href={editHref(l.id)}>Change</a>
+						<button class="hc-btn small" onclick={() => download(l)}>Save to a file</button>
+						<button class="hc-btn small quiet danger" onclick={() => remove(l)}>Remove</button>
+					</span>
 				</li>
 			{/each}
 		</ul>
@@ -112,94 +115,54 @@
 
 	<div class="files">
 		{#if !own.some((l) => l.id === chosen.id)}
-			<button class="plain" onclick={() => download(chosen)}>Save {chosen.name} to a file</button>
+			<button class="hc-btn" onclick={() => download(chosen)}>Save {chosen.name} to a file</button>
 		{/if}
-		<label class="plain file">
+		<label class="hc-btn file">
 			Add a look from a file
 			<input type="file" accept=".json,application/json" onchange={add} />
 		</label>
 	</div>
-	{#if said}<p class="said" role="status">{said}</p>{/if}
-	{#if trouble}<p class="trouble" role="alert">{trouble}</p>{/if}
+	{#if said}<p class="hc-small said" role="status">{said}</p>{/if}
+	{#if trouble}<div class="hc-notice bad" role="alert">
+			<span class="hc-notice-text">{trouble}</span>
+		</div>{/if}
 </div>
 
 <style>
 	.shelf {
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
-		margin-top: 10px;
+		gap: var(--space-3);
+		margin-top: var(--space-3);
 	}
 	.make {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: flex-end;
-		gap: 8px;
+		gap: var(--space-2);
 	}
-	.make label {
-		flex: 1;
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
-		font-size: 13px;
-		color: var(--ink-muted);
+	.make .hc-field {
+		flex: 1 1 200px;
 	}
-	input:not([type='file']) {
-		padding: 9px 12px;
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
-	}
-	button,
-	.file {
-		padding: 9px 14px;
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
-		font-size: 14px;
-		cursor: pointer;
-	}
-	.change {
-		padding: 9px 14px;
-		border-radius: 10px;
-		background: var(--accent);
-		color: var(--accent-ink);
-		font-size: 14px;
-		font-weight: 700;
-		text-decoration: none;
-	}
-	ul {
+	.own {
 		list-style: none;
 		margin: 0;
 		padding: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
+		border: 1px solid var(--line);
+		border-radius: var(--r-m);
 	}
-	li {
-		display: flex;
-		align-items: center;
-		gap: 8px;
+	.own .hc-item {
+		flex-wrap: wrap;
 	}
-	.name {
-		flex: 1;
-		display: flex;
-		flex-direction: column;
-	}
-	small {
-		color: var(--ink-muted);
-		font-size: 12px;
-	}
+	.acts,
 	.files {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	.file {
 		position: relative;
+		cursor: pointer;
 	}
 	.file input {
 		position: absolute;
@@ -212,12 +175,5 @@
 	}
 	.said {
 		margin: 0;
-		font-size: 13px;
-		color: var(--ink-muted);
-	}
-	.trouble {
-		margin: 0;
-		font-size: 13px;
-		color: var(--alert);
 	}
 </style>

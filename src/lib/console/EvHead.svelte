@@ -44,8 +44,8 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: flex-end;
-		gap: 16px;
-		padding: 26px 28px 20px;
+		gap: var(--space-4);
+		padding: 26px 28px var(--space-5);
 	}
 	.glow {
 		position: absolute;
@@ -67,7 +67,7 @@
 	}
 	.kick {
 		margin: 0;
-		font-size: 11px;
+		font-size: var(--text-label);
 		font-weight: 700;
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
@@ -89,17 +89,17 @@
 		display: flex;
 		flex-direction: column;
 		align-items: flex-end;
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	.acts {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	.trouble {
 		margin: 0;
 		max-width: 340px;
-		font-size: 12px;
+		font-size: var(--text-small);
 		color: var(--alert);
 		text-align: right;
 	}
@@ -108,7 +108,7 @@
 		height: 34px;
 		padding: 0 14px;
 		border: 0;
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		background: linear-gradient(140deg, #ffc46b, #ff8a4c);
 		color: #2a1300;
 		font: 700 13px var(--font);
@@ -128,7 +128,7 @@
 	}
 	@media (max-width: 1100px) {
 		.evhead {
-			padding: 22px 16px 16px;
+			padding: 22px var(--space-4) var(--space-4);
 		}
 		h1 {
 			font-size: 36px;
@@ -137,7 +137,7 @@
 	/* A shorter window: a slimmer header, so the list below keeps its room. */
 	@media (max-height: 820px) {
 		.evhead {
-			padding-top: 16px;
+			padding-top: var(--space-4);
 			padding-bottom: 14px;
 		}
 		h1 {

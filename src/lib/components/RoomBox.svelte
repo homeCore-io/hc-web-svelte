@@ -94,7 +94,7 @@
 		min-height: 140px;
 		box-sizing: border-box;
 		container-type: inline-size;
-		padding: 12px 12px 12px 14px;
+		padding: var(--space-3) var(--space-3) var(--space-3) 14px;
 		border-radius: var(--radius);
 		border: 1px solid var(--card-line);
 		box-shadow: var(--shadow);
@@ -128,7 +128,7 @@
 		grid-template-areas:
 			'top top'
 			'numbers off';
-		column-gap: 8px;
+		column-gap: var(--space-2);
 		row-gap: 10px;
 	}
 	.top {
@@ -139,7 +139,7 @@
 		gap: 6px;
 	}
 	.name {
-		font-size: 15px;
+		font-size: var(--text-row);
 		font-weight: 600;
 		min-width: 0;
 		overflow: hidden;
@@ -151,7 +151,7 @@
 	}
 	.badges {
 		display: flex;
-		gap: 4px;
+		gap: var(--space-1);
 		flex: none;
 	}
 	.badge {
@@ -180,7 +180,7 @@
 		align-self: end;
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
+		gap: var(--space-1);
 		min-width: 0;
 	}
 	.big {
@@ -190,7 +190,7 @@
 	}
 	.line {
 		font-family: var(--font-num);
-		font-size: 12px;
+		font-size: var(--text-small);
 		color: var(--ink-muted);
 		display: -webkit-box;
 		-webkit-line-clamp: 2;
@@ -211,15 +211,15 @@
 		position: relative;
 		z-index: 2;
 		height: 32px;
-		padding: 0 12px;
+		padding: 0 var(--space-3);
 		display: flex;
 		align-items: center;
 		gap: 5px;
-		border-radius: 16px;
+		border-radius: var(--r-l);
 		border: 1px solid var(--line);
 		background: var(--surface);
 		color: var(--ink);
-		font-size: 12px;
+		font-size: var(--text-small);
 		font-weight: 600;
 	}
 	.off :global(svg) {

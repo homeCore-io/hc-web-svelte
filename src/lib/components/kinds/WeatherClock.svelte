@@ -85,7 +85,7 @@
 		overflow: hidden;
 		display: flex;
 		flex-direction: column;
-		gap: 12px;
+		gap: var(--space-3);
 		padding: 18px;
 		border-radius: var(--feel-card-radius);
 		border: 1px solid var(--card-line);
@@ -115,7 +115,7 @@
 		line-height: 1;
 	}
 	.date {
-		font-size: 14px;
+		font-size: var(--text-body);
 		color: var(--ink-muted);
 	}
 	.now {
@@ -124,15 +124,15 @@
 		gap: 10px;
 	}
 	.temp {
-		font-size: 28px;
+		font-size: var(--text-title);
 	}
 	.words {
-		font-size: 14px;
+		font-size: var(--text-body);
 	}
 	.readings {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 4px 14px;
+		gap: var(--space-1) 14px;
 		font-size: 12.5px;
 		color: var(--ink-muted);
 	}
@@ -149,7 +149,7 @@
 		display: flex;
 		align-items: center;
 		gap: 10px;
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.day {
 		width: 44px;
@@ -167,14 +167,14 @@
 		position: relative;
 		flex: 1;
 		height: 6px;
-		border-radius: 6px;
+		border-radius: var(--r-s);
 		background: var(--surface-2);
 	}
 	.bar span {
 		position: absolute;
 		top: 0;
 		bottom: 0;
-		border-radius: 6px;
+		border-radius: var(--r-s);
 		background: linear-gradient(90deg, var(--cool), var(--accent));
 	}
 	/* The sky: a sun, a cloud, rain; still unless the look allows motion. */
@@ -189,7 +189,7 @@
 		top: 18px;
 		width: 70px;
 		height: 70px;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: radial-gradient(
 			circle,
 			#ffd27a 30%,
@@ -210,7 +210,7 @@
 		top: 46px;
 		width: 96px;
 		height: 34px;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: rgba(220, 228, 240, 0.8);
 		box-shadow: -26px 8px 0 -6px rgba(220, 228, 240, 0.8);
 	}

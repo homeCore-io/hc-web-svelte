@@ -48,7 +48,7 @@
 		min-height: 56px;
 		height: 100%;
 		box-sizing: border-box;
-		padding: 8px 14px;
+		padding: var(--space-2) 14px;
 		border: 1px solid var(--card-line);
 		border-radius: var(--feel-card-radius, var(--radius));
 		background: var(--surface);

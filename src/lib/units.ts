@@ -94,14 +94,24 @@ export function localeClock(locale?: string): Clock {
 export function unitsOf(
 	chosen: UnitsChoice | undefined,
 	locale?: string,
-	house?: TemperatureUnit
+	house?: TemperatureUnit,
+	houseClock?: Clock
 ): Units {
 	const usual = localeUnits(locale);
 	return {
 		temperature: chosen?.temperature ?? house ?? usual.temperature,
 		measures: chosen?.measures ?? usual.measures,
-		clock: chosen?.clock ?? usual.clock
+		clock: chosen?.clock ?? houseClock ?? usual.clock
 	};
+}
+
+/** The household document with its clock set, or back to each browser's. */
+export function withHouseClock<T extends { units?: { clock?: Clock } }>(
+	doc: T,
+	clock: Clock | undefined
+): T {
+	const { units: _was, ...rest } = doc;
+	return (clock === undefined ? rest : { ...rest, units: { clock } }) as T;
 }
 
 let source: () => Units = () => localeUnits();

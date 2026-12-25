@@ -158,6 +158,8 @@ export interface HouseDoc {
 	roomAudio?: Record<string, string>;
 	/** Home's choices for everyone: the scenes row (homeScenes.ts). */
 	home?: HomeChoices;
+	/** How the house writes things for anyone who hasn't chosen their own: the clock (units.ts). */
+	units?: { clock?: '12h' | '24h' };
 }
 
 export const ref = {

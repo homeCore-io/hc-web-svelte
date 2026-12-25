@@ -56,7 +56,7 @@
 		padding: 12px 14px;
 		border-radius: 12px;
 		background: var(--surface-2);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.acts {
 		display: flex;

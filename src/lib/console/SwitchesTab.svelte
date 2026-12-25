@@ -87,14 +87,14 @@
 	}
 	.all {
 		display: flex;
-		gap: 8px;
+		gap: var(--space-2);
 		margin-top: calc(2px + 4px * var(--k, 1));
 	}
 	.tbtn {
 		height: 34px;
 		padding: 0 14px;
 		border: 0;
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		background: color-mix(in srgb, var(--ink) 12%, transparent);
 		color: var(--ink);
 		font: 600 12.5px var(--font);

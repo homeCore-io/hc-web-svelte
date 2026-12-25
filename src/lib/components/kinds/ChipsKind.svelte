@@ -19,19 +19,19 @@
 	.chips {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	.chip {
 		display: flex;
 		align-items: center;
 		gap: 6px;
 		height: 36px;
-		padding: 0 12px 0 10px;
+		padding: 0 var(--space-3) 0 10px;
 		border-radius: 18px;
 		border: 1px solid var(--lit-card-line);
 		background: var(--lit-bg);
 		color: var(--lit-ink);
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 		text-decoration: none;
 	}

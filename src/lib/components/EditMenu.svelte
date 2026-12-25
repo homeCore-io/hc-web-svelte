@@ -89,7 +89,7 @@
 		display: flex;
 		flex-direction: column;
 		width: 280px;
-		padding: 4px;
+		padding: var(--space-1);
 		border-radius: 12px;
 		background: var(--surface);
 		border: 1px solid var(--line);
@@ -100,7 +100,7 @@
 		flex-direction: column;
 		align-items: flex-start;
 		gap: 2px;
-		padding: 10px 12px;
+		padding: 10px var(--space-3);
 		border: none;
 		border-radius: 8px;
 		background: none;
@@ -112,7 +112,7 @@
 		background: var(--surface-2);
 	}
 	.menu span {
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
 </style>

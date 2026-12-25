@@ -17,7 +17,16 @@
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import ChevronUp from '@lucide/svelte/icons/chevron-up';
 	import X from '@lucide/svelte/icons/x';
-	import Toggle from '#lib/components/Toggle.svelte';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import Zap from '@lucide/svelte/icons/zap';
+	import ListChecks from '@lucide/svelte/icons/list-checks';
+	import Play from '@lucide/svelte/icons/play';
+	import Info from '@lucide/svelte/icons/info';
+	import Check from '@lucide/svelte/icons/check';
+	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+	import Minus from '@lucide/svelte/icons/minus';
+	import SettingsPage from '#lib/components/SettingsPage.svelte';
+	import { whenText as agoText } from '#lib/ruleList.js';
 	import Words from '#lib/components/rules/Words.svelte';
 	import ReplaceDevice from '#lib/components/ReplaceDevice.svelte';
 	import { removedId, removedLabel } from '#lib/removedDevices.js';
@@ -192,7 +201,7 @@
 	const madeBy = $derived(rule ? byMode[rule.id] : undefined);
 
 	$effect(() =>
-		heading.show(rule?.name ?? 'Automation', {
+		heading.show(null, {
 			href: '/settings/automations',
 			label: 'Automations'
 		})
@@ -395,6 +404,40 @@
 
 	// ---- runs, folded open one at a time ----
 	let open = $state<string | null>(null);
+	/** A run's or a step's tone as the shared state colors. */
+	const STATE: Record<string, string> = {
+		good: 'good',
+		bad: 'bad',
+		warn: 'on',
+		pending: 'info',
+		muted: 'off',
+		quiet: 'off'
+	};
+	const stateOf = (tone: string) => STATE[tone] ?? 'off';
+	const failing = $derived(!!rule?.error || fixes.length > 0 || runs[0]?.tone === 'bad');
+	const pageState = $derived(
+		!rule
+			? undefined
+			: failing
+				? { kind: 'bad' as const, word: rule.enabled ? 'Failing' : 'Off, needs a look' }
+				: rule.enabled
+					? { kind: 'on' as const, word: 'On' }
+					: { kind: 'off' as const, word: 'Off' }
+	);
+	const today = $derived(
+		runs.filter((r) => new Date(r.at).toDateString() === new Date(clock.now).toDateString()).length
+	);
+	const facts = $derived(
+		[
+			runs[0]
+				? `Its moment last came ${agoText(runs[0].at, clock.now)}`
+				: 'Its moment has not come lately',
+			today > 0 ? `${today === 1 ? 'once' : `${today} times`} today` : '',
+			madeBy ? `made by ${madeBy}` : ''
+		]
+			.filter(Boolean)
+			.join(' · ')
+	);
 	const time = (iso: string) => timeOf(iso);
 
 	// ---- as text ----
@@ -422,7 +465,7 @@
 					{#each s.branches as b, j (j)}
 						{#if b.steps.length > 0}
 							<div class="branch">
-								{#if b.label}<span class="label">{b.label}</span>{/if}
+								{#if b.label}<span class="hc-eyebrow">{b.label}</span>{/if}
 								{@render stepsOf(b.steps, false)}
 							</div>
 						{/if}
@@ -436,307 +479,372 @@
 {#if !session.can('automations:read')}
 	<p class="quiet">Settings are for people who may change the house.</p>
 {:else if failed}
-	<p class="note bad" role="alert">{failed}</p>
+	<div class="hc-notice bad" role="alert"><span class="hc-notice-text">{failed}</span></div>
 {:else if all === null}
 	<p class="quiet">Loading…</p>
 {:else if !rule || !reading || !row}
-	<p class="quiet">
-		There’s no such rule. It may have been deleted. <a href="/settings/automations"
-			>All automations</a
-		>
-	</p>
+	<SettingsPage title="Automation">
+		<section class="hc-panel">
+			<div class="hc-empty">
+				<strong>There’s no such automation</strong>
+				It may have been deleted.
+				<a class="hc-btn" href="/settings/automations">All automations</a>
+			</div>
+		</section>
+	</SettingsPage>
 {:else}
-	<div class="page">
-		<header class="top">
-			<div class="bar">
-				<Toggle
-					on={rule.enabled}
-					label="On"
+	<SettingsPage title={rule.name} state={pageState} {facts}>
+		{#snippet actions()}
+			<button
+				type="button"
+				class="hc-btn"
+				onclick={() => download([$state.snapshot(rule) as Rule], fileName(rule))}>Export</button
+			>
+			{#if canWrite}<button type="button" class="hc-btn" disabled={busy} onclick={copy}
+					>Make a copy</button
+				>{/if}
+			{#if !madeBy && canWrite}<a
+					class="hc-btn go"
+					href={`/settings/automations/${encodeURIComponent(id)}/edit`}
+					><Pencil size={15} aria-hidden="true" />Edit</a
+				>{/if}
+		{/snippet}
+
+		<div class="bar">
+			<label class="onoff">
+				<input
+					type="checkbox"
+					class="hc-switch"
+					checked={rule.enabled}
 					disabled={!!madeBy || !canWrite}
-					onchange={(on) => void turn(on)}
+					onchange={(e) => void turn(e.currentTarget.checked)}
 				/>
-				<span class="state">{rule.enabled ? 'On' : 'Off'}</span>
-				<ul class="tags" aria-label="Tags">
-					{#each rule.tags ?? [] as t (t)}
-						<li>
-							{t}
-							{#if !madeBy && canWrite}<button
-									type="button"
-									aria-label={`Remove the tag ${t}`}
-									disabled={busy}
-									onclick={() => dropTag(t)}><X size={14} aria-hidden="true" /></button
-								>{/if}
-						</li>
-					{/each}
-					{#if !madeBy && canWrite}
-						<li class="add">
-							<input
-								bind:value={newTag}
-								placeholder="+ tag"
-								aria-label="Add a tag"
-								list="tags-known"
-								onkeydown={(e) => e.key === 'Enter' && void addTag()}
-								onblur={() => void addTag()}
-							/>
-							<datalist id="tags-known"
-								>{#each knownTags as t (t)}<option value={t}></option>{/each}</datalist
-							>
-						</li>
-					{/if}
-				</ul>
-				<span class="spacer"></span>
-				{#if !madeBy && canWrite}<a
-						class="plain change"
-						href={`/settings/automations/${encodeURIComponent(id)}/edit`}>Change</a
-					>{/if}
-				{#if canWrite}<button type="button" class="plain" disabled={busy} onclick={copy}
-						>Make a copy</button
-					>{/if}
-				<button
-					type="button"
-					class="plain"
-					onclick={() => download([$state.snapshot(rule) as Rule], fileName(rule))}>Export</button
+				{rule.enabled ? 'On' : 'Off'}
+			</label>
+			<ul class="tags" aria-label="Tags">
+				{#each rule.tags ?? [] as t (t)}
+					<li class="hc-chip">
+						{t}
+						{#if !madeBy && canWrite}<button
+								type="button"
+								aria-label={`Remove the tag ${t}`}
+								disabled={busy}
+								onclick={() => dropTag(t)}><X size={14} aria-hidden="true" /></button
+							>{/if}
+					</li>
+				{/each}
+				{#if !madeBy && canWrite}
+					<li>
+						<input
+							class="hc-input addtag"
+							bind:value={newTag}
+							placeholder="Add a tag"
+							aria-label="Add a tag"
+							list="tags-known"
+							onkeydown={(e) => e.key === 'Enter' && void addTag()}
+							onblur={() => void addTag()}
+						/>
+						<datalist id="tags-known"
+							>{#each knownTags as t (t)}<option value={t}></option>{/each}</datalist
+						>
+					</li>
+				{/if}
+			</ul>
+		</div>
+
+		{#if note}<p class="note" role="status">{note}</p>{/if}
+		{#if madeBy}
+			<div class="hc-notice">
+				<Info size={18} aria-hidden="true" />
+				<span class="hc-notice-text"
+					>{madeBy}’s definition made this automation, and changes it. Change it in
+					<a href="/settings/modes">Modes</a>.</span
 				>
-				{#if !madeBy && canWrite}<button type="button" class="plain danger" onclick={remove}
-						>Delete…</button
+			</div>
+		{/if}
+		{#if rule.error}
+			<div class="hc-notice bad" role="alert">
+				<TriangleAlert size={18} aria-hidden="true" />
+				<span class="hc-notice-text">homeCore can’t run it: {rule.error}</span>
+			</div>
+		{/if}
+		{#if paused}
+			<div class="hc-notice">
+				<Info size={18} aria-hidden="true" />
+				<span class="hc-notice-text"
+					><strong>Another automation paused it.</strong> Its moment doesn’t run it until an automation
+					resumes it, or you do.</span
+				>
+				{#if canWrite}<button type="button" class="hc-btn small" onclick={resume}>Resume it</button
 					>{/if}
 			</div>
-			<!-- The When / Do below says it, with its structure; the list keeps the sentence (#54). -->
-
-			{#if note}<p class="note" role="status">{note}</p>{/if}
-			{#if madeBy}
-				<p class="banner lit">
-					{madeBy}’s definition made this rule, and changes it. Change it in
-					<a href="/settings/modes">Modes</a>.
-				</p>
-			{/if}
-			{#if rule.error}
-				<p class="banner bad">homeCore can’t run it: {rule.error}</p>
-			{/if}
-			{#if paused}
-				<div class="banner lit">
-					<strong
-						>Another rule paused it: its moment doesn’t run it until a rule resumes it, or you do.</strong
-					>
-					{#if canWrite}<button type="button" onclick={resume}>Resume it</button>{/if}
-				</div>
-			{/if}
-			{#each fixes as f (f.id)}
-				{@const gone = removedId(f.id)}
-				<div class="fix">
-					<div class="banner bad">
+		{/if}
+		{#each fixes as f (f.id)}
+			{@const gone = removedId(f.id)}
+			<div class="fix">
+				<div class="hc-notice bad">
+					<TriangleAlert size={18} aria-hidden="true" />
+					<span class="hc-notice-text">
 						{#if gone}
-							<strong
-								>{removedLabel(gone)}. The device was removed, so homeCore turned this automation
-								off until it uses another device.</strong
-							>
+							<strong>{removedLabel(gone)}.</strong> The device was removed, so homeCore turned this automation
+							off until it uses another device.
 						{:else}
-							<strong
-								>It names “{f.id}”, which homeCore has no device for. homeCore reports its steps as
-								done, but nothing receives them.</strong
-							>
+							<strong>It names a device homeCore doesn’t have</strong> (<code>{f.id}</code>).
+							homeCore reports its steps as done, but nothing receives them.
 						{/if}
-						{#if f.to && !madeBy && canWrite}
-							<button
-								type="button"
-								disabled={busy}
-								onclick={() =>
-									gone ? replaceGone(gone, f.to!.device_id) : sendTo(f.id, f.to!.device_id)}
-								>Send it to {displayName(f.to)} ({f.to.device_id})</button
-							>
-						{/if}
-						{#if gone && !madeBy && canWrite && choosing !== gone}
-							<button type="button" disabled={busy} onclick={() => (choosing = gone)}
-								>Choose another device</button
-							>
-						{/if}
-					</div>
-					{#if gone && choosing === gone}
-						<ReplaceDevice
-							removed={gone}
-							{busy}
-							onpick={(to) => replaceGone(gone, to)}
-							oncancel={() => (choosing = null)}
-						/>
+					</span>
+					{#if f.to && !madeBy && canWrite}
+						<button
+							type="button"
+							class="hc-btn small"
+							disabled={busy}
+							onclick={() =>
+								gone ? replaceGone(gone, f.to!.device_id) : sendTo(f.id, f.to!.device_id)}
+							>Send it to {displayName(f.to)}</button
+						>
+					{/if}
+					{#if gone && !madeBy && canWrite && choosing !== gone}
+						<button
+							type="button"
+							class="hc-btn small"
+							disabled={busy}
+							onclick={() => (choosing = gone)}>Choose another device</button
+						>
 					{/if}
 				</div>
-			{/each}
-			{#if onlyTells(rule)}
-				<p class="banner lit">
-					It only sends a message. If that’s about something staying open or on, an
-					<a href="/settings/alerts">alert</a> says so without a rule, and clears itself.
-				</p>
-			{/if}
-		</header>
+				{#if gone && choosing === gone}
+					<ReplaceDevice
+						removed={gone}
+						{busy}
+						onpick={(to) => replaceGone(gone, to)}
+						oncancel={() => (choosing = null)}
+					/>
+				{/if}
+			</div>
+		{/each}
+		{#if onlyTells(rule)}
+			<div class="hc-notice">
+				<Info size={18} aria-hidden="true" />
+				<span class="hc-notice-text"
+					>It only sends a message. If that’s about something staying open or on, an
+					<a href="/settings/alerts">alert</a> says so without an automation, and clears itself.</span
+				>
+			</div>
+		{/if}
 
 		<div class="grid">
 			<div class="main">
-				<section class="card full" aria-label="The rule in full">
-					<div class="part">
-						<h2>When</h2>
-						<p><Words words={capitalised(reading.when)} /></p>
-					</div>
-					{#if reading.checks.length > 0}
-						<div class="part">
-							<h2>Only if</h2>
-							<ul class="checks">
-								{#each reading.checks as c, i (i)}<li><Words words={c} /></li>{/each}
-							</ul>
-						</div>
-					{/if}
-					<div class="part">
-						<h2>Do</h2>
-						{#if reading.steps.length > 0}{@render stepsOf(reading.steps, true)}{:else}<p
-								class="quiet"
-							>
-								Nothing.
-							</p>{/if}
-					</div>
-					{#if reading.more.length > 0}
-						<div class="part">
-							<h2>More</h2>
-							<ul class="checks">
-								{#each reading.more as m (m)}<li>{m}</li>{/each}
-							</ul>
-						</div>
-					{/if}
+				<section class="hc-panel" aria-label="The automation in full">
+					<ul class="hc-list">
+						<li class="hc-item part">
+							<span class="hc-item-icon"><Zap size={16} aria-hidden="true" /></span>
+							<div class="hc-item-body">
+								<p class="hc-eyebrow">When</p>
+								<p class="said"><Words words={capitalised(reading.when)} /></p>
+							</div>
+						</li>
+						{#if reading.checks.length > 0}
+							<li class="hc-item part">
+								<span class="hc-item-icon"><ListChecks size={16} aria-hidden="true" /></span>
+								<div class="hc-item-body">
+									<p class="hc-eyebrow">Only if</p>
+									<ul class="checks">
+										{#each reading.checks as c, i (i)}<li><Words words={c} /></li>{/each}
+									</ul>
+								</div>
+							</li>
+						{/if}
+						<li class="hc-item part">
+							<span class="hc-item-icon"><Play size={16} aria-hidden="true" /></span>
+							<div class="hc-item-body">
+								<p class="hc-eyebrow">Do</p>
+								{#if reading.steps.length > 0}{@render stepsOf(reading.steps, true)}{:else}<p
+										class="hc-small"
+									>
+										Nothing.
+									</p>{/if}
+							</div>
+						</li>
+						{#if reading.more.length > 0}
+							<li class="hc-item part">
+								<span class="hc-item-icon"><Info size={16} aria-hidden="true" /></span>
+								<div class="hc-item-body">
+									<p class="hc-eyebrow">More</p>
+									<ul class="checks">
+										{#each reading.more as m (m)}<li>{m}</li>{/each}
+									</ul>
+								</div>
+							</li>
+						{/if}
+					</ul>
 				</section>
 
-				<section class="runs" aria-label="Recent runs">
+				<section class="hc-panel" aria-label="Recent runs">
+					<div class="hc-panel-head">
+						<h2 class="hc-eyebrow">Recent runs</h2>
+						{#if runs.length > 0}<span class="hc-small"
+								>{runs.length === 1
+									? 'The one time its moment came'
+									: `The last ${runs.length} times its moment came`}</span
+							>{/if}
+					</div>
 					{#if runs.length === 0}
-						<h2>Recent runs</h2>
-						<p class="quiet">
-							Nothing yet. homeCore keeps the last 20 times each rule’s moment came, including
-							across restarts.
-						</p>
+						<div class="hc-empty">
+							<strong>Nothing yet</strong>
+							homeCore keeps the last 20 times each automation’s moment came, including across restarts.
+						</div>
 					{:else}
-						{#each runs as r, i (r.at + i)}
-							{@const day = dayOf(r.at, clock.now)}
-							{@const isOpen = open === r.at}
-							{#if i === 0 || dayOf(runs[i - 1]!.at, clock.now) !== day}<h2>{day}</h2>{/if}
-							<div class="run" class:open={isOpen}>
-								<button
-									type="button"
-									aria-expanded={isOpen}
-									onclick={() => (open = isOpen ? null : r.at)}
-								>
-									<span class="time">{time(r.at)}</span>
-									<span class="pill {r.tone}">{r.outcome}</span>
-									<span class="sum"><Words words={r.summary} /></span>
-									{#if isOpen}<ChevronUp size={16} aria-hidden="true" />{:else}<ChevronDown
-											size={16}
-											aria-hidden="true"
-										/>{/if}
-								</button>
-								{#if isOpen}
-									<ol>
-										{#each r.lines as l, j (j)}
-											<li>
-												<span class="k">{l.label}</span>
-												<span class="v"><Words words={l.words} /></span>
-												<span class="mark {l.tone}">{l.mark}</span>
-											</li>
-										{/each}
-									</ol>
-								{/if}
-							</div>
-						{/each}
-						<p class="quiet">
-							{runs.length === 1
-								? 'The one time its moment came'
-								: `The last ${runs.length} times its moment came`} since homeCore last started.
-						</p>
+						<ol class="hc-list runs">
+							{#each runs as r, i (r.at + i)}
+								{@const day = dayOf(r.at, clock.now)}
+								{@const isOpen = open === r.at}
+								{#if i === 0 || dayOf(runs[i - 1]!.at, clock.now) !== day}<li
+										class="day hc-eyebrow"
+									>
+										{day}
+									</li>{/if}
+								<li class="hc-item run" class:open={isOpen}>
+									<button
+										type="button"
+										class="runline"
+										aria-expanded={isOpen}
+										onclick={() => (open = isOpen ? null : r.at)}
+									>
+										<span class="time">{time(r.at)}</span>
+										<span class={`hc-item-icon tone ${stateOf(r.tone)}`} aria-hidden="true"
+											>{#if r.tone === 'good'}<Check
+													size={16}
+												/>{:else if r.tone === 'bad' || r.tone === 'warn'}<TriangleAlert
+													size={16}
+												/>{:else}<Minus size={16} />{/if}</span
+										>
+										<span class="sum"
+											><span class={`hc-state ${stateOf(r.tone)}`}>{r.outcome}</span>
+											<span class="hc-small"><Words words={r.summary} /></span></span
+										>
+										{#if isOpen}<ChevronUp size={16} aria-hidden="true" />{:else}<ChevronDown
+												size={16}
+												aria-hidden="true"
+											/>{/if}
+									</button>
+									{#if isOpen}
+										<ol class="lines">
+											{#each r.lines as l, j (j)}
+												<li>
+													<span class="k">{l.label}</span>
+													<span class="v"><Words words={l.words} /></span>
+													{#if l.mark}<span class={`hc-state ${stateOf(l.tone)}`}>{l.mark}</span
+														>{/if}
+												</li>
+											{/each}
+										</ol>
+									{/if}
+								</li>
+							{/each}
+						</ol>
 					{/if}
 				</section>
 			</div>
 
 			<aside>
-				<section class="card side">
-					<strong>Test it</strong>
-					<span class="quiet"
-						>Asks its checks about the house as it is {atTime ? 'then' : 'now'}. Nothing is done.</span
-					>
-					{#if features?.testAt}
-						<div class="seg" role="radiogroup" aria-label="When">
-							<button
-								type="button"
-								role="radio"
-								aria-checked={!atTime}
-								onclick={() => chooseTime(false)}>Now</button
-							>
-							<button
-								type="button"
-								role="radio"
-								aria-checked={atTime}
-								onclick={() => chooseTime(true)}>At a time…</button
-							>
-						</div>
-						{#if atTime}
-							<DateTimeField
-								bind:value={at}
-								label="The time to test at"
-								onchange={() => (test = null)}
-							/>
-							<span class="quiet"
-								>Times of day and how long things have lasted move to then; devices and modes stay
-								as they are now.</span
-							>
-						{/if}
-					{/if}
-					<button type="button" class="go" disabled={testing || (atTime && !at)} onclick={runTest}
-						>{testing ? 'Testing…' : 'Test'}</button
-					>
-					{#if test}
-						<div class="result" class:yes={test.yes} role="status">
-							<strong>{test.headline}</strong>
-							{#if test.lines.length > 0}
-								<ol>
-									{#each test.lines as l, j (j)}
-										<li>
-											<span class="v"><Words words={l.words} /></span>{#if l.mark}<span
-													class="mark {l.tone}">{l.mark}</span
-												>{/if}
-										</li>
-									{/each}
-								</ol>
+				<section class="hc-panel">
+					<div class="hc-panel-head"><h2 class="hc-eyebrow">Test it</h2></div>
+					<div class="hc-panel-body side">
+						<span class="hc-small"
+							>Asks its checks about the house as it is {atTime ? 'then' : 'now'}. Nothing is done.</span
+						>
+						{#if features?.testAt}
+							<div class="hc-seg" role="radiogroup" aria-label="When">
+								<button
+									type="button"
+									role="radio"
+									aria-checked={!atTime}
+									onclick={() => chooseTime(false)}>Now</button
+								>
+								<button
+									type="button"
+									role="radio"
+									aria-checked={atTime}
+									onclick={() => chooseTime(true)}>At a time</button
+								>
+							</div>
+							{#if atTime}
+								<DateTimeField
+									bind:value={at}
+									label="The time to test at"
+									onchange={() => (test = null)}
+								/>
+								<span class="hc-small"
+									>Times of day and how long things have lasted move to then; devices and modes stay
+									as they are now.</span
+								>
 							{/if}
-						</div>
-					{/if}
+						{/if}
+						<button
+							type="button"
+							class="hc-btn"
+							disabled={testing || (atTime && !at)}
+							onclick={runTest}>{testing ? 'Testing…' : 'Test'}</button
+						>
+						{#if test}
+							<div class="result" class:yes={test.yes} role="status">
+								<strong>{test.headline}</strong>
+								{#if test.lines.length > 0}
+									<ol class="lines">
+										{#each test.lines as l, j (j)}
+											<li>
+												<span class="v"><Words words={l.words} /></span>{#if l.mark}<span
+														class={`hc-state ${stateOf(l.tone)}`}>{l.mark}</span
+													>{/if}
+											</li>
+										{/each}
+									</ol>
+								{/if}
+							</div>
+						{/if}
+					</div>
 				</section>
 
 				{#if features?.runNow && canWrite}
-					<section class="card side">
-						<strong>Run it now</strong>
-						<span class="quiet"
-							>As if its moment came, even while it’s off. Its steps are done on the house.</span
-						>
-						<button type="button" class="go" disabled={running} onclick={() => runNow(true)}
-							>Run it</button
-						>
-						{#if rule.conditions?.length || rule.required_expression || rule.trigger_condition}
-							<button
-								type="button"
-								class="plainbtn"
-								disabled={running}
-								onclick={() => runNow(false)}>Do its steps, skipping its checks</button
+					<section class="hc-panel">
+						<div class="hc-panel-head"><h2 class="hc-eyebrow">Run it now</h2></div>
+						<div class="hc-panel-body side">
+							<span class="hc-small"
+								>As if its moment came, even while it’s off. Its steps are done on the house.</span
 							>
-						{/if}
+							<button type="button" class="hc-btn" disabled={running} onclick={() => runNow(true)}
+								><Play size={15} aria-hidden="true" />Run it</button
+							>
+							{#if rule.conditions?.length || rule.required_expression || rule.trigger_condition}
+								<button
+									type="button"
+									class="hc-btn quiet"
+									disabled={running}
+									onclick={() => runNow(false)}>Do its steps, skipping its checks</button
+								>
+							{/if}
+						</div>
 					</section>
 				{/if}
 
 				{#if kin.length > 0 && family}
-					<section class="card side">
-						<strong>{family.label}</strong>
-						<span class="quiet"
-							>{kin.length === 1 ? 'Another rule looks' : `${kin.length} other rules look`} like part
-							of the same thing.</span
-						>
-						<ul class="kin">
+					<section class="hc-panel">
+						<div class="hc-panel-head">
+							<h2 class="hc-eyebrow">{family.label}</h2>
+						</div>
+						<p class="hc-small pad">
+							{kin.length === 1
+								? 'Another automation looks'
+								: `${kin.length} other automations look`} like part of the same thing.
+						</p>
+						<ul class="hc-list">
 							{#each kin as k (k.id)}
-								<li>
-									<a
-										href={`/settings/automations/${encodeURIComponent(k.id)}`}
-										class:off={!k.enabled}>{k.name}</a
+								<li class="hc-item">
+									<a class="hc-item-body" href={`/settings/automations/${encodeURIComponent(k.id)}`}
+										>{k.name}</a
+									>
+									<span class="hc-state" class:on={k.enabled} class:off={!k.enabled}
+										>{k.enabled ? 'On' : 'Off'}</span
 									>
 								</li>
 							{/each}
@@ -744,183 +852,87 @@
 					</section>
 				{/if}
 
-				{#if session.can('audit:read')}
-					<a
-						class="audit"
-						href={`/settings/audit?about=automation:${encodeURIComponent(id)}&name=${encodeURIComponent(rule.name)}`}
-						>Who has changed it, in the audit</a
-					>
-				{/if}
-
-				<section class="card side">
+				<section class="hc-panel">
 					<button type="button" class="disclose" aria-expanded={showText} onclick={readText}>
-						<strong>As text</strong>
+						<span class="hc-eyebrow">As text</span>
 						{#if showText}<ChevronUp size={16} aria-hidden="true" />{:else}<ChevronDown
 								size={16}
 								aria-hidden="true"
 							/>{/if}
 					</button>
 					{#if showText}
-						<pre>{text ?? '…'}</pre>
+						<pre>{text ?? 'Reading it…'}</pre>
 					{/if}
 				</section>
+
+				{#if session.can('audit:read')}
+					<a
+						class="hc-btn quiet"
+						href={`/settings/audit?about=automation:${encodeURIComponent(id)}&name=${encodeURIComponent(rule.name)}`}
+						>Who has changed it, in the audit</a
+					>
+				{/if}
 			</aside>
 		</div>
-	</div>
+
+		{#if !madeBy && canWrite}
+			<div class="foot">
+				<button type="button" class="hc-btn danger" onclick={remove}>Delete</button>
+				<span class="hc-small">It stops running, and its file goes.</span>
+			</div>
+		{/if}
+	</SettingsPage>
 {/if}
 
 <style>
-	.page {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-5);
-	}
-	.top {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-3);
-	}
 	.bar {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: var(--space-2) var(--space-3);
+		gap: var(--space-3);
 	}
-	.state {
-		font-weight: 700;
-		margin-left: -4px;
-	}
-	.spacer {
-		flex: 1;
+	.onoff {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		font-weight: 600;
 	}
 	.tags {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 6px;
+		align-items: center;
+		gap: var(--space-2);
 		margin: 0;
 		padding: 0;
 		list-style: none;
 	}
-	.tags li {
-		display: flex;
-		align-items: center;
-		gap: 2px;
-		height: 30px;
-		padding: 0 6px 0 12px;
-		border-radius: 15px;
-		background: var(--surface-2);
-		color: var(--ink-muted);
-		font-size: 13px;
-		font-weight: 700;
-	}
 	.tags button {
 		display: flex;
-		border: none;
-		background: none;
-		padding: 4px;
-		color: inherit;
-	}
-	.tags .add {
 		padding: 0;
+		border: 0;
 		background: none;
+		color: var(--ink-muted);
+		cursor: pointer;
 	}
-	.tags input {
-		width: 90px;
-		height: 30px;
-		padding: 0 12px;
-		border-radius: 15px;
-		border: 1px dashed var(--line);
-		background: none;
-		color: var(--ink);
-		font: inherit;
-		font-size: 13px;
-	}
-	.plain {
-		height: 38px;
-		padding: 0 16px;
-		border-radius: 19px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
-		font-weight: 700;
-		font-size: 14px;
-	}
-	.change {
-		display: inline-flex;
-		align-items: center;
-		text-decoration: none;
-		background: var(--accent);
-		border-color: var(--accent);
-		color: var(--accent-ink);
-	}
-	.plain.danger {
-		color: var(--alert);
-	}
-	.sentence {
-		margin: 0;
-		max-width: 920px;
-		font-size: 18px;
-		line-height: 1.5;
+	.addtag {
+		width: 14ch;
+		height: var(--control-s);
 	}
 	.note {
 		margin: 0;
 		padding: var(--space-2) var(--space-3);
-		border-radius: 10px;
-		background: var(--lit-bg);
-		color: var(--lit-ink);
-		font-weight: 600;
-	}
-	.note.bad {
-		background: var(--alert-bg);
-		color: var(--alert);
-	}
-	.banner {
-		display: flex;
-		/* A device id has no spaces: it breaks anywhere rather than widen the page. */
-		overflow-wrap: anywhere;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-2) var(--space-3);
-		margin: 0;
-		padding: 10px 14px;
-		border-radius: 12px;
-		line-height: 1.45;
+		border-radius: var(--r-m);
+		border: 1px solid var(--line);
+		background: var(--surface);
+		font-size: var(--text-note);
 	}
 	.fix {
 		display: flex;
 		flex-direction: column;
+		gap: var(--space-2);
 	}
-	/* Choosing another device: the banner and the choice, one card. */
-	.fix:has(> :global(form)) {
-		border-radius: 12px;
-		background: var(--surface);
-		border: 1px solid var(--card-line);
-	}
-	.banner strong {
-		flex: 1 1 360px;
-	}
-	.banner.bad {
-		background: var(--alert-bg);
-		color: var(--alert);
-	}
-	.banner.lit {
-		background: var(--lit-bg);
-		color: var(--lit-ink);
-	}
-	.banner a {
-		color: inherit;
-		font-weight: 700;
-	}
-	.banner button {
-		height: 36px;
-		padding: 0 14px;
-		border-radius: 18px;
-		border: none;
-		background: var(--alert);
-		color: var(--alert-ink);
-		font: inherit;
-		font-weight: 700;
+	.hc-notice a {
+		color: var(--accent);
 	}
 	.grid {
 		display: grid;
@@ -929,169 +941,143 @@
 	}
 	@media (min-width: 1000px) {
 		.grid {
-			grid-template-columns: minmax(0, 1fr) 360px;
+			grid-template-columns: minmax(0, 1fr) 320px;
+			align-items: start;
 		}
 	}
 	.main,
 	aside {
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-4);
+		gap: var(--space-5);
 		min-width: 0;
 	}
-	h2 {
-		margin: 0;
-		font-size: 12px;
-		font-weight: 600;
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-		color: var(--ink-muted);
-	}
-	.card {
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--card-line);
-	}
-	.full {
-		display: flex;
-		flex-direction: column;
-	}
 	.part {
-		display: grid;
-		grid-template-columns: 80px minmax(0, 1fr);
-		gap: var(--space-3);
-		padding: var(--space-3) var(--space-4);
-		line-height: 1.5;
+		align-items: flex-start;
+		flex-wrap: nowrap;
+		padding-top: var(--space-3);
+		padding-bottom: var(--space-3);
 	}
-	.part + .part {
-		border-top: 1px solid var(--line);
-	}
-	.part h2 {
-		padding-top: 3px;
+	.part .hc-item-body {
+		font-weight: 500;
 	}
 	.part p {
 		margin: 0;
 	}
-	.checks {
-		margin: 0;
-		padding-left: 18px;
+	.said {
+		margin-top: 4px;
+		font-size: var(--text-row);
+		line-height: 22px;
 	}
+	.checks,
 	.steps {
-		margin: 0;
-		padding-left: 22px;
+		margin: 4px 0 0;
+		padding-left: 20px;
 		display: flex;
 		flex-direction: column;
 		gap: 4px;
+		font-size: var(--text-row);
+		line-height: 22px;
 	}
 	.steps:not(.top) {
-		list-style: disc;
+		margin-top: 4px;
+		font-size: var(--text-body);
 	}
 	.steps li.off {
-		opacity: 0.55;
-	}
-	.branch {
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-		margin: 4px 0 2px;
-	}
-	.label {
-		font-size: 12px;
-		font-weight: 700;
-		text-transform: uppercase;
-		letter-spacing: 0.06em;
 		color: var(--ink-muted);
 	}
-	.runs {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-2);
+	.branch {
+		margin: 6px 0;
+		padding-left: var(--space-3);
+		border-left: 2px solid var(--line-strong);
 	}
-	.runs h2 {
-		margin-top: var(--space-2);
+	em {
+		font-style: normal;
+		color: var(--ink-muted);
+	}
+	.runs .day {
+		padding: var(--space-3) var(--space-4) var(--space-1);
+		border-top: 1px solid var(--card-line);
+	}
+	.runs .day:first-child {
+		border-top: 0;
 	}
 	.run {
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--card-line);
-		overflow: hidden;
+		display: block;
+		padding: 0;
 	}
-	.run.open {
-		border-color: var(--accent);
-	}
-	.run > button {
-		width: 100%;
+	.runline {
 		display: flex;
 		align-items: center;
 		gap: var(--space-3);
-		padding: 10px var(--space-4);
-		border: none;
+		width: 100%;
+		min-height: var(--row-2);
+		padding: var(--space-2) var(--space-4);
+		border: 0;
 		background: none;
 		color: var(--ink);
 		font: inherit;
 		text-align: left;
+		cursor: pointer;
 	}
-	.run > button :global(svg) {
+	.runline > :global(svg) {
 		flex: none;
 		color: var(--ink-muted);
 	}
 	.time {
 		flex: none;
-		width: 48px;
-		font-family: var(--font-num);
+		width: 68px;
+		font-size: var(--text-small);
+		font-variant-numeric: tabular-nums;
+		color: var(--ink-muted);
 	}
-	.pill {
-		flex: none;
-		height: 24px;
-		padding: 0 10px;
-		border-radius: 12px;
-		display: flex;
-		align-items: center;
-		font-size: 12px;
-		font-weight: 700;
+	.tone.good {
+		background: var(--state-good-bg);
+		color: var(--state-good-ink);
 	}
-	.pill.good {
-		background: color-mix(in srgb, #2f6b3a 14%, var(--surface));
-		color: light-dark(#2f6b3a, #8fd19e);
+	.tone.bad {
+		background: var(--state-bad-bg);
+		color: var(--state-bad-ink);
 	}
-	.pill.quiet {
-		background: var(--lit-bg);
-		color: var(--lit-ink);
+	.tone.on {
+		background: var(--state-on-bg);
+		color: var(--state-on-ink);
 	}
-	.pill.bad {
-		background: var(--alert-bg);
-		color: var(--alert);
+	.tone.info {
+		background: var(--state-info-bg);
+		color: var(--state-info-ink);
 	}
 	.sum {
 		flex: 1;
 		min-width: 0;
-		color: var(--ink-muted);
-		font-size: 13.5px;
-	}
-	.run ol,
-	.result ol {
-		list-style: none;
-		margin: 0;
-		padding: 4px var(--space-4) var(--space-3) calc(var(--space-4) + 60px);
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
-		border-top: 1px solid var(--line);
+		gap: 2px;
 	}
-	.run li,
-	.result li {
+	.lines {
+		margin: 0;
+		padding: 0 var(--space-4) var(--space-3);
+		list-style: none;
 		display: flex;
-		align-items: baseline;
+		flex-direction: column;
+		gap: 6px;
+	}
+	.result .lines {
+		padding: 0;
+	}
+	.lines li {
+		display: flex;
 		flex-wrap: wrap;
-		gap: 4px var(--space-3);
-		padding-top: 8px;
+		align-items: baseline;
+		gap: var(--space-2);
+		font-size: var(--text-note);
 	}
 	.k {
-		width: 56px;
 		flex: none;
-		font-size: 12px;
+		width: 68px;
+		font-size: var(--text-label);
 		font-weight: 600;
-		letter-spacing: 0.06em;
+		letter-spacing: 0.08em;
 		text-transform: uppercase;
 		color: var(--ink-muted);
 	}
@@ -1099,191 +1085,75 @@
 		flex: 1 1 200px;
 		min-width: 0;
 	}
-	.mark {
-		font-weight: 700;
-	}
-	.mark.good {
-		color: light-dark(#2f6b3a, #8fd19e);
-	}
-	.mark.bad {
-		color: var(--alert);
-	}
-	.mark.muted,
-	.mark.quiet {
-		color: var(--ink-muted);
-	}
-	.mark.warn {
-		color: var(--lit-ink);
-	}
-	.mark.pending {
-		color: var(--ink-muted);
-	}
-	/* Still waiting to hear from the device: a small turning ring. */
-	.mark.pending::before {
-		content: '';
-		display: inline-block;
-		width: 0.8em;
-		height: 0.8em;
-		margin-right: 6px;
-		border: 2px solid currentColor;
-		border-right-color: transparent;
-		border-radius: 50%;
-		vertical-align: -0.1em;
-		animation: turn 0.9s linear infinite;
-	}
-	@keyframes turn {
-		to {
-			transform: rotate(360deg);
-		}
-	}
-	@media (prefers-reduced-motion: reduce) {
-		.mark.pending::before {
-			animation: none;
-		}
-	}
-	.pill.warn {
-		background: var(--lit-bg);
-		color: var(--lit-ink);
-	}
-	.pill.pending {
-		background: var(--surface-2);
-		color: var(--ink-muted);
-	}
-	@media (max-width: 699px) {
-		.run ol {
-			padding-left: var(--space-4);
-		}
-		.part {
-			grid-template-columns: minmax(0, 1fr);
-			gap: 4px;
-		}
-	}
 	.side {
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-2);
-		padding: var(--space-4);
-	}
-	.go {
-		height: 40px;
-		border-radius: 20px;
-		border: none;
-		background: var(--accent);
-		color: var(--accent-ink);
-		font: inherit;
-		font-weight: 700;
-	}
-	.seg {
-		display: inline-flex;
-		align-self: flex-start;
-		padding: 3px;
-		border-radius: 12px;
-		background: var(--surface-2);
-	}
-	.seg button {
-		height: 30px;
-		padding: 0 12px;
-		border: none;
-		border-radius: 9px;
-		background: transparent;
-		color: var(--ink-muted);
-		font: inherit;
-		font-weight: 600;
-		font-size: 13px;
-	}
-	.seg button[aria-checked='true'] {
-		background: var(--surface);
-		color: var(--ink);
-		box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
-	}
-	.when {
-		height: 38px;
-		padding: 0 10px;
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		background: var(--bg);
-		color: var(--ink);
-		font: inherit;
-	}
-	.plainbtn {
-		height: 36px;
-		border-radius: 18px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
-		font-weight: 600;
-		font-size: 13px;
-	}
-	.go:disabled,
-	.plainbtn:disabled {
-		opacity: 0.5;
+		align-items: flex-start;
+		gap: var(--space-3);
 	}
 	.result {
+		align-self: stretch;
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
-		padding: 10px 12px;
-		border-radius: 10px;
+		gap: var(--space-2);
+		padding: var(--space-3);
+		border-radius: var(--r-m);
+		border: 1px solid var(--line);
 		background: var(--surface-2);
 	}
-	.result ol {
-		padding: 0;
-		border: none;
-		gap: 2px;
-		font-size: 13.5px;
+	.result.yes {
+		border-color: var(--state-good);
 	}
-	.result li {
-		padding-top: 4px;
-	}
-	.kin {
+	.pad {
 		margin: 0;
-		padding-left: 18px;
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
+		padding: 0 var(--space-4) var(--space-3);
 	}
-	.kin a {
-		color: var(--accent);
-		font-weight: 600;
+	.hc-list a.hc-item-body {
+		color: var(--ink);
+		text-decoration: none;
 	}
-	.kin a.off {
-		opacity: 0.65;
+	.hc-list a.hc-item-body:hover {
+		text-decoration: underline;
 	}
 	.disclose {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		border: none;
+		width: 100%;
+		padding: var(--space-3) var(--space-4);
+		border: 0;
 		background: none;
-		padding: 0;
-		color: var(--ink);
-		font: inherit;
+		color: var(--ink-muted);
+		cursor: pointer;
 	}
 	pre {
 		margin: 0;
-		max-height: 420px;
-		overflow: auto;
+		padding: 0 var(--space-4) var(--space-4);
 		font-family: var(--font-num);
 		font-size: 12px;
-		line-height: 1.45;
+		line-height: 1.5;
 		white-space: pre-wrap;
 		overflow-wrap: anywhere;
 	}
+	.foot {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-3);
+		padding-top: var(--space-4);
+		border-top: 1px solid var(--card-line);
+	}
 	.quiet {
 		margin: 0;
-		font-size: 13px;
 		color: var(--ink-muted);
+		font-size: var(--text-note);
 	}
-	em {
-		font-style: normal;
-		color: var(--ink-muted);
-		font-size: 13px;
-	}
-	.audit {
-		align-self: flex-start;
-		color: var(--accent);
-		font-size: 13px;
-		font-weight: 600;
+	@media (max-width: 699px) {
+		.time {
+			width: 56px;
+		}
+		.runline {
+			gap: var(--space-2);
+		}
 	}
 </style>

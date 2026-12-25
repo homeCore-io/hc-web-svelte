@@ -79,7 +79,7 @@
 		color: var(--alert);
 	}
 	.help {
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.help a {
 		color: var(--accent);

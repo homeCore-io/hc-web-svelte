@@ -185,7 +185,7 @@
 		flex-direction: column;
 		gap: 6px;
 		min-height: 84px;
-		padding: 14px 16px;
+		padding: 14px var(--space-4);
 		border-radius: var(--feel-card-radius);
 		border: 1px solid var(--line);
 		background: var(--surface);
@@ -225,7 +225,7 @@
 		width: 7px;
 		height: 7px;
 		margin: -3.5px;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: var(--ink);
 	}
 	.dot.low {
@@ -259,31 +259,31 @@
 		white-space: nowrap;
 	}
 	.now small {
-		font-size: 14px;
+		font-size: var(--text-body);
 		color: var(--ink-muted);
 	}
 	.sub {
 		position: relative;
-		font-size: 12px;
+		font-size: var(--text-small);
 		color: var(--ink-muted);
 	}
 	.gauge {
 		position: relative;
 		height: 22px;
-		margin-top: 4px;
+		margin-top: var(--space-1);
 	}
 	.gauge::before {
 		content: '';
 		position: absolute;
 		inset: 8px 0;
-		border-radius: 6px;
+		border-radius: var(--r-s);
 		background: var(--surface-2);
 	}
 	.band {
 		position: absolute;
 		top: 8px;
 		bottom: 8px;
-		border-radius: 6px;
+		border-radius: var(--r-s);
 		background: color-mix(in srgb, var(--accent) 55%, transparent);
 	}
 	.mark {

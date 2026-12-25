@@ -83,7 +83,7 @@
 		<span
 			>{part === 'when' ? 'An alert like the one below' : part === 'check' ? 'Check' : 'Do'}</span
 		>
-		<select value={tag} onchange={(e) => choose(e.currentTarget.value)}>
+		<select class="hc-select" value={tag} onchange={(e) => choose(e.currentTarget.value)}>
 			{#each choices as [k, label] (k)}<option value={k}>{label}</option>{/each}
 		</select>
 	</label>
@@ -92,6 +92,7 @@
 		<label class="kind">
 			<span>For (minutes)</span>
 			<input
+				class="hc-input"
 				type="number"
 				min="1"
 				value={f.minutes ?? 10}
@@ -103,6 +104,7 @@
 		<label class="kind">
 			<span>At least this many</span>
 			<input
+				class="hc-input"
 				type="number"
 				min="1"
 				value={f.at_least ?? 1}
@@ -114,7 +116,7 @@
 	{#if usesFilter}
 		<AlertFilterEdit value={filter} onchange={(v) => set('filter', v)} />
 	{:else if part === 'step'}
-		<p class="quiet">
+		<p class="hc-small">
 			Acts on the alert this rule is on: the one “For each” is on, else the one that started it.
 		</p>
 	{/if}
@@ -123,6 +125,7 @@
 		<label class="kind">
 			<span>At most (minutes)</span>
 			<input
+				class="hc-input"
 				type="number"
 				min="1"
 				value={Math.round((f.timeout_secs ?? 600) / 60)}
@@ -134,13 +137,14 @@
 			<StepList
 				steps={f.otherwise ?? []}
 				onchange={(l) => set('otherwise', l)}
-				addLabel="+ Add a step for then"
+				addLabel="Add a step for then"
 			/>
 		</div>
 	{:else if tag === 'IgnoreAlerts'}
 		<label class="kind">
 			<span>For (minutes; empty for good)</span>
 			<input
+				class="hc-input"
 				type="number"
 				min="1"
 				value={f.minutes ?? ''}
@@ -154,12 +158,12 @@
 			<StepList
 				steps={f.actions ?? []}
 				onchange={(l) => set('actions', l)}
-				addLabel="+ Add a step for each"
+				addLabel="Add a step for each"
 			/>
 		</div>
 	{/if}
 	{#if part === 'step'}
-		<p class="quiet">
+		<p class="hc-small">
 			In a message, <code>{'{alert.message}'}</code>, <code>{'{alert.device}'}</code> and
 			<code>{'{alert.key}'}</code> fill in from that alert.
 		</p>
@@ -182,18 +186,6 @@
 		color: var(--ink-muted);
 	}
 	select,
-	input {
-		height: 40px;
-		max-width: 100%;
-		padding: 0 8px;
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
-		font-size: 15px;
-		font-weight: 400;
-	}
 	.branch {
 		display: flex;
 		flex-direction: column;
@@ -201,13 +193,11 @@
 		padding-left: 12px;
 		border-left: 3px solid var(--line);
 	}
-	.quiet {
-		margin: 0;
-		font-size: 13px;
-		color: var(--ink-muted);
-	}
 	code {
 		font-family: var(--font-num);
 		font-size: 12px;
+	}
+	p.hc-small {
+		margin: 0;
 	}
 </style>

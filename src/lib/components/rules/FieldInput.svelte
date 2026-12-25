@@ -70,13 +70,15 @@
 				/>
 				<button
 					type="button"
-					class="x"
+					class="hc-btn icon x"
 					aria-label="Remove"
 					onclick={() => onchange(ids.filter((_, j) => j !== i))}>×</button
 				>
 			</span>
 		{/each}
-		<button type="button" class="more" onclick={() => onchange([...ids, ''])}>+ A device</button>
+		<button type="button" class="hc-btn quiet small more" onclick={() => onchange([...ids, ''])}
+			>Add a device</button
+		>
 	</div>
 {:else if field.kind === 'bool'}
 	<label class="check"
@@ -98,6 +100,7 @@
 		{#if field.kind === 'number'}
 			<span class="row">
 				<input
+					class="hc-input"
 					type="number"
 					value={typeof value === 'number' ? shown(value, numberUnit).value : ''}
 					min={range.min}
@@ -117,6 +120,7 @@
 		{:else if field.kind === 'duration'}
 			<span class="row">
 				<input
+					class="hc-input"
 					type="number"
 					min="0"
 					value={value === undefined || value === null ? '' : secs / shownUnit}
@@ -130,6 +134,7 @@
 						)}
 				/>
 				<select
+					class="hc-select"
 					aria-label="Unit"
 					value={String(shownUnit)}
 					onchange={(e) => {
@@ -144,6 +149,7 @@
 			</span>
 		{:else if field.kind === 'choice'}
 			<select
+				class="hc-select"
 				value={unset(value) ? '' : String(value)}
 				onchange={(e) =>
 					onchange(
@@ -155,7 +161,7 @@
 					)}
 			>
 				{#if field.optional}
-					<option value="">{field.blank || '—'}</option>
+					<option value="">{field.blank || 'Any'}</option>
 				{:else if unset(value)}
 					<option value="" disabled>Choose…</option>
 				{/if}
@@ -189,6 +195,7 @@
 			</span>
 		{:else if field.kind === 'value' && !isObject(value)}
 			<input
+				class="hc-input"
 				value={plain(value)}
 				placeholder="words, a number, or yes / no"
 				oninput={(e) => onchange(typed(e.currentTarget.value, field.optional))}
@@ -196,7 +203,7 @@
 		{:else if field.kind === 'json' || field.kind === 'value'}
 			<textarea
 				rows="3"
-				class="mono"
+				class="hc-input mono"
 				class:bad={jsonError}
 				value={jsonText ?? (value === undefined ? '' : JSON.stringify(value))}
 				oninput={(e) => (jsonText = e.currentTarget.value)}
@@ -219,6 +226,7 @@
 			{#if jsonError}<em class="bad">{jsonError}</em>{/if}
 		{:else if field.kind === 'text' && field.long}
 			<textarea
+				class="hc-input"
 				rows="2"
 				value={typeof value === 'string' ? value : ''}
 				oninput={(e) =>
@@ -227,6 +235,7 @@
 					)}></textarea>
 		{:else if field.kind === 'text'}
 			<input
+				class="hc-input"
 				type={field.secret ? 'password' : 'text'}
 				autocomplete={field.secret ? 'off' : undefined}
 				list={field.suggest ? id : undefined}
@@ -266,14 +275,6 @@
 		align-items: flex-end;
 		gap: 6px;
 	}
-	.x {
-		height: 40px;
-		width: 40px;
-		border: 1px solid var(--line);
-		border-radius: 10px;
-		background: var(--surface);
-		font-size: 18px;
-	}
 	.more {
 		align-self: flex-start;
 		border: none;
@@ -299,26 +300,9 @@
 		align-items: center;
 		gap: 6px;
 	}
-	input,
-	select,
-	textarea {
-		height: 40px;
-		min-width: 0;
-		padding: 0 10px;
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
-		font-size: 14px;
-		font-weight: 500;
-	}
-	input[type='number'] {
-		width: 96px;
-	}
 	textarea {
 		height: auto;
-		padding: 8px 10px;
+		padding: var(--space-2) var(--space-3);
 		line-height: 1.4;
 		resize: vertical;
 	}
@@ -330,10 +314,6 @@
 		font-style: normal;
 		color: var(--ink-muted);
 		font-weight: 500;
-	}
-	.bad {
-		border-color: var(--alert);
-		color: var(--alert);
 	}
 	.check {
 		display: flex;
@@ -357,12 +337,15 @@
 		background: var(--surface);
 		color: var(--ink);
 		font: inherit;
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 	}
 	.days button[aria-pressed='true'] {
 		background: var(--ink);
 		color: var(--bg);
 		border-color: var(--ink);
+	}
+	input[type='number'] {
+		width: 96px;
 	}
 </style>

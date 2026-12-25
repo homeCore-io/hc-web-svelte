@@ -590,7 +590,7 @@
 	}
 	.xh {
 		margin: 0 0 10px;
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 		color: var(--ink);
 	}
@@ -617,8 +617,8 @@
 	.col {
 		display: flex;
 		flex-direction: column;
-		gap: 12px;
-		padding: 0 20px;
+		gap: var(--space-3);
+		padding: 0 var(--space-5);
 		border-left: 1px solid var(--con-edge-strong);
 		flex: none;
 		min-width: 0;
@@ -635,7 +635,7 @@
 	.ch {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-2);
 		min-height: 22px;
 		font-size: 12.5px;
 		font-weight: 700;
@@ -670,7 +670,7 @@
 		letter-spacing: 0.06em;
 		text-transform: uppercase;
 		padding: 3px 7px;
-		border-radius: 6px;
+		border-radius: var(--r-s);
 		background: color-mix(in srgb, var(--ink) 10%, transparent);
 		color: color-mix(in srgb, var(--ink) 85%, transparent);
 	}
@@ -689,7 +689,7 @@
 	/* ---- a screen ---- */
 	.tube {
 		height: 150px;
-		border-radius: 14px;
+		border-radius: var(--radius);
 		display: flex;
 		flex-direction: column;
 		align-items: center;
@@ -721,18 +721,18 @@
 	}
 	.row {
 		display: flex;
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	.btn {
 		display: inline-flex;
 		align-items: center;
 		height: 32px;
-		padding: 0 12px;
+		padding: 0 var(--space-3);
 		border: 0;
 		border-radius: 9px;
 		background: color-mix(in srgb, var(--ink) 7%, transparent);
 		color: var(--ink);
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 		cursor: pointer;
 	}
@@ -764,7 +764,7 @@
 	.apps {
 		display: grid;
 		grid-template-columns: repeat(4, minmax(0, 1fr));
-		gap: 12px 8px;
+		gap: var(--space-3) var(--space-2);
 	}
 	.app {
 		display: flex;
@@ -774,7 +774,7 @@
 		min-width: 0;
 		padding: 6px 2px;
 		border: 0;
-		border-radius: 14px;
+		border-radius: var(--radius);
 		background: transparent;
 		color: color-mix(in srgb, var(--ink) 88%, transparent);
 		cursor: pointer;
@@ -807,7 +807,7 @@
 	/* Inside its own cell, on up to two lines: "The Roku Channel" never runs into the next. */
 	.an {
 		max-width: 100%;
-		font-size: 11px;
+		font-size: var(--text-label);
 		font-weight: 500;
 		line-height: 1.2;
 		text-align: center;
@@ -833,7 +833,7 @@
 	/* ---- its remote ---- */
 	.remote {
 		display: flex;
-		gap: 20px;
+		gap: var(--space-5);
 		align-items: center;
 	}
 	.dpad {
@@ -892,7 +892,7 @@
 		border-radius: 50%;
 		background: linear-gradient(180deg, #f4f5f7, #c9ccd3);
 		color: #14161c;
-		font-size: 14px;
+		font-size: var(--text-body);
 		font-weight: 800;
 		cursor: pointer;
 		box-shadow:
@@ -902,7 +902,7 @@
 	.keys {
 		display: grid;
 		grid-template-columns: repeat(3, var(--key));
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	.keys button {
 		width: var(--key);
@@ -936,7 +936,7 @@
 		display: grid;
 		grid-template-columns: repeat(var(--across), minmax(0, 1fr));
 		gap: 14px;
-		padding: 16px 20px 0;
+		padding: var(--space-4) var(--space-5) 0;
 		border-top: 1px solid var(--con-edge-strong);
 		/* The artwork: as tall as the space allows, between 96 and 176. */
 		--art: clamp(96px, calc(var(--space) - 28px), 176px);
@@ -951,7 +951,7 @@
 		container: stage / inline-size;
 		display: flex;
 		align-items: stretch;
-		gap: 16px;
+		gap: var(--space-4);
 		min-width: 0;
 		max-width: 680px;
 		max-height: var(--space);
@@ -994,7 +994,7 @@
 		width: min(var(--art), 40cqi);
 		aspect-ratio: 1;
 		align-self: center;
-		border-radius: 14px;
+		border-radius: var(--radius);
 		object-fit: cover;
 		box-shadow:
 			0 18px 34px -16px rgba(0, 0, 0, 0.9),
@@ -1027,7 +1027,7 @@
 	.eyebrow {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-2);
 		min-width: 0;
 		font-size: 12.5px;
 		font-weight: 700;
@@ -1051,7 +1051,7 @@
 	.st {
 		flex: none;
 		padding: 2px 7px;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		font-size: 10.5px;
 		font-weight: 700;
 		background: color-mix(in srgb, var(--ink) 10%, transparent);
@@ -1083,7 +1083,7 @@
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 		color: color-mix(in srgb, var(--ink) 78%, transparent);
 	}
@@ -1096,9 +1096,9 @@
 		display: flex;
 		align-items: center;
 		flex-wrap: wrap;
-		gap: 8px 14px;
+		gap: var(--space-2) 14px;
 		margin-top: auto;
-		padding-top: 8px;
+		padding-top: var(--space-2);
 	}
 	.tp {
 		display: flex;
@@ -1108,7 +1108,7 @@
 	.vol {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-2);
 		flex: 1 1 120px;
 		max-width: 190px;
 		color: var(--ink-muted);
@@ -1165,10 +1165,10 @@
 	/* A narrow card keeps its buttons and drops the volume's number. */
 	/* A short space keeps the artwork and the buttons, and lets the group line go. */
 	.speakers.short .stage {
-		padding: 12px;
+		padding: var(--space-3);
 	}
 	.speakers.short .now {
-		margin-top: 4px;
+		margin-top: var(--space-1);
 		font-size: 19px;
 	}
 	.speakers.short.mixer .now {
@@ -1178,7 +1178,7 @@
 		display: none;
 	}
 	.speakers.short .deck {
-		padding-top: 4px;
+		padding-top: var(--space-1);
 	}
 	.speakers.short .rb.big {
 		width: 42px;
@@ -1209,17 +1209,17 @@
 		flex: 1;
 		max-width: none;
 		padding: 14px;
-		gap: 20px;
+		gap: var(--space-5);
 	}
 	.hero .cover {
 		width: var(--art);
 	}
 	.hero .now {
-		font-size: 28px;
+		font-size: var(--text-title);
 		margin-top: 10px;
 	}
 	.hero .by {
-		font-size: 15px;
+		font-size: var(--text-row);
 	}
 	.hero .vol {
 		flex: none;
@@ -1231,7 +1231,7 @@
 		grid-template-columns: repeat(var(--per), var(--pw));
 		justify-content: start;
 		align-content: center;
-		gap: 14px 12px;
+		gap: 14px var(--space-3);
 	}
 	.chan {
 		position: relative;
@@ -1262,7 +1262,7 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		gap: 8px;
+		gap: var(--space-2);
 		height: 28px;
 	}
 	.mini {
@@ -1354,7 +1354,7 @@
 		gap: 1px;
 		width: var(--pw);
 		height: 42px;
-		padding: 4px 8px;
+		padding: var(--space-1) var(--space-2);
 		border: 0;
 		border-radius: 12px;
 		color: color-mix(in srgb, var(--ink) 85%, transparent);
@@ -1385,7 +1385,7 @@
 	/* A narrower window: narrower columns, so the screen, its apps and its remote stay in a row. */
 	@container media (max-width: 1100px) {
 		.col {
-			padding: 0 16px;
+			padding: 0 var(--space-4);
 		}
 		.screen {
 			width: 250px;
@@ -1405,7 +1405,7 @@
 	/* A shorter window: a smaller screen and remote, so the speakers keep their room. */
 	@media (max-height: 820px) {
 		.media {
-			gap: 12px;
+			gap: var(--space-3);
 		}
 		.desk {
 			--d: 128px;
@@ -1425,11 +1425,11 @@
 			gap: 6px 6px;
 		}
 		.app {
-			gap: 4px;
-			padding: 4px 2px;
+			gap: var(--space-1);
+			padding: var(--space-1) 2px;
 		}
 		.speakers {
-			padding-top: 12px;
+			padding-top: var(--space-3);
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
@@ -1457,8 +1457,8 @@
 		border-left: 0;
 	}
 	.phone .col + .col {
-		margin-top: 16px;
-		padding-top: 16px;
+		margin-top: var(--space-4);
+		padding-top: var(--space-4);
 		border-top: 1px solid var(--con-edge-strong);
 	}
 	.phone .apps {
@@ -1469,7 +1469,7 @@
 	}
 	.phone .speakers {
 		grid-template-columns: minmax(0, 1fr);
-		padding: 16px 0 0;
+		padding: var(--space-4) 0 0;
 		--art: 92px;
 	}
 	.phone .speakers.alone {
@@ -1478,15 +1478,15 @@
 	.phone .stage {
 		max-width: none;
 		max-height: none;
-		padding: 12px;
-		gap: 12px;
+		padding: var(--space-3);
+		gap: var(--space-3);
 	}
 	.phone .now {
 		font-size: 19px;
 		overflow-wrap: break-word;
 	}
 	.phone .deck {
-		gap: 8px 10px;
+		gap: var(--space-2) 10px;
 	}
 	.phone .vol {
 		flex: 1 1 160px;

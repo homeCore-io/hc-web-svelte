@@ -96,8 +96,8 @@
 	.piece {
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
-		padding: 14px 16px;
+		gap: var(--space-2);
+		padding: 14px var(--space-4);
 		border: 1px solid var(--card-line);
 		border-radius: var(--radius);
 		background: var(--surface);
@@ -116,11 +116,11 @@
 	}
 	h3 {
 		margin: 0;
-		font-size: 14px;
+		font-size: var(--text-body);
 		overflow-wrap: anywhere;
 	}
 	.what {
-		font-size: 12px;
+		font-size: var(--text-small);
 		color: var(--ink-muted);
 	}
 	.now {

@@ -177,7 +177,7 @@
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-2);
 		flex: none;
 	}
 	:global(:root[data-theme='light']) .st {
@@ -271,7 +271,7 @@
 		right: 5px;
 		bottom: calc(10px + (100% - 54px) * var(--p));
 		height: 34px;
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		background: linear-gradient(180deg, #fafbfc 0%, #d5d8de 46%, #b4b8c1 54%, #e4e6ea 100%);
 		box-shadow:
 			0 8px 14px rgba(0, 0, 0, 0.65),
@@ -356,7 +356,7 @@
 		top: 16px;
 		text-align: center;
 		font-weight: 700;
-		font-size: 15px;
+		font-size: var(--text-row);
 		font-variant-numeric: tabular-nums;
 		color: var(--ink);
 	}
@@ -428,7 +428,7 @@
 		width: 104px;
 		height: 42px;
 		box-sizing: border-box;
-		padding: 4px 8px;
+		padding: var(--space-1) var(--space-2);
 		border: 0;
 		border-radius: 12px;
 		color: color-mix(in srgb, var(--ink) 85%, transparent);

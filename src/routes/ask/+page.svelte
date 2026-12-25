@@ -68,18 +68,18 @@
 		min-height: 0;
 	}
 	.ask > :global(p) {
-		margin: 16px;
+		margin: var(--space-4);
 	}
 	.none {
-		padding: 24px 16px;
+		padding: var(--space-6) var(--space-4);
 	}
 	.none h1 {
-		margin: 0 0 8px;
+		margin: 0 0 var(--space-2);
 		font-size: 24px;
 		font-weight: 800;
 	}
 	.none p {
-		margin: 0 0 16px;
+		margin: 0 0 var(--space-4);
 		color: var(--ink-muted);
 	}
 	.none a {

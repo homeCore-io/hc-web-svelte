@@ -92,78 +92,76 @@
 	<div class="box">
 		<header>
 			<div>
-				<p class="over">{ecosystem}</p>
-				<h2 id="type-sheet-title">{device.name}</h2>
-				<p class="id">{device.device_id}</p>
+				<p class="hc-eyebrow">{ecosystem}</p>
+				<h2 class="hc-section-title" id="type-sheet-title">{device.name}</h2>
+				<p class="hc-small id"><code>{device.device_id}</code></p>
 			</div>
-			<button class="x" aria-label="Close without saving" onclick={() => dialog?.close()}
-				><X size={20} aria-hidden="true" /></button
+			<button
+				class="hc-btn icon quiet"
+				aria-label="Close without saving"
+				onclick={() => dialog?.close()}><X size={20} aria-hidden="true" /></button
 			>
 		</header>
 
 		{#if readings.length > 0}
 			<section class="reports">
-				<p class="over">It reports</p>
+				<h3 class="hc-eyebrow">It reports</h3>
 				<div class="chips">
-					{#each readings.slice(0, 8) as [k, v] (k)}<span>{k}: {String(v)}</span>{/each}
+					{#each readings.slice(0, 8) as [k, v] (k)}<span class="hc-state tag"
+							>{k}: {String(v)}</span
+						>{/each}
 				</div>
 			</section>
 		{/if}
 
 		<fieldset>
-			<legend>What is it?</legend>
+			<legend class="hc-label">What is it?</legend>
 			{#each choices as t (t)}
-				<label class="opt" class:on={chosen === t}>
+				<label class="hc-choice opt" class:on={chosen === t}>
 					<input type="radio" name="type" value={t} bind:group={chosen} />
-					<span>
-						<span class="what"
-							>{typeLabel(t)}{#if t === device.suggestion}<span class="said">
-									· {ecosystem} says so</span
-								>{/if}</span
-						>
-						<span class="gives">{byName.get(t) ? givesOf(byName.get(t)!) : ''}</span>
-					</span>
+					<strong
+						>{typeLabel(t)}{#if t === device.suggestion}
+							<span class="hc-state tag info">{ecosystem} says so</span>{/if}</strong
+					>
+					<span class="hc-small">{byName.get(t) ? givesOf(byName.get(t)!) : ''}</span>
 				</label>
 			{/each}
-			<label class="other"
-				>{choices.length ? 'Another type' : 'Type'}
+			<label class="hc-field"
+				><span class="hc-label">{choices.length ? 'Another type' : 'Type'}</span>
 				<select
+					class="hc-select"
 					value={choices.includes(chosen) ? '' : chosen}
 					onchange={(e) => (chosen = e.currentTarget.value)}
 				>
-					<option value=""
-						>{choices.length ? `All ${known.length} types…` : 'Choose a type…'}</option
-					>
+					<option value="">{choices.length ? `All ${known.length} types` : 'Choose a type'}</option>
 					{#each others as t (t)}<option value={t}>{typeLabel(t)}</option>{/each}
 				</select>
 			</label>
 			{#if gives && !choices.includes(chosen)}
-				<p class="gives">{givesOf(gives)}</p>
+				<p class="hc-small gives">{givesOf(gives)}</p>
 			{/if}
 			{#if device.device_type || device.configured?.device_type}
-				<label class="opt" class:on={chosen === ''}>
+				<label class="hc-choice opt" class:on={chosen === ''}>
 					<input type="radio" name="type" value="" bind:group={chosen} />
-					<span
-						><span class="what">Nothing</span><span class="gives"
-							>Its readings, and no controls</span
-						></span
-					>
+					<strong>Nothing</strong><span class="hc-small">Its readings, and no controls</span>
 				</label>
 			{/if}
 		</fieldset>
 
-		<label class="name"
-			>Name
-			<input type="text" bind:value={name} />
-			<span class="hint">A name you give it in the app still wins over this.</span>
+		<label class="hc-field"
+			><span class="hc-label">Name</span>
+			<input class="hc-input" type="text" bind:value={name} />
+			<span class="hc-small">A name you give it in the app still wins over this.</span>
 		</label>
 
-		{#if error}<p class="error" role="alert">{error}</p>{/if}
+		{#if error}<div class="hc-notice bad" role="alert">
+				<span class="hc-notice-text">{error}</span>
+			</div>{/if}
 
 		<div class="actions">
-			<button type="button" class="plain" onclick={() => dialog?.close()}>Cancel</button>
-			<button type="button" class="done" disabled={busy} onclick={keep}
-				>{busy ? 'Saving…' : 'Save'}</button
+			<button type="button" class="hc-btn" onclick={() => dialog?.close()}>Cancel</button>
+			<button type="button" class="hc-btn go" disabled={busy} onclick={keep}
+				>{busy ? 'Saving' : 'Save'}</button
 			>
 		</div>
 	</div>
@@ -174,8 +172,8 @@
 		width: min(520px, calc(100vw - 32px));
 		max-height: calc(100vh - 64px);
 		padding: 0;
-		border: none;
-		border-radius: var(--radius);
+		border: 1px solid var(--line);
+		border-radius: var(--r-l);
 		background: var(--sheet);
 		color: var(--ink);
 	}
@@ -185,162 +183,64 @@
 	.box {
 		display: flex;
 		flex-direction: column;
-		gap: 18px;
-		padding: 20px;
+		gap: var(--space-4);
+		padding: var(--space-5);
 	}
 	header {
 		display: flex;
-		justify-content: space-between;
 		align-items: flex-start;
-		gap: 12px;
+		justify-content: space-between;
+		gap: var(--space-3);
 	}
-	h2 {
-		margin: 2px 0 0;
-		font-size: 22px;
+	header p,
+	.reports h3,
+	.gives {
+		margin: 0;
 	}
 	.id {
-		margin: 4px 0 0;
 		font-family: var(--font-num);
-		font-size: 12px;
-		color: var(--ink-muted);
 		overflow-wrap: anywhere;
-	}
-	.over {
-		margin: 0;
-		font-size: 12px;
-		font-weight: 700;
-		color: var(--ink-muted);
-	}
-	.x {
-		width: var(--target);
-		height: var(--target);
-		border: none;
-		background: none;
-		color: var(--ink-muted);
 	}
 	.reports {
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	.chips {
 		display: flex;
 		flex-wrap: wrap;
 		gap: 6px;
 	}
-	.chips span {
-		padding: 3px 8px;
-		border-radius: 8px;
-		background: var(--surface);
-		border: 1px solid var(--card-line);
+	.chips .hc-state {
 		font-family: var(--font-num);
-		font-size: 12px;
 	}
 	fieldset {
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: var(--space-2);
 		margin: 0;
 		padding: 0;
 		border: none;
 	}
-	legend {
-		margin-bottom: 8px;
-		font-weight: 700;
-		font-size: 16px;
-	}
 	.opt {
-		display: flex;
-		gap: 12px;
-		align-items: flex-start;
-		min-height: var(--target);
-		padding: 10px 12px;
-		border: 1px solid var(--line);
-		border-radius: 12px;
-		background: var(--surface);
+		position: relative;
+		gap: var(--space-1);
+		padding: var(--space-3);
 		cursor: pointer;
 	}
-	.opt.on {
-		border-color: var(--accent);
-		box-shadow: inset 0 0 0 1px var(--accent);
-	}
+	/* The card is the control: the radio itself stays for the keyboard. */
 	.opt input {
-		margin-top: 3px;
-		accent-color: var(--accent);
+		position: absolute;
+		opacity: 0;
+		pointer-events: none;
 	}
-	.opt > span {
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-	}
-	.what {
-		font-weight: 700;
-	}
-	.said {
-		font-weight: 600;
-		font-size: 13px;
-		color: var(--lit-ink);
-	}
-	.gives {
-		margin: 0;
-		font-size: 13px;
-		color: var(--ink-muted);
-	}
-	.other,
-	.name {
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
-		font-size: 14px;
-		font-weight: 700;
-	}
-	select,
-	input[type='text'] {
-		min-height: var(--target);
-		padding: 0 12px;
-		border-radius: 11px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
-		font-weight: 500;
-	}
-	.hint {
-		font-weight: 400;
-		font-size: 13px;
-		color: var(--ink-muted);
-	}
-	.error {
-		margin: 0;
-		padding: 10px 12px;
-		border-radius: 10px;
-		background: var(--alert-bg);
-		color: var(--alert);
-		font-weight: 600;
+	.opt:focus-within {
+		outline: 2px solid var(--accent);
+		outline-offset: 1px;
 	}
 	.actions {
 		display: flex;
 		justify-content: flex-end;
-		gap: 10px;
-	}
-	.actions button {
-		min-height: var(--target);
-		padding: 0 18px;
-		border-radius: 11px;
-		font: inherit;
-		font-weight: 700;
-	}
-	.plain {
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-	}
-	.done {
-		border: 1px solid var(--accent);
-		background: var(--accent);
-		color: var(--accent-ink);
-	}
-	.done:disabled {
-		opacity: 0.6;
+		gap: var(--space-3);
 	}
 </style>

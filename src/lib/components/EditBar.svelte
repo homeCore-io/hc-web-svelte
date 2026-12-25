@@ -114,11 +114,11 @@
 		flex: 1 1 180px;
 		display: flex;
 		flex-direction: column;
-		font-size: 13px;
+		font-size: var(--text-note);
 		min-width: 0;
 	}
 	strong {
-		font-size: 15px;
+		font-size: var(--text-row);
 	}
 	.actions {
 		display: flex;
@@ -143,8 +143,8 @@
 		}
 		.bar {
 			flex-wrap: nowrap;
-			gap: 8px;
-			padding: 6px 6px 6px 12px;
+			gap: var(--space-2);
+			padding: 6px 6px 6px var(--space-3);
 		}
 		.text {
 			flex: 1 1 auto;
@@ -156,7 +156,7 @@
 		}
 		/* The warning that the edit is shared is always read whole, on two lines if it needs them. */
 		.text > span {
-			font-size: 12px;
+			font-size: var(--text-small);
 			line-height: 1.2;
 		}
 		.long,
@@ -168,7 +168,7 @@
 		}
 		.actions {
 			flex-wrap: nowrap;
-			gap: 4px;
+			gap: var(--space-1);
 		}
 		.actions :global(.symbol) {
 			display: block;
@@ -183,7 +183,7 @@
 			height: 40px;
 		}
 		.sheet {
-			padding: 8px 12px;
+			padding: var(--space-2) var(--space-3);
 		}
 		.sheet .text {
 			flex-direction: row;
@@ -198,7 +198,7 @@
 		height: 44px;
 		padding: 0 14px;
 		border-radius: 22px;
-		font-size: 14px;
+		font-size: var(--text-body);
 		font-weight: 600;
 		display: flex;
 		align-items: center;
@@ -220,7 +220,7 @@
 	.note,
 	.trouble {
 		margin: 0;
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
 	.trouble {
@@ -233,6 +233,6 @@
 		border: none;
 		background: none;
 		color: var(--accent);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 </style>

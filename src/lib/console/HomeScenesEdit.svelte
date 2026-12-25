@@ -246,8 +246,8 @@
 	.box {
 		display: flex;
 		flex-direction: column;
-		gap: 12px;
-		padding: 20px;
+		gap: var(--space-3);
+		padding: var(--space-5);
 	}
 	header {
 		display: flex;
@@ -263,7 +263,7 @@
 	.seg {
 		display: inline-flex;
 		border: 1px solid var(--line);
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		overflow: hidden;
 	}
 	.seg button {
@@ -273,7 +273,7 @@
 		background: none;
 		color: var(--ink);
 		font: inherit;
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 	}
 	.seg button[aria-checked='true'] {
@@ -283,7 +283,7 @@
 	.note,
 	.empty {
 		margin: 0;
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 		line-height: 1.45;
 	}
@@ -306,9 +306,9 @@
 	.items li {
 		display: flex;
 		align-items: center;
-		gap: 4px;
+		gap: var(--space-1);
 		min-height: 52px;
-		padding: 4px 6px 4px 2px;
+		padding: var(--space-1) 6px var(--space-1) 2px;
 		border-radius: 12px;
 		border: 1px dashed var(--line);
 		background: var(--surface);
@@ -334,11 +334,11 @@
 		white-space: nowrap;
 	}
 	.text b {
-		font-size: 14px;
+		font-size: var(--text-body);
 	}
 	.text small,
 	.picks small {
-		font-size: 12px;
+		font-size: var(--text-small);
 		color: var(--ink-muted);
 	}
 	.grip,
@@ -349,7 +349,7 @@
 		width: 36px;
 		height: 36px;
 		border: 0;
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		background: none;
 		color: var(--ink-muted);
 	}
@@ -371,8 +371,8 @@
 		align-items: center;
 		gap: 6px;
 		height: 42px;
-		padding: 0 16px;
-		border-radius: 14px;
+		padding: 0 var(--space-4);
+		border-radius: var(--radius);
 		border: 1.5px dashed var(--line);
 		background: none;
 		color: var(--ink);
@@ -385,15 +385,15 @@
 		gap: 6px;
 		padding: 10px;
 		border: 1px solid var(--line);
-		border-radius: 14px;
+		border-radius: var(--radius);
 		background: var(--surface);
 	}
 	.search {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-2);
 		height: 40px;
-		padding: 0 12px;
+		padding: 0 var(--space-3);
 		border-radius: 20px;
 		border: 1px solid var(--line);
 		background: var(--bg);
@@ -420,14 +420,14 @@
 		display: flex;
 		align-items: baseline;
 		justify-content: space-between;
-		gap: 12px;
+		gap: var(--space-3);
 		min-height: 44px;
 		padding: 6px 6px;
 		border: 0;
 		background: none;
 		color: var(--ink);
 		font: inherit;
-		font-size: 14px;
+		font-size: var(--text-body);
 		text-align: left;
 	}
 	.picks button:hover {
@@ -443,14 +443,14 @@
 	}
 	.none {
 		padding: 10px 6px;
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
 	footer {
 		display: flex;
 		align-items: center;
-		gap: 8px;
-		margin-top: 4px;
+		gap: var(--space-2);
+		margin-top: var(--space-1);
 	}
 	.gap {
 		flex: 1;

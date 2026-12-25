@@ -52,7 +52,7 @@
 		align-items: flex-start;
 		gap: calc(2px + 3px * var(--k, 1));
 		padding: calc(8px + 4px * var(--k, 1)) 12px;
-		border-radius: 14px;
+		border-radius: var(--radius);
 		background: var(--con-raise, color-mix(in srgb, var(--ink) 7%, transparent));
 		box-shadow: inset 0 0 0 1px var(--con-edge);
 	}
@@ -90,7 +90,7 @@
 	}
 	.nm small {
 		display: block;
-		font-size: 11px;
+		font-size: var(--text-label);
 		color: var(--ink-muted);
 	}
 	.tg {

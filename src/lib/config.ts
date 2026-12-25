@@ -148,3 +148,68 @@ export function houseAddress(lan: string | null | undefined, port: unknown): str
 	if (!lan || n === undefined) return undefined;
 	return `http://${lan.includes(':') ? `[${lan}]` : lan}:${n}`;
 }
+
+/** The groups the sections are listed under, in order; a section not named here goes under "More". */
+const GROUPS: [string, string[]][] = [
+	['Reaching homeCore', ['server', 'broker', 'auth', 'auth.admin_uds']],
+	['The house', ['location', 'alerts', 'battery', 'lifecycle']],
+	['Keeping things', ['storage', 'backup', 'directories']],
+	['Plugins', ['registry', 'plugin_runtimes']],
+	['Sending out', ['influx', 'metrics']],
+	['Logging', ['logging']]
+];
+
+/** A section's name in the list: short, since its group says the rest. */
+const SHORT: Record<string, string> = {
+	auth: 'Sign-in',
+	directories: 'Folders',
+	registry: 'Registry',
+	plugin_runtimes: 'Runtimes',
+	influx: 'InfluxDB',
+	metrics: 'Prometheus',
+	logging: 'Levels',
+	'logging.stderr': 'Console',
+	'logging.file': 'File',
+	'logging.rules_file': 'Automations file',
+	'logging.syslog': 'Syslog',
+	'logging.stream': 'Live stream'
+};
+
+/** A section's name as shown: homeCore's, without dashes or ampersands. */
+export function sectionName(s: { id: string; title: string }, short = false): string {
+	if (short && SHORT[s.id]) return SHORT[s.id]!;
+	return s.title
+		.replace(/\s*[—–]\s*/g, ': ')
+		.replace(/\s*&\s*/g, ' and ')
+		.trim();
+}
+
+/** Sections under their group headings, in the groups' order; empty groups are left out. */
+export function groupSections<T extends { id: string }>(
+	sections: T[]
+): { name: string; sections: T[] }[] {
+	const groupOf = (id: string) =>
+		(GROUPS.find(([, ids]) => ids.includes(id)) ??
+			GROUPS.find(([, ids]) => ids.some((g) => id.startsWith(`${g}.`))))?.[0] ?? 'More';
+	const out: { name: string; sections: T[] }[] = [];
+	for (const name of [...GROUPS.map(([n]) => n), 'More']) {
+		const ids = GROUPS.find(([n]) => n === name)?.[1] ?? [];
+		const mine = sections
+			.filter((s) => groupOf(s.id) === name)
+			.sort((a, b) => {
+				const ia = ids.indexOf(a.id);
+				const ib = ids.indexOf(b.id);
+				return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+			});
+		if (mine.length > 0) out.push({ name, sections: mine });
+	}
+	return out;
+}
+
+/** Who can reach homeCore, from its listen address: this machine, the network, or one address. */
+export function reach(host: unknown): 'local' | 'all' | 'one' {
+	const h = typeof host === 'string' ? host.trim() : '';
+	if (h === '127.0.0.1' || h === 'localhost' || h === '::1') return 'local';
+	if (h === '0.0.0.0' || h === '::' || h === '') return 'all';
+	return 'one';
+}

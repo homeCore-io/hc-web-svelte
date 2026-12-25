@@ -14,6 +14,7 @@
 	import X from '@lucide/svelte/icons/x';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+	import Download from '@lucide/svelte/icons/download';
 	import Icon from '#lib/components/Icon.svelte';
 	import SettingsPage from '#lib/components/SettingsPage.svelte';
 	import { devices } from '#lib/devices.svelte.js';
@@ -160,6 +161,40 @@
 		if (!err) picked = {};
 	}
 
+	/** One device into a room, from its own row. */
+	async function setRoom(id: string, roomId: string) {
+		const room = rooms.list.find((r) => r.id === roomId);
+		if (!room) return;
+		const err = await moveDevices([id], room.name);
+		note = err ?? `${rows.find((r) => r.id === id)?.name ?? 'It'} is in ${room.name} now.`;
+	}
+
+	/** What the list shows now, as a CSV file from the browser. */
+	function exportShown() {
+		const cell = (v: string) => (/[",\n]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v);
+		const lines = [
+			['Name', 'Kind', 'Room', 'Plugin', 'Now', 'Last heard', 'Id'],
+			...shown.map((r) => [
+				r.name,
+				r.kindLabel,
+				r.room?.name ?? '',
+				r.pluginLabel,
+				r.offline ? 'Offline' : r.now,
+				r.seen,
+				r.id
+			])
+		];
+		const url = URL.createObjectURL(
+			new Blob([lines.map((l) => l.map(cell).join(',')).join('\n') + '\n'], { type: 'text/csv' })
+		);
+		const a = document.createElement('a');
+		a.href = url;
+		a.download = 'homecore-devices.csv';
+		a.click();
+		URL.revokeObjectURL(url);
+		note = `Saved ${shown.length === 1 ? 'one device' : `${shown.length} devices`} to your downloads.`;
+	}
+
 	async function remove() {
 		const names = selected.map((id) => rows.find((r) => r.id === id)?.name ?? id);
 		const fromPlugins = selected.filter((id) => !devices.byId[id]?.plugin_id?.startsWith('core.'));
@@ -215,6 +250,11 @@
 	<p class="quiet">Settings are for people who may change the house.</p>
 {:else}
 	<SettingsPage title="Devices" {facts}>
+		{#snippet actions()}
+			<button type="button" class="hc-btn" disabled={shown.length === 0} onclick={exportShown}
+				><Download size={16} aria-hidden="true" />Export</button
+			>
+		{/snippet}
 		<div class="hc-toolbar">
 			<label class="search">
 				<Search size={18} aria-hidden="true" />
@@ -272,12 +312,18 @@
 			<details class="hc-notice orphans" aria-label="Devices plugins no longer report">
 				<summary
 					><TriangleAlert size={18} aria-hidden="true" /><span class="hc-notice-text"
-						>{orphans.total_orphans === 1
-							? 'One device may be gone'
-							: `${orphans.total_orphans} devices may be gone`}: {orphans.plugins
-							.map((p) => `${pluginLabel(p.plugin_id)} ${p.suspects.length}`)
-							.join(', ')}</span
-					><span class="hc-small more">Show</span></summary
+						><strong
+							>{orphans.total_orphans === 1
+								? 'One device may be gone'
+								: `${orphans.total_orphans} devices may be gone`}</strong
+						><span class="hc-small"
+							>Their plugins no longer report them: {orphans.plugins
+								.map((p) => `${pluginLabel(p.plugin_id)} ${p.suspects.length}`)
+								.join(', ')}</span
+						></span
+					><span class="hc-btn small more"
+						>Review {orphans.total_orphans === 1 ? 'it' : 'them'}</span
+					></summary
 				>
 				{#each orphans.plugins as p (p.plugin_id)}
 					<div>
@@ -367,7 +413,18 @@
 									></td
 								>
 								<td class="muted">{r.kindLabel}</td>
-								<td class:none={!r.room}>{r.room?.name ?? 'No room'}</td>
+								<td
+									>{#if r.room}{r.room.name}{:else if roomNames.length > 0}<select
+											class="hc-select setroom"
+											aria-label={`Set a room for ${r.name}`}
+											value=""
+											onchange={(e) => setRoom(r.id, e.currentTarget.value)}
+										>
+											<option value="">Set room</option>
+											{#each roomNames as room (room.id)}<option value={room.id}>{room.name}</option
+												>{/each}
+										</select>{:else}<span class="none">No room</span>{/if}</td
+								>
 								<td class="muted">{r.pluginLabel}</td>
 								<td>{@render nowCell(r)}</td>
 								<td class="muted">{r.seen}</td>
@@ -535,6 +592,16 @@
 	.orphans summary :global(svg) {
 		flex: none;
 		color: var(--state-on-ink);
+	}
+	.orphans summary .hc-notice-text {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		min-width: 0;
+	}
+	.setroom {
+		width: 100%;
+		max-width: 160px;
 	}
 	.orphans[open] .more {
 		display: none;

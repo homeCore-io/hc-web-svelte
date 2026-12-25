@@ -9,7 +9,7 @@
 	import SourceTable from '#lib/components/form/SourceTable.svelte';
 	import ImportField from '#lib/components/form/ImportField.svelte';
 	import { describe, effective, fieldShown, linkTo, same, type Section } from '#lib/descriptor.js';
-	import { fieldMatches } from '#lib/config.js';
+	import { fieldMatches, reach } from '#lib/config.js';
 	import type { FormState } from '#lib/form.svelte.js';
 
 	export interface PortNote {
@@ -43,6 +43,14 @@
 	);
 	const host = typeof location === 'undefined' ? '' : location.hostname;
 	const idOf = (key: string) => `f-${key.replace(/[^a-z0-9_-]/gi, '-')}`;
+	// Who can reach homeCore: three choices over the one listen address.
+	const REACH = [
+		{ id: 'local', name: 'This machine only', note: '127.0.0.1', value: '127.0.0.1' },
+		{ id: 'all', name: 'The whole network', note: '0.0.0.0', value: '0.0.0.0' },
+		{ id: 'one', name: 'One address', note: 'Choose which', value: null }
+	] as const;
+	// "One address" stays chosen while its box is still empty.
+	let oneAddress = $state(false);
 	const wideKind = (kind: string, render?: string) =>
 		kind === 'table' ||
 		kind === 'list' ||
@@ -90,22 +98,50 @@
 			{@const secret = f.secret || f.kind === 'secret'}
 			{@const offDefault =
 				f.default !== undefined && !same(effective(f, form.draft[key]), f.default)}
-			<div class="row" class:wide={wideKind(f.kind, f.render)} class:changed>
+			<div
+				class="row"
+				class:wide={wideKind(f.kind, f.render) || (key === 'server.host' && !f.read_only)}
+				class:changed
+			>
 				<div class="about">
 					<label class="name" for={idOf(key)}>{f.label ?? key}</label>
 					{#if f.help}<span class="hc-small">{f.help}</span>{/if}
 					<code>{key}</code>
 				</div>
 				<div class="control">
-					<Control
-						field={f}
-						value={form.draft[key]}
-						id={idOf(key)}
-						invalid={problem !== undefined || port?.kind === 'bad'}
-						onchange={(v) => form.set(key, v)}
-						onfail={(p) => form.fail(key, p)}
-						get={form.get}
-					/>
+					{#if key === 'server.host' && !f.read_only}
+						{@const how = oneAddress ? 'one' : reach(effective(f, form.draft[key]))}
+						<div class="reach" role="radiogroup" aria-label={f.label ?? 'Who can reach it'}>
+							{#each REACH as r (r.id)}
+								<button
+									type="button"
+									role="radio"
+									aria-checked={how === r.id}
+									class="hc-choice"
+									class:on={how === r.id}
+									onclick={() => {
+										oneAddress = r.value === null;
+										// One address: the box opens on what is set now, to type over.
+										if (r.value !== null) form.set(key, r.value);
+									}}
+								>
+									<strong>{r.name}</strong>
+									<span class="hc-small">{r.note}</span>
+								</button>
+							{/each}
+						</div>
+					{/if}
+					{#if key !== 'server.host' || f.read_only || oneAddress || reach(effective(f, form.draft[key])) === 'one'}
+						<Control
+							field={f}
+							value={form.draft[key]}
+							id={idOf(key)}
+							invalid={problem !== undefined || port?.kind === 'bad'}
+							onchange={(v) => form.set(key, v)}
+							onfail={(p) => form.fail(key, p)}
+							get={form.get}
+						/>
+					{/if}
 					{#if problem}<span class="line bad" role="alert">{problem}</span>{/if}
 					{#if port && !problem}
 						<span class={`line ${port.kind}`} role={port.kind === 'bad' ? 'alert' : 'status'}
@@ -114,7 +150,7 @@
 					{/if}
 					{#if key === 'server.port' && address}
 						<span class="line"
-							>The house is reached at <strong>{address}</strong>{changed
+							>Reached at <strong>{address}</strong>{changed
 								? ' once homeCore has restarted.'
 								: '.'}</span
 						>
@@ -124,7 +160,7 @@
 					{/if}
 					{#if f.default !== undefined && !secret && !f.read_only}
 						<span class="line"
-							>Default: {describe(f, f.default)}
+							>Default {describe(f, f.default)}
 							{#if offDefault}
 								<button
 									type="button"
@@ -198,6 +234,15 @@
 		align-items: flex-start;
 		gap: 6px;
 		min-width: 0;
+	}
+	.reach {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+		gap: var(--space-2);
+		width: 100%;
+	}
+	.reach .hc-choice {
+		cursor: pointer;
 	}
 	.line {
 		font-size: var(--text-small);

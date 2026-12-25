@@ -110,7 +110,7 @@ describe('the list', () => {
 			'Den 5',
 			'Pantry 2',
 			'Startup 1',
-			'No tag 3'
+			'Not tagged 3'
 		]);
 		expect(g[0]!.items.map((i) => ('row' in i ? i.row.rule.id : i.family.label))).toEqual([
 			'Den - Music on Close',
@@ -124,7 +124,8 @@ describe('the list', () => {
 		expect(tagTitle('front-door')).toBe('Front door');
 		expect(tagTitle('Den')).toBe('Den');
 		expect(tagTitle('living room')).toBe('Living room');
-		expect(tagTitle('')).toBe('No tag');
+		expect(tagTitle('')).toBe('Not tagged');
+		expect(tagTitle('mode:core.mode_warm_indoors')).toBe('Mode: Warm indoors');
 		expect(tagTitle('_')).toBe('_');
 	});
 

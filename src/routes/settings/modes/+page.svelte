@@ -17,6 +17,8 @@
 	import { goto } from '$app/navigation';
 	import Minus from '@lucide/svelte/icons/minus';
 	import Plus from '@lucide/svelte/icons/plus';
+	import Sun from '@lucide/svelte/icons/sun';
+	import Moon from '@lucide/svelte/icons/moon';
 	import { devices } from '#lib/devices.svelte.js';
 	import { session } from '#lib/me.svelte.js';
 	import { heading } from '#lib/heading.svelte.js';
@@ -230,6 +232,17 @@
 	}
 
 	const hh = (m: number) => minutesOf(m);
+	const sunriseAt = $derived(minutes(a.sunrise_today));
+	const sunsetAt = $derived(minutes(a.sunset_today));
+	/** Under the mode's name: when it came on and when it goes off, where today's times say. */
+	const since = $derived.by(() => {
+		if (!mode) return '';
+		if (mode.config.kind !== 'solar' || onAt === null || offAt === null) return howOf(mode);
+		const day = (m: number, word: string) => (m > nowAt ? '' : `${word} `);
+		return a.on === true
+			? `On since ${hh(onAt)} · turns off ${day(offAt, 'tomorrow')}at ${hh(offAt)}`
+			: `Off since ${hh(offAt)} · turns on ${day(onAt, 'tomorrow')}at ${hh(onAt)}`;
+	});
 	const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
 	/** Sunrise and sunset come as "07:31": said in the person's clock. */
 	const clockOf = hhmmOf;
@@ -353,7 +366,7 @@
 						<div class="hc-panel-head head">
 							<div class="who">
 								{#if wide.current}<h2 class="hc-section-title">{c.name}</h2>{/if}
-								<p class="hc-small">{howOf(mode)}</p>
+								<p class="hc-small">{since}</p>
 							</div>
 							<span class="hc-state tag" class:on={a.on === true} class:off={a.on !== true}
 								>{a.on === true ? 'On now' : 'Off now'}</span
@@ -391,6 +404,17 @@
 								{#if today.length > 0}
 									<div class="hc-day" aria-label="Today">
 										<p class="hc-eyebrow">Today</p>
+										<div class="marks" aria-hidden="true">
+											{#if sunriseAt !== null}<span
+													class="mark"
+													style:left={`${(sunriseAt / 1440) * 100}%`}><Sun size={16} /></span
+												>{/if}
+											{#if sunsetAt !== null}<span
+													class="mark"
+													style:left={`${(sunsetAt / 1440) * 100}%`}><Moon size={16} /></span
+												>{/if}
+											<span class="now" style:left={`${(nowAt / 1440) * 100}%`}>Now</span>
+										</div>
 										<div class="hc-day-bar">
 											{#each today as sp (sp.from)}
 												<span
@@ -480,9 +504,7 @@
 										: `Used by ${using.length} automations`}
 							</p>
 						</div>
-						{#if using.length === 0}
-							<p class="hc-small pad">Automations call it <code>{c.id}</code>.</p>
-						{:else}
+						{#if using.length > 0}
 							<ul class="hc-list">
 								{#each using as r (r.id)}
 									<li class="hc-item">
@@ -499,6 +521,10 @@
 								{/each}
 							</ul>
 						{/if}
+						<details class="idline">
+							<summary class="hc-small">Its id, for automations written as text</summary>
+							<code>{c.id}</code>
+						</details>
 						{#if !builtIn(c.id)}
 							<div class="foot">
 								<button type="button" class="hc-btn danger" onclick={remove}>Delete</button>
@@ -542,12 +568,44 @@
 		min-width: 0;
 	}
 	.who p,
-	.pad,
 	.uses {
 		margin: 0;
 	}
-	.pad {
-		padding: 0 var(--space-4) var(--space-4);
+	.marks {
+		position: relative;
+		height: 20px;
+	}
+	.mark,
+	.now {
+		position: absolute;
+		top: 0;
+		transform: translateX(-50%);
+	}
+	.mark {
+		display: flex;
+		color: var(--state-on);
+	}
+	.now {
+		padding: 0 var(--space-2);
+		border-radius: var(--r-s);
+		background: var(--ink);
+		color: var(--surface);
+		font-size: var(--text-label);
+		font-weight: 600;
+		line-height: 16px;
+	}
+	.idline {
+		padding: var(--space-2) var(--space-4) var(--space-3);
+	}
+	.idline summary {
+		cursor: pointer;
+	}
+	.idline code {
+		display: inline-block;
+		margin-top: var(--space-1);
+		font-family: var(--font-num);
+		font-size: var(--text-small);
+		color: var(--ink-2);
 	}
 	.body {
 		display: flex;

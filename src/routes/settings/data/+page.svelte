@@ -83,6 +83,13 @@
 			: []
 	);
 	const missed = $derived(week.filter((d) => d.missed));
+	// Bars a day, as tall as that day's backup beside the week's largest.
+	const weekMax = $derived(Math.max(1, ...week.map((d) => d.backup?.bytes ?? 0)));
+	const backedToday = $derived(
+		session.isAdmin &&
+			!!status?.last_backup_at &&
+			new Date(status.last_backup_at).toDateString() === new Date(clock.now).toDateString()
+	);
 	const dayName = (t: number, long = false) =>
 		new Date(t).toLocaleDateString(undefined, { weekday: long ? 'long' : 'short' });
 	const missedSaid = $derived(
@@ -359,7 +366,11 @@
 {#if !session.isAdmin && !session.can('automations:write')}
 	<p class="quiet">Backups are for the house’s admins.</p>
 {:else}
-	<SettingsPage title="Data and backups" {facts}>
+	<SettingsPage
+		title="Data and backups"
+		{facts}
+		state={backedToday ? { kind: 'good', word: 'Backed up today' } : undefined}
+	>
 		{#snippet actions()}
 			{#if session.isAdmin}
 				<button class="hc-btn go" onclick={backupNow} disabled={backing?.startsWith('Making')}
@@ -471,8 +482,6 @@
 						<ol class="week" aria-label="The last days of backups">
 							{#each week as d (d.at)}
 								<li class:made={!!d.backup} class:missed={d.missed} class:today={d.today}>
-									<span class="dn">{d.today ? 'Today' : dayName(d.at)}</span>
-									<span class="cell" aria-hidden="true"></span>
 									<span class="dv"
 										>{d.backup
 											? size(d.backup.bytes)
@@ -482,6 +491,15 @@
 													? 'Not yet'
 													: 'Not kept'}</span
 									>
+									<span class="col" aria-hidden="true"
+										><span
+											class="cell"
+											style:height={d.backup
+												? `${Math.max(12, Math.round((d.backup.bytes / weekMax) * 100))}%`
+												: undefined}
+										></span></span
+									>
+									<span class="dn">{d.today ? 'Today' : dayName(d.at)}</span>
 								</li>
 							{/each}
 						</ol>
@@ -489,12 +507,14 @@
 				{/if}
 				{#if kept?.backups.length}
 					<ul class="hc-list">
-						{#each kept.backups as b (b.name)}
+						{#each kept.backups as b, i (b.name)}
 							<li class="hc-item">
 								<div class="hc-item-body">
-									{momentOf(b.created_at)}
-									<p class="hc-small">{size(b.bytes)} · {b.name}</p>
+									<strong>{momentOf(b.created_at)}</strong>
+									<p class="hc-small name">{b.name}</p>
 								</div>
+								<span class="bytes">{size(b.bytes)}</span>
+								{#if i === 0}<span class="hc-state tag good">Latest</span>{/if}
 								<button class="hc-btn small" onclick={() => fetchKept(b.name)}>Download</button>
 								<button class="hc-btn small" disabled={restoring} onclick={() => choseKept(b.name)}
 									>Put back</button
@@ -517,94 +537,6 @@
 						: ''}, history{status ? ` (${size(status.history_db_bytes)})` : ''}, automations,
 					settings and calendars.
 				</p>
-			</section>
-
-			<section class="hc-panel" id="restore">
-				<div class="hc-panel-head">
-					<h2>Restore</h2>
-				</div>
-				<div class="hc-panel-body stack">
-					<p class="hc-small">
-						Put the house back as a backup has it. You’re told what it brings before anything
-						happens.
-					</p>
-					{#if !plan}
-						<!-- Neutral: choosing a file risks nothing; the danger is asked at Restore (#68). -->
-						<label class="hc-btn file"
-							>Choose a backup file<input
-								type="file"
-								accept=".zip,application/zip"
-								onchange={chose}
-							/></label
-						>
-					{:else}
-						<div class="plan">
-							<strong
-								>A backup from {plan.taken_at
-									? momentOf(plan.taken_at, Date.now(), true)
-									: 'an unknown time'}</strong
-							>
-							<ul>
-								{#each counts as c (c)}<li>{c}</li>{/each}
-							</ul>
-							{#if plan.skipped.length}<span class="hc-small"
-									>Left out: {plan.skipped.join(', ')} (not for this homeCore).</span
-								>{/if}
-						</div>
-						<div class="acts">
-							<button class="hc-btn" onclick={backupNow}>Back up now first</button>
-							<button class="hc-btn danger" onclick={putBack} disabled={restoring}
-								>Put it back</button
-							>
-							<button
-								class="hc-btn quiet"
-								onclick={() => ((plan = null), (file = null))}
-								disabled={restoring}>Cancel</button
-							>
-						</div>
-					{/if}
-					{#if restoreNote}<p class="hc-small" role="status">{restoreNote}</p>{/if}
-				</div>
-			</section>
-
-			<section class="hc-panel">
-				<div class="hc-panel-head">
-					<h2>This app’s pages, Homes and pictures</h2>
-				</div>
-				<div class="hc-panel-body stack">
-					<p class="hc-small">
-						This app’s own pages, displays, everyone’s Home and the pictures library are kept apart
-						from homeCore, so a backup of the house doesn’t hold them. Save them too.
-					</p>
-					<div class="acts">
-						<button class="hc-btn" onclick={backupApp}
-							><Download size={16} aria-hidden="true" />Save a copy</button
-						>
-						<label class="hc-btn file"
-							>Put a saved copy back<input
-								type="file"
-								accept=".tar,application/x-tar,.json,application/json"
-								onchange={choseApp}
-							/></label
-						>
-					</div>
-					{#if appBacking}<p class="hc-small" role="status">{appBacking}</p>{/if}
-					{#if appNote}<p class="hc-small" role="status">{appNote}</p>{/if}
-				</div>
-			</section>
-
-			<section class="hc-panel">
-				<div class="hc-panel-head">
-					<h2>Automations and scenes, on their own</h2>
-				</div>
-				<div class="hc-panel-body stack">
-					<p class="hc-small">
-						As JSON, to keep a copy, move them to another homeCore, or look through them.
-					</p>
-					<ScenesTransfer>
-						<a class="hc-btn" href="/settings/automations">Export or import automations</a>
-					</ScenesTransfer>
-				</div>
 			</section>
 		{/if}
 
@@ -732,6 +664,96 @@
 				{#if calNote}<p class="hc-small" role="status">{calNote}</p>{/if}
 			</div>
 		</section>
+
+		{#if session.isAdmin}
+			<section class="hc-panel" id="restore">
+				<div class="hc-panel-head">
+					<h2>Restore</h2>
+				</div>
+				<div class="hc-panel-body stack">
+					<p class="hc-small">
+						Put the house back as a backup has it. You’re told what it brings before anything
+						happens.
+					</p>
+					{#if !plan}
+						<!-- Neutral: choosing a file risks nothing; the danger is asked at Restore (#68). -->
+						<label class="hc-btn file"
+							>Choose a backup file<input
+								type="file"
+								accept=".zip,application/zip"
+								onchange={chose}
+							/></label
+						>
+					{:else}
+						<div class="plan">
+							<strong
+								>A backup from {plan.taken_at
+									? momentOf(plan.taken_at, Date.now(), true)
+									: 'an unknown time'}</strong
+							>
+							<ul>
+								{#each counts as c (c)}<li>{c}</li>{/each}
+							</ul>
+							{#if plan.skipped.length}<span class="hc-small"
+									>Left out: {plan.skipped.join(', ')} (not for this homeCore).</span
+								>{/if}
+						</div>
+						<div class="acts">
+							<button class="hc-btn" onclick={backupNow}>Back up now first</button>
+							<button class="hc-btn danger" onclick={putBack} disabled={restoring}
+								>Put it back</button
+							>
+							<button
+								class="hc-btn quiet"
+								onclick={() => ((plan = null), (file = null))}
+								disabled={restoring}>Cancel</button
+							>
+						</div>
+					{/if}
+					{#if restoreNote}<p class="hc-small" role="status">{restoreNote}</p>{/if}
+				</div>
+			</section>
+
+			<section class="hc-panel">
+				<div class="hc-panel-head">
+					<h2>This app’s pages, Homes and pictures</h2>
+				</div>
+				<div class="hc-panel-body stack">
+					<p class="hc-small">
+						This app’s own pages, displays, everyone’s Home and the pictures library are kept apart
+						from homeCore, so a backup of the house doesn’t hold them. Save them too.
+					</p>
+					<div class="acts">
+						<button class="hc-btn" onclick={backupApp}
+							><Download size={16} aria-hidden="true" />Save a copy</button
+						>
+						<label class="hc-btn file"
+							>Put a saved copy back<input
+								type="file"
+								accept=".tar,application/x-tar,.json,application/json"
+								onchange={choseApp}
+							/></label
+						>
+					</div>
+					{#if appBacking}<p class="hc-small" role="status">{appBacking}</p>{/if}
+					{#if appNote}<p class="hc-small" role="status">{appNote}</p>{/if}
+				</div>
+			</section>
+
+			<section class="hc-panel">
+				<div class="hc-panel-head">
+					<h2>Automations and scenes, on their own</h2>
+				</div>
+				<div class="hc-panel-body stack">
+					<p class="hc-small">
+						As JSON, to keep a copy, move them to another homeCore, or look through them.
+					</p>
+					<ScenesTransfer>
+						<a class="hc-btn" href="/settings/automations">Export or import automations</a>
+					</ScenesTransfer>
+				</div>
+			</section>
+		{/if}
 	</SettingsPage>
 {/if}
 
@@ -807,6 +829,7 @@
 	.week li {
 		display: flex;
 		flex-direction: column;
+		align-items: center;
 		gap: var(--space-1);
 		min-width: 0;
 		font-size: var(--text-small);
@@ -814,14 +837,36 @@
 	}
 	.week .dn,
 	.week .dv {
+		max-width: 100%;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
+	.col {
+		display: flex;
+		align-items: flex-end;
+		justify-content: center;
+		width: 100%;
+		height: 56px;
+	}
 	.cell {
-		height: 28px;
+		width: 100%;
+		max-width: 56px;
+		height: 12px;
 		border-radius: var(--r-s);
 		border: 1px dashed var(--line-strong);
+	}
+	.week .dv,
+	.bytes {
+		font-family: var(--font-num);
+	}
+	.bytes {
+		font-size: var(--text-small);
+		color: var(--ink-muted);
+		white-space: nowrap;
+	}
+	.name {
+		overflow-wrap: anywhere;
 	}
 	.made .cell {
 		border: 1px solid var(--state-good);

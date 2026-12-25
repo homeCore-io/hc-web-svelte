@@ -142,12 +142,24 @@ const CAPITALS = new Set([
 	'rf'
 ]);
 
+/** An id as words: `core.mode_warm_indoors` and `mode_warm_indoors` read "Warm indoors". */
+function idWords(id: string): string {
+	const local = id.replace(/^[a-z0-9_-]+\./, '').replace(/^(mode|timer|switch)_/, '');
+	return tagTitle(local || id);
+}
+
+/** The rules homeCore makes for a mode, named "Managed Mode <id> on (…)": "Warm indoors mode". */
+const MANAGED = /^Managed Mode (\S+)/;
+
 /**
  * A tag as a heading: `tv_time` reads "TV time", `front-door` "Front door";
- * no tag is "No tag". The tag itself is shown beside it where it differs.
+ * no tag is "Not tagged". The tag itself is shown beside it where it differs.
  */
 export function tagTitle(tag: string): string {
-	if (tag === '') return 'No tag';
+	if (tag === '') return 'Not tagged';
+	// A tag homeCore writes for what a rule belongs to: "mode:core.mode_night".
+	const made = /^([a-z]+):(.+)$/.exec(tag);
+	if (made) return `${tagTitle(made[1]!)}: ${idWords(made[2]!)}`;
 	const words = tag
 		.replace(/[_-]+/g, ' ')
 		.trim()
@@ -234,12 +246,19 @@ export function familiesOf(rules: Rule[]): Map<string, Family> {
 		const family: Family = {
 			key,
 			label:
-				key === '\u0000startup' ? 'When homeCore starts' : commonName(members.map((m) => m.name)),
+				key === '\u0000startup' ? 'When homeCore starts' : familyLabel(members.map((m) => m.name)),
 			ids: members.map((m) => m.id)
 		};
 		for (const m of members) out.set(m.id, family);
 	}
 	return out;
+}
+
+/** A family's name: what its members share, or the mode whose automations homeCore made. */
+function familyLabel(names: string[]): string {
+	const shared = commonName(names);
+	const made = MANAGED.exec(shared);
+	return made ? `${idWords(made[1]!)} mode` : shared;
 }
 
 /** What family members' names share: "Keypad lutron_72", "OH1 Timer Close". */

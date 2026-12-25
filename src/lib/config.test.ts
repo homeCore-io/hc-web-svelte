@@ -70,3 +70,34 @@ describe('the address the house is reached at', () => {
 		expect(houseAddress('192.168.1.20', '')).toBeUndefined();
 	});
 });
+
+import { groupSections, reach, sectionName } from './config.js';
+
+describe('the configuration list', () => {
+	it('groups sections, keeps the groups in order and puts strangers under More', () => {
+		const got = groupSections(
+			['logging.file', 'server', 'auth.admin_uds', 'new_thing', 'logging', 'backup'].map((id) => ({
+				id
+			}))
+		);
+		expect(got.map((g) => [g.name, g.sections.map((s) => s.id)])).toEqual([
+			['Reaching homeCore', ['server', 'auth.admin_uds']],
+			['Keeping things', ['backup']],
+			['Logging', ['logging', 'logging.file']],
+			['More', ['new_thing']]
+		]);
+	});
+	it('names a section without dashes or ampersands', () => {
+		expect(sectionName({ id: 'x', title: 'Startup & shutdown' })).toBe('Startup and shutdown');
+		expect(sectionName({ id: 'logging.stderr', title: 'Logging — console' })).toBe(
+			'Logging: console'
+		);
+		expect(sectionName({ id: 'logging.stderr', title: 'Logging — console' }, true)).toBe('Console');
+	});
+	it('reads who can reach homeCore from the listen address', () => {
+		expect(reach('127.0.0.1')).toBe('local');
+		expect(reach('0.0.0.0')).toBe('all');
+		expect(reach(undefined)).toBe('all');
+		expect(reach('10.0.0.5')).toBe('one');
+	});
+});

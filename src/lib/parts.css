@@ -525,6 +525,11 @@
 	flex-wrap: wrap;
 	gap: var(--space-3) var(--space-6);
 }
+/* The words give way before the buttons do: long facts wrap beside them. */
+.hc-page-head > :first-child {
+	flex: 1 1 320px;
+	min-width: 0;
+}
 .hc-page-head-title {
 	display: flex;
 	align-items: center;

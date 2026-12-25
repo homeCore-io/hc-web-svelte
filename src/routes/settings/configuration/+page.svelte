@@ -13,7 +13,7 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import Search from '@lucide/svelte/icons/search';
-	import FileText from '@lucide/svelte/icons/file-text';
+	import Download from '@lucide/svelte/icons/download';
 	import SettingsPage from '#lib/components/SettingsPage.svelte';
 	import ConfigRows, { type PortNote } from './ConfigRows.svelte';
 	import { checkPort, loadStatus } from '#lib/systemAdmin.js';
@@ -33,6 +33,7 @@
 	} from '#lib/descriptor.js';
 	import {
 		fieldMatches,
+		groupSections,
 		houseAddress,
 		isPort,
 		loadConfig,
@@ -42,6 +43,7 @@
 		putConfig,
 		restart,
 		sectionMatches,
+		sectionName,
 		type Config
 	} from '#lib/config.js';
 	import ListDetail from '#lib/components/admin/ListDetail.svelte';
@@ -78,6 +80,7 @@
 		sectionMatches(sec, query) ||
 		sec.fields.some((f) => fieldShown(f, form.get) && fieldMatches(f, query));
 	const listed = $derived(form.sections.filter(answers));
+	const groups = $derived(groupSections(listed));
 	const listedTucked = $derived(form.tucked.filter(answers));
 	const settingsIn = (sec: Section) =>
 		sec.fields.filter((f) => holdsValue(f) && fieldShown(f, form.get)).length;
@@ -109,14 +112,33 @@
 			? heading.show(null, { href: '/settings/configuration', label: 'Configuration' })
 			: undefined
 	);
-	const title = $derived(sectionPage && section ? section.title : 'Configuration');
+	const title = $derived(sectionPage && section ? sectionName(section) : 'Configuration');
+	const count = $derived(all.length);
 	const facts = $derived(
 		sectionPage
 			? section?.help
 			: config
-				? `${config.path} · homeCore reads it when it starts`
+				? `${config.path} · ${count === 1 ? 'one section' : `${count} sections`} · most changes need a restart`
 				: undefined
 	);
+	const unsaved = $derived(
+		form.dirty
+			? {
+					kind: 'on' as const,
+					word:
+						form.changes.length === 1
+							? 'One change not saved'
+							: `${form.changes.length} changes not saved`
+				}
+			: undefined
+	);
+	// The file as homeCore holds it, secrets hidden, to keep or read elsewhere.
+	const fileHref = $derived(
+		config
+			? `data:text/plain;charset=utf-8,${encodeURIComponent(maskSecrets(config.raw, form.descriptor))}`
+			: undefined
+	);
+	const fileName = $derived(config?.path.split('/').pop() || 'homecore.toml');
 
 	// ---- ports: free to listen on, and not asked for twice ----
 	const fields = $derived(all.flatMap((x) => x.fields.filter((f) => fieldShown(f, form.get))));
@@ -282,20 +304,14 @@
 				void choose(sec.id);
 			}}
 		>
-			<span class="text">
-				<strong>{sec.title}</strong>
-				<span class="hc-small"
-					>{hits > 0
-						? `${hits} of ${n} match`
-						: n === 1
-							? 'One setting'
-							: n === 0
-								? 'Nothing to set'
-								: `${n} settings`}</span
-				>
-			</span>
+			<strong class="text">{sectionName(sec, true)}</strong>
 			{#if wrongIn(sec)}<span class="hc-state bad">Problem</span>
-			{:else if form.changedIn(sec)}<span class="hc-state on">Changed</span>{/if}
+			{:else if form.changedIn(sec)}<span class="dot" role="img" aria-label="Changed"></span>{/if}
+			<span
+				class="n"
+				aria-label={hits > 0 ? `${hits} of ${n} match` : n === 1 ? 'One setting' : `${n} settings`}
+				>{hits > 0 ? `${hits} of ${n}` : n}</span
+			>
 		</a>
 	</li>
 {/snippet}
@@ -305,23 +321,25 @@
 		{notAdmin('Configuration is for admins.', 'change the configuration')}
 	</p>
 {:else}
-	<SettingsPage {title} {facts}>
+	<SettingsPage {title} {facts} state={sectionPage ? undefined : unsaved}>
 		{#snippet actions()}
 			{#if !sectionPage && config}
-				{#if tab === 'form'}
-					<button type="button" class="hc-btn" onclick={() => (tab = 'file')}
-						><FileText size={15} aria-hidden="true" />Edit as text</button
-					>
-				{:else}
+				<div class="hc-seg" role="group" aria-label="How to edit">
 					<button
 						type="button"
-						class="hc-btn"
+						aria-pressed={tab === 'form'}
 						onclick={() => {
 							tab = 'form';
 							editingFile = false;
-						}}>Back to the form</button
+						}}>Form</button
 					>
-				{/if}
+					<button type="button" aria-pressed={tab === 'file'} onclick={() => (tab = 'file')}
+						>As a file</button
+					>
+				</div>
+				<a class="hc-btn" href={fileHref} download={fileName}
+					><Download size={15} aria-hidden="true" />Download</a
+				>
 			{/if}
 		{/snippet}
 
@@ -375,57 +393,63 @@
 				</div>
 			</section>
 		{:else if config}
-			<ListDetail chosen={section !== undefined && asked !== null} label="Sections">
-				{#snippet list()}
-					<label class="find">
-						<Search size={16} aria-hidden="true" />
-						<input
-							type="search"
-							bind:value={query}
-							placeholder="Find a setting"
-							aria-label="Find a setting"
-						/>
-					</label>
-					<ul class="sections">
-						{#each listed as sec (sec.id)}{@render pick(sec)}{/each}
-					</ul>
-					{#if listedTucked.length > 0}
-						<p class="hc-eyebrow also">Also</p>
-						<ul class="sections">
-							{#each listedTucked as sec (sec.id)}{@render pick(sec)}{/each}
-						</ul>
-					{/if}
-					{#if listed.length === 0 && listedTucked.length === 0}
-						<p class="hc-small none">No setting by that name.</p>
-					{/if}
-				{/snippet}
-				{#snippet detail()}
-					{#if section}
-						<section class="hc-panel">
-							{#if wide.current}
-								<div class="hc-panel-head">
-									<div>
-										<h2 class="hc-section-title">{section.title}</h2>
-										{#if section.help}<p class="hc-small">{section.help}</p>{/if}
+			<div class="form" class:with-bar={form.dirty}>
+				<ListDetail chosen={section !== undefined && asked !== null} label="Sections">
+					{#snippet list()}
+						<label class="find">
+							<Search size={16} aria-hidden="true" />
+							<input
+								type="search"
+								bind:value={query}
+								placeholder="port, backup, syslog"
+								aria-label="Find a setting"
+							/>
+						</label>
+						{#each groups as g (g.name)}
+							<p class="hc-eyebrow group">{g.name}</p>
+							<ul class="sections">
+								{#each g.sections as sec (sec.id)}{@render pick(sec)}{/each}
+							</ul>
+						{/each}
+						{#if listedTucked.length > 0}
+							<p class="hc-eyebrow group">Also</p>
+							<ul class="sections">
+								{#each listedTucked as sec (sec.id)}{@render pick(sec)}{/each}
+							</ul>
+						{/if}
+						{#if listed.length === 0 && listedTucked.length === 0}
+							<p class="hc-small none">No setting by that name.</p>
+						{/if}
+					{/snippet}
+					{#snippet detail()}
+						{#if section}
+							<section class="hc-panel">
+								{#if wide.current}
+									<div class="hc-panel-head">
+										<div>
+											<h2 class="hc-section-title">{sectionName(section)}</h2>
+											{#if section.help}<p class="hc-small">{section.help}</p>{/if}
+										</div>
 									</div>
-								</div>
-							{/if}
-							<ConfigRows {form} {section} {query} {ports} {address} />
-							{#if section.id === 'location' || section.id === 'auth'}
-								<div class="hc-panel-body extra">
-									{#if section.id === 'location'}<LocationHelp {form} />{/if}
-									{#if section.id === 'auth'}<WhitelistHint />{/if}
-								</div>
-							{/if}
-						</section>
-					{/if}
-				{/snippet}
-			</ListDetail>
+								{/if}
+								<ConfigRows {form} {section} {query} {ports} {address} />
+								{#if section.id === 'location' || section.id === 'auth'}
+									<div class="hc-panel-body extra">
+										{#if section.id === 'location'}<LocationHelp {form} />{/if}
+										{#if section.id === 'auth'}<WhitelistHint />{/if}
+									</div>
+								{/if}
+							</section>
+						{/if}
+					{/snippet}
+				</ListDetail>
+			</div>
 			{#if form.dirty}
 				<div class="bar" role="region" aria-label="Unsaved changes">
 					<span class="what">
 						<strong
-							>{form.changes.length === 1 ? 'One change' : `${form.changes.length} changes`}</strong
+							>{form.changes.length === 1 ? 'One change' : `${form.changes.length} changes`} · takes effect
+							after a restart</strong
 						>
 						<span class="summary" class:bad={blocked !== null}>{blocked ?? summary}</span>
 					</span>
@@ -487,15 +511,32 @@
 		flex-direction: column;
 		gap: 2px;
 	}
+	.sections .hc-pick {
+		min-height: var(--control);
+	}
 	.text {
-		display: flex;
-		flex-direction: column;
 		flex: 1;
 		min-width: 0;
+		font-size: var(--text-body);
+		font-weight: 500;
 	}
-	.also {
+	.n {
+		color: var(--ink-3);
+		font-family: var(--font-num);
+		font-size: var(--text-small);
+	}
+	.dot {
+		width: 7px;
+		height: 7px;
+		border-radius: var(--r-pill);
+		background: var(--state-on);
+	}
+	.group {
 		margin: var(--space-4) 0 var(--space-1);
 		padding: 0 var(--space-3);
+	}
+	.group:first-of-type {
+		margin-top: var(--space-2);
 	}
 	.none {
 		padding: var(--space-3);
@@ -545,6 +586,11 @@
 		display: flex;
 		gap: var(--space-2);
 		align-self: flex-end;
+	}
+
+	/* While the changes bar is up, the section list ends above it. */
+	.form.with-bar :global(.ld > .list) {
+		max-height: calc(100dvh - 120px - 96px);
 	}
 
 	/* ---- the one changes bar ---- */

@@ -85,6 +85,9 @@
 		{ id: 'run', label: 'Last run' },
 		{ id: 'home', label: 'On Home' }
 	];
+	// No scene has been run since homeCore started: the column would be a row of blanks.
+	const anyRun = $derived(shown.some((r) => r.lastRun || r.copies?.some((c) => c.lastRun)));
+	const columns = $derived(anyRun ? COLUMNS : COLUMNS.filter((c) => c.id !== 'run'));
 	const sortBy = (k: SortKey) =>
 		set({ sort: k === 'name' ? null : k, desc: k === sort && !desc ? '1' : null });
 
@@ -249,7 +252,11 @@
 			<span class="grow"></span>
 			<label class="from"
 				>From
-				<select value={from} onchange={(e) => set({ from: e.currentTarget.value })}>
+				<select
+					class="hc-select"
+					value={from}
+					onchange={(e) => set({ from: e.currentTarget.value })}
+				>
 					<option value="">Any</option>
 					{#each byFrom as p (p.id)}<option value={p.id}>{p.label} · {p.count}</option>{/each}
 				</select>
@@ -300,7 +307,7 @@
 										)}
 								/></th
 							>
-							{#each COLUMNS as c (c.id)}
+							{#each columns as c (c.id)}
 								<th aria-sort={sort === c.id ? (desc ? 'descending' : 'ascending') : undefined}
 									><button type="button" class="sort" onclick={() => sortBy(c.id)}
 										>{c.label}{#if sort === c.id}<span aria-hidden="true">{desc ? ' ▼' : ' ▲'}</span
@@ -350,7 +357,7 @@
 									><b>{r.from}</b>{#if r.detail}<span>{r.detail}</span>{/if}</td
 								>
 								<td>{@render nowCell(r)}</td>
-								<td class="muted">{lastRunText(r.lastRun, clock.now)}</td>
+								{#if anyRun}<td class="muted">{lastRunText(r.lastRun, clock.now)}</td>{/if}
 								<td
 									>{#if r.copies}{@render copyCount(r)}{:else}{@render star(r)}{/if}</td
 								>
@@ -373,7 +380,7 @@
 											><b>{c.from}</b>{#if c.detail}<span>{c.detail}</span>{/if}</td
 										>
 										<td>{@render nowCell(c)}</td>
-										<td class="muted">{lastRunText(c.lastRun, clock.now)}</td>
+										{#if anyRun}<td class="muted">{lastRunText(c.lastRun, clock.now)}</td>{/if}
 										<td>{@render star(c)}</td>
 										<td class="end">{@render runButton(c)}</td>
 									</tr>
@@ -634,6 +641,7 @@
 		letter-spacing: inherit;
 		text-transform: inherit;
 		cursor: pointer;
+		white-space: nowrap;
 	}
 	.sort:hover {
 		color: var(--ink);

@@ -525,9 +525,19 @@
 	const heard = $derived(
 		plugin?.last_heartbeat ? `${ago(clock.now - Date.parse(plugin.last_heartbeat))} ago` : undefined
 	);
+	/** What the plugin is, in its registry line's first sentence, to lead the facts. */
+	const what = $derived(
+		reg?.description
+			? (/^.*?[.!?](?=\s|$)/.exec(reg.description.trim())?.[0] ?? reg.description.trim()).replace(
+					/[.!?]$/,
+					''
+				)
+			: null
+	);
 	const factsLine = $derived(
 		plugin && health
 			? [
+					what,
 					versionOf(plugin) ? `Version ${versionOf(plugin)}` : null,
 					`${mine.length} ${mine.length === 1 ? 'device' : 'devices'}`,
 					where,

@@ -15,6 +15,8 @@
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import Pause from '@lucide/svelte/icons/pause';
 	import Play from '@lucide/svelte/icons/play';
+	import Download from '@lucide/svelte/icons/download';
+	import Search from '@lucide/svelte/icons/search';
 	import type { Component } from 'svelte';
 	import SettingsPage from '#lib/components/SettingsPage.svelte';
 	import { clock } from '#lib/clock.svelte.js';
@@ -47,6 +49,7 @@
 	let noise = $state(false);
 	let room = $state('');
 	let kind = $state('');
+	let find = $state('');
 	const KINDS = [
 		{ id: '', label: 'Everything' },
 		{ id: 'device', label: 'Devices' },
@@ -105,8 +108,38 @@
 			if (n && !noise) noisy.add(row);
 			out.push(row);
 		}
-		return folded(out, (r) => noisy.has(r)).slice(0, 400);
+		const q = find.trim().toLowerCase();
+		const all = folded(out, (r) => noisy.has(r));
+		return (
+			q ? all.filter((r) => `${textOf(r)} ${r.room ?? ''}`.toLowerCase().includes(q)) : all
+		).slice(0, 400);
 	});
+	const textOf = (r: EventRow) => r.words.map((w) => w.t).join('');
+	// Rows that share a minute sit under one heading, so the time is said once.
+	const groups = $derived.by(() => {
+		const out: { key: string; at: string; rows: EventRow[] }[] = [];
+		for (const r of rows) {
+			const key = String(Math.floor(Date.parse(r.at) / 60000));
+			const last = out[out.length - 1];
+			if (last && last.key === key) last.rows.push(r);
+			else out.push({ key, at: r.at, rows: [r] });
+		}
+		return out;
+	});
+
+	// What is shown, as a file a spreadsheet opens. Made here; nothing is asked of homeCore.
+	const cell = (t: string) => `"${t.replaceAll('"', '""')}"`;
+	function exportCsv() {
+		const lines = ['Time,Kind,Room,Event'];
+		for (const r of rows)
+			lines.push([r.at, r.kind, r.room ?? '', textOf(r)].map((t) => cell(t)).join(','));
+		const url = URL.createObjectURL(new Blob([lines.join('\n') + '\n'], { type: 'text/csv' }));
+		const a = document.createElement('a');
+		a.href = url;
+		a.download = `homecore-events-${new Date().toISOString().slice(0, 10)}.csv`;
+		a.click();
+		URL.revokeObjectURL(url);
+	}
 	const tally = $derived.by(() => {
 		const n: Record<string, number> = { '': inRoom.length };
 		for (const { row } of inRoom) n[row.kind] = (n[row.kind] ?? 0) + 1;
@@ -159,6 +192,9 @@
 {:else}
 	<SettingsPage title="Events" {facts}>
 		{#snippet actions()}
+			<button type="button" class="hc-btn" disabled={rows.length === 0} onclick={exportCsv}>
+				<Download size={15} aria-hidden="true" />Export
+			</button>
 			<button type="button" class="hc-btn" onclick={() => (paused ? resume() : (paused = true))}>
 				{#if paused}<Play size={15} aria-hidden="true" />Resume{held.length
 						? ` · ${held.length} new`
@@ -217,6 +253,16 @@
 				{/each}
 			</div>
 			<span class="grow"></span>
+			<label class="find">
+				<Search size={15} aria-hidden="true" />
+				<input
+					type="search"
+					class="hc-input"
+					placeholder="Find an event"
+					aria-label="Find an event"
+					bind:value={find}
+				/>
+			</label>
 			<label class="pick"
 				>Room
 				<select class="hc-select" bind:value={room}>
@@ -236,28 +282,39 @@
 			{#if rows.length === 0}
 				<div class="hc-empty">
 					<strong>Nothing yet</strong>
-					{kind || room
+					{kind || room || find.trim()
 						? 'No event matches this choice.'
 						: 'Events show here as devices report, automations run and commands go out.'}
 				</div>
 			{:else}
-				<ol class="hc-list feed">
-					{#each rows as r, i (`${r.key}:${r.at}:${i}`)}
-						{@const Icon = MARK[r.kind]}
-						<li class={`hc-item ${r.kind}`} class:fold={(r.count ?? 1) > 1 && r.kind !== 'warn'}>
-							<span class="at">{at(r.at)}</span>
-							<span class="hc-item-icon" aria-hidden="true"
-								>{#if Icon}<Icon size={16} strokeWidth={1.9} />{/if}</span
-							>
-							<span class="words"
-								>{#each r.words as w, j (j)}{#if w.strong}<strong>{w.t}</strong
-										>{:else}{w.t}{/if}{/each}</span
-							>
-							{#if r.room}<span class="hc-small room">{r.room}</span>{/if}
-							{#if r.href}<a class="hc-btn small quiet" href={r.href}>Open</a>{/if}
-						</li>
-					{/each}
-				</ol>
+				{#each groups as g (g.key)}
+					<h3 class="minute">
+						{at(g.at)}
+						<span>· {g.rows.length === 1 ? 'One event' : `${g.rows.length} events`}</span>
+					</h3>
+					<ol class="hc-list feed">
+						{#each g.rows as r, i (`${r.key}:${r.at}:${i}`)}
+							{@const Icon = MARK[r.kind]}
+							<li class={r.kind} class:fold={(r.count ?? 1) > 1 && r.kind !== 'warn'}>
+								{#snippet inside()}
+									<span class="hc-item-icon" aria-hidden="true"
+										>{#if Icon}<Icon size={16} strokeWidth={1.9} />{/if}</span
+									>
+									<span class="words"
+										>{#each r.words as w, j (j)}{#if w.strong}<strong>{w.t}</strong
+												>{:else}{w.t}{/if}{/each}</span
+									>
+									{#if r.room}<span class="hc-small room">{r.room}</span>{/if}
+								{/snippet}
+								{#if r.href}
+									<a class="hc-item open" href={r.href}>{@render inside()}</a>
+								{:else}
+									<div class="hc-item">{@render inside()}</div>
+								{/if}
+							</li>
+						{/each}
+					</ol>
+				{/each}
 			{/if}
 		</section>
 		<p class="hc-small foot">
@@ -305,9 +362,43 @@
 	.check {
 		color: var(--ink);
 	}
+	.feed {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+	}
 	.feed .hc-item {
 		flex-wrap: nowrap;
 		min-height: var(--row);
+		color: inherit;
+		text-decoration: none;
+	}
+	.feed li + li .hc-item {
+		border-top: 1px solid var(--card-line);
+	}
+	.feed .open:hover {
+		background: var(--surface-2);
+	}
+	.minute {
+		margin: 0;
+		padding: var(--space-2) var(--space-4);
+		border-top: 1px solid var(--card-line);
+		border-bottom: 1px solid var(--card-line);
+		background: var(--surface-2);
+		font-size: var(--text-small);
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
+	}
+	.minute span {
+		color: var(--ink-muted);
+		font-weight: 400;
+	}
+	.find {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		color: var(--ink-muted);
+		min-width: min(100%, 200px);
 	}
 	.feed .fold {
 		color: var(--ink-muted);
@@ -315,14 +406,6 @@
 	.feed .warn .hc-item-icon {
 		background: var(--state-on-bg);
 		color: var(--state-on-ink);
-	}
-	.at {
-		flex: none;
-		width: 68px;
-		white-space: nowrap;
-		font-variant-numeric: tabular-nums;
-		font-size: var(--text-small);
-		color: var(--ink-muted);
 	}
 	.words {
 		flex: 1;
@@ -345,9 +428,6 @@
 	@media (max-width: 700px) {
 		.room {
 			display: none;
-		}
-		.at {
-			width: 56px;
 		}
 		.feed .hc-item {
 			gap: var(--space-2);

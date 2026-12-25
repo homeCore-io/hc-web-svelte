@@ -7,7 +7,7 @@
 <script lang="ts">
 	import { whileShown } from '#lib/refresh.js';
 	import { notAdmin } from '#lib/refusals.js';
-	import { dateOf, fullDateOf, momentOf, timeOf } from '#lib/when.js';
+	import { dateOf, momentOf, timeOf } from '#lib/when.js';
 	import { page } from '$app/state';
 	import { deviceHref } from '#lib/popup.js';
 	import { displayName, type CoreDevice } from '#lib/devices.js';
@@ -20,6 +20,7 @@
 	import { houseUnits } from '#lib/houseUnits.svelte.js';
 	import { units, withHouseClock, type Clock, type TemperatureUnit } from '#lib/units.js';
 	import SettingsPage from '#lib/components/SettingsPage.svelte';
+	import Avatar from '#lib/components/Avatar.svelte';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import Info from '@lucide/svelte/icons/info';
 	import Minus from '@lucide/svelte/icons/minus';
@@ -64,6 +65,7 @@
 		loadStatus,
 		loadVersions,
 		loadUpdates,
+		loadKept,
 		restartAndWait,
 		setLevel,
 		type Status,
@@ -78,6 +80,7 @@
 
 	let status = $state<Status | null>(null);
 	let failed = $state<string | null>(null);
+	let newestBytes = $state<number | null>(null);
 	let versions = $state<Record<string, unknown>>({});
 	let level = $state<string | null>(null);
 	let levelMissing = $state(false);
@@ -125,6 +128,10 @@
 		void loadUpdates().then((u) => {
 			if (u.ok) updates = u.data;
 		});
+		// Only for the newest backup's size on its tile; the tile does without it if this fails.
+		void loadKept().then((k) => {
+			if (k.ok) newestBytes = k.data.backups[0]?.bytes ?? null;
+		});
 		return whileShown(load, 30_000);
 	});
 
@@ -168,6 +175,7 @@
 		/** The memory notes as a line under the value. */
 		spark?: string;
 	}
+	const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
 	const stats = $derived.by((): Stat[] => {
 		if (!status) return [];
 		const due = backupDue(status.last_backup_at, clock.now);
@@ -177,9 +185,15 @@
 			{
 				label: 'Plugins',
 				value: plugins
-					? `${plugins.running} of ${plugins.all} running`
+					? plugins.all === 0
+						? 'No plugins'
+						: `${plugins.running} of ${plugins.all} running`
 					: `${status.plugins_active} running`,
-				detail: plugins ? pluginHealthLine(plugins) || 'All well' : '',
+				detail: plugins
+					? plugins.all === 0
+						? 'Add one from the catalog'
+						: pluginHealthLine(plugins) || 'All well'
+					: '',
 				href: '/settings/plugins',
 				bad: pluginsBad
 			},
@@ -213,8 +227,12 @@
 				: []),
 			{
 				label: 'Last backup',
-				value: status.last_backup_at ? daysAgo(status.last_backup_at, clock.now) : 'None recorded',
-				detail: due ? 'Back up now' : fullDateOf(status.last_backup_at!),
+				value: status.last_backup_at
+					? cap(daysAgo(status.last_backup_at, clock.now))
+					: 'None recorded',
+				detail: status.last_backup_at
+					? `${timeOf(new Date(status.last_backup_at))}${newestBytes !== null ? ` · ${size(newestBytes)}` : ''}${due ? ' · back up now' : ''}`
+					: 'Back up now',
 				href: '/settings/data',
 				bad: due
 			}
@@ -639,15 +657,14 @@
 							<tbody>
 								{#each groups as g (g.key)}
 									<tr>
-										<td>{g.user}</td>
+										<td><span class="who"><Avatar name={g.user} size={22} />{g.user}</span></td>
 										<td data-label="What"
 											>{g.where === 'the log' ? 'Reading the log' : 'The house'}{g.count > 1
 												? `, ${g.count} tabs`
 												: ''}</td
 										>
 										<td data-label="From">{g.browser}</td>
-										<td data-label="Since" class="end num">{momentOf(g.since, Date.now(), true)}</td
-										>
+										<td data-label="Since" class="end">{momentOf(g.since, Date.now(), true)}</td>
 									</tr>
 								{/each}
 							</tbody>
@@ -795,6 +812,11 @@
 {/if}
 
 <style>
+	.who {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-2);
+	}
 	.quiet {
 		margin: 0;
 		color: var(--ink-muted);

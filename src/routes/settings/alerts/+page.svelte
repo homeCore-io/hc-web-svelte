@@ -460,7 +460,7 @@
 			{/each}
 			{#if waiting && linked.length}<span class="hc-small">{waiting}</span>{/if}
 			{#if start}
-				<button type="button" class="hc-btn small quiet" onclick={() => (doing = start)}
+				<button type="button" class="hc-btn small" onclick={() => (doing = start)}
 					>Do something</button
 				>
 			{/if}
@@ -955,19 +955,21 @@
 											value={k.notify}>{k.notify}</option
 										>{/if}
 								</select>
+								{#if alertLinks.known && k.enabled}
+									<button
+										type="button"
+										class="hc-btn small"
+										onclick={() =>
+											(doing = {
+												title: `${pluginName(k.plugin_id)} · ${k.label}`,
+												scopes: scopesForPluginKind(k.plugin_id, k.topic, names),
+												tie: 'plugin',
+												href: `/settings/alerts#${pluginKey(k.plugin_id, k.topic)}`
+											})}>Do something</button
+									>
+								{/if}
 								{#if alertLinks.known}
-									{@render strip(
-										linked,
-										k.enabled
-											? {
-													title: `${pluginName(k.plugin_id)} · ${k.label}`,
-													scopes: scopesForPluginKind(k.plugin_id, k.topic, names),
-													tie: 'plugin',
-													href: `/settings/alerts#${pluginKey(k.plugin_id, k.topic)}`
-												}
-											: null,
-										k.enabled ? '' : 'waiting while it is off'
-									)}
+									{@render strip(linked, null, k.enabled ? '' : 'waiting while it is off')}
 								{/if}
 							</li>
 						{/each}

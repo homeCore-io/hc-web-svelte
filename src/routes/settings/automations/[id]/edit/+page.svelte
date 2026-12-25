@@ -15,6 +15,7 @@
 	import { createRule, loadRules, modeMade, saveRule } from '#lib/ruleAdmin.js';
 	import { dropDraft, keepDraft, readDraft, same } from '#lib/ruleDraft.js';
 	import RuleEditor from '#lib/components/rules/RuleEditor.svelte';
+	import SettingsPage from '#lib/components/SettingsPage.svelte';
 	import ReplaceDevice from '#lib/components/ReplaceDevice.svelte';
 	import { removedIn, removedLabel } from '#lib/removedDevices.js';
 	import { replaceRemoved } from '#lib/ruleList.js';
@@ -70,7 +71,7 @@
 
 	$effect(() =>
 		// The back link already names the rule; saying it again wraps a phone's title (#58).
-		heading.show('Change automation', {
+		heading.show(null, {
 			href: back,
 			label: saved?.name ?? 'Automation'
 		})
@@ -146,119 +147,133 @@
 
 {#if !session.can('automations:write')}
 	<p class="quiet">Settings are for people who may change the house.</p>
-{:else if failed}
-	<p class="quiet">{failed}</p>
-{:else if saved === null && draft === null && rules.length > 0}
-	<p class="quiet">There’s no such rule. <a href="/settings/automations">All automations</a></p>
-{:else if madeBy}
-	<p class="quiet">
-		{madeBy}’s definition made this rule and changes it. Change it in
-		<a href="/settings/modes">Modes</a>.
-	</p>
-{:else if draft}
-	{#key gen}<RuleEditor bind:draft {saved} {rules} {busy} {note} onsave={save} ondiscard={discard}>
-			{#snippet banner()}
-				{#if stale}
-					<p class="banner lit">
-						You left a draft of this rule before someone else changed it.
-						<button
-							type="button"
-							onclick={() => {
-								replace(stale!);
-								stale = null;
-							}}>Use your draft</button
-						>
-						<button
-							type="button"
-							onclick={() => {
-								stale = null;
-								dropDraft(id);
-							}}>Drop it</button
-						>
-					</p>
-				{/if}
-				{#if restored}
-					<p class="banner lit">
-						This is the draft you left. <button
-							type="button"
-							onclick={() => (replace(saved!), (restored = false))}
-							>Start again from the saved rule</button
-						>
-					</p>
-				{/if}
-				{#if theirs}
-					<p class="banner bad">
-						Someone else just saved a change to this rule. Saving yours replaces it.
-						<button type="button" onclick={takeTheirs}>Take theirs instead</button>
-					</p>
-				{/if}
-				{#if gone}<p class="banner bad">
-						Someone deleted this rule while you were changing it.
-					</p>{/if}
-				{#each removed as r (r)}
-					<div class="removed">
-						<p class="banner bad">
-							<span
-								>{removedLabel(r)}. The device was removed, so homeCore turned this automation off
-								until it uses another device.</span
-							>
-							{#if replacing !== r}<button type="button" onclick={() => (replacing = r)}
-									>Choose another device</button
-								>{/if}
-						</p>
-						{#if replacing === r}
-							<ReplaceDevice
-								removed={r}
-								help="Every place this automation used it will use the device you choose, and it’s turned on again once no removed device is left. Nothing is kept until you save."
-								onpick={(to) => useInstead(r, to)}
-								oncancel={() => (replacing = null)}
-							/>
-						{/if}
-					</div>
-				{/each}
-			{/snippet}
-		</RuleEditor>{/key}
 {:else}
-	<p class="quiet">Loading…</p>
+	<SettingsPage title="Change automation" facts={saved?.name}>
+		{#if failed}
+			<div class="hc-notice bad" role="alert"><span class="hc-notice-text">{failed}</span></div>
+		{:else if saved === null && draft === null && rules.length > 0}
+			<section class="hc-panel">
+				<div class="hc-empty">
+					<strong>There’s no such automation</strong>
+					It may have been deleted.
+					<a class="hc-btn" href="/settings/automations">All automations</a>
+				</div>
+			</section>
+		{:else if madeBy}
+			<div class="hc-notice">
+				<span class="hc-notice-text"
+					>{madeBy}’s definition made this automation and changes it. Change it in
+					<a href="/settings/modes">Modes</a>.</span
+				>
+			</div>
+		{:else if draft}
+			{#key gen}<RuleEditor
+					bind:draft
+					{saved}
+					{rules}
+					{busy}
+					{note}
+					onsave={save}
+					ondiscard={discard}
+				>
+					{#snippet banner()}
+						{#if stale}
+							<div class="hc-notice">
+								<span class="hc-notice-text"
+									>You left a draft of this automation before someone else changed it.</span
+								>
+								<button
+									type="button"
+									class="hc-btn small"
+									onclick={() => {
+										replace(stale!);
+										stale = null;
+									}}>Use your draft</button
+								>
+								<button
+									type="button"
+									class="hc-btn small quiet"
+									onclick={() => {
+										stale = null;
+										dropDraft(id);
+									}}>Drop it</button
+								>
+							</div>
+						{/if}
+						{#if restored}
+							<div class="hc-notice">
+								<span class="hc-notice-text">This is the draft you left.</span>
+								<button
+									type="button"
+									class="hc-btn small"
+									onclick={() => (replace(saved!), (restored = false))}
+									>Start again from the saved automation</button
+								>
+							</div>
+						{/if}
+						{#if theirs}
+							<div class="hc-notice bad" role="alert">
+								<span class="hc-notice-text"
+									>Someone else just saved a change to this automation. Saving yours replaces it.</span
+								>
+								<button type="button" class="hc-btn small" onclick={takeTheirs}
+									>Take theirs instead</button
+								>
+							</div>
+						{/if}
+						{#if gone}
+							<div class="hc-notice bad" role="alert">
+								<span class="hc-notice-text"
+									>Someone deleted this automation while you were changing it.</span
+								>
+							</div>
+						{/if}
+						{#each removed as r (r)}
+							<div class="removed">
+								<div class="hc-notice bad">
+									<span class="hc-notice-text"
+										>{removedLabel(r)}. The device was removed, so homeCore turned this automation
+										off until it uses another device.</span
+									>
+									{#if replacing !== r}<button
+											type="button"
+											class="hc-btn small"
+											onclick={() => (replacing = r)}>Choose another device</button
+										>{/if}
+								</div>
+								{#if replacing === r}
+									<ReplaceDevice
+										removed={r}
+										help="Every place this automation used it will use the device you choose, and it’s turned on again once no removed device is left. Nothing is kept until you save."
+										onpick={(to) => useInstead(r, to)}
+										oncancel={() => (replacing = null)}
+									/>
+								{/if}
+							</div>
+						{/each}
+					{/snippet}
+				</RuleEditor>{/key}
+		{:else}
+			<p class="quiet">Loading…</p>
+		{/if}
+	</SettingsPage>
 {/if}
 
 <style>
 	.removed {
 		display: flex;
 		flex-direction: column;
-		border-radius: 12px;
-		background: var(--surface);
-		border: 1px solid var(--card-line);
+		gap: var(--space-2);
 	}
-	.quiet {
-		color: var(--ink-muted);
-	}
-	.banner {
-		display: flex;
+	.hc-notice {
 		/* A device id has no spaces: it breaks anywhere rather than widen the page. */
 		overflow-wrap: anywhere;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-2) var(--space-3);
+	}
+	.hc-notice a {
+		color: var(--accent);
+	}
+	.quiet {
 		margin: 0;
-		padding: 10px 14px;
-		border-radius: 12px;
-		font-weight: 600;
-	}
-	.banner.lit {
-		background: var(--lit-bg);
-		color: var(--lit-ink);
-	}
-	.banner.bad {
-		background: var(--alert-bg);
-		color: var(--alert);
-	}
-	.banner button {
-		border: none;
-		background: none;
-		padding: 0;
-		color: inherit;
-		font: inherit;
-		text-decoration: underline;
+		color: var(--ink-muted);
 	}
 </style>

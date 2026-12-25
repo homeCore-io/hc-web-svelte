@@ -7,6 +7,7 @@ import {
 	familiesOf,
 	familyKey,
 	groupsOf,
+	tagTitle,
 	houseOf,
 	likelyFor,
 	nameKey,
@@ -109,13 +110,22 @@ describe('the list', () => {
 			'Den 5',
 			'Pantry 2',
 			'Startup 1',
-			'Not tagged 3'
+			'No tag 3'
 		]);
 		expect(g[0]!.items.map((i) => ('row' in i ? i.row.rule.id : i.family.label))).toEqual([
 			'Den - Music on Close',
 			'r-dry',
 			'Keypad Btn1 - Den'
 		]);
+	});
+
+	test('a tag reads as a heading', () => {
+		expect(tagTitle('tv_time')).toBe('TV time');
+		expect(tagTitle('front-door')).toBe('Front door');
+		expect(tagTitle('Den')).toBe('Den');
+		expect(tagTitle('living room')).toBe('Living room');
+		expect(tagTitle('')).toBe('No tag');
+		expect(tagTitle('_')).toBe('_');
 	});
 
 	test('a mode’s rules and message-only rules are known', () => {

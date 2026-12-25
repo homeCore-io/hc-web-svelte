@@ -127,6 +127,36 @@ export interface Group {
 }
 export type Item = { row: Row } | { family: Family; rows: Row[] };
 
+/** Words a tag is written in small that people write in capitals. */
+const CAPITALS = new Set([
+	'tv',
+	'hvac',
+	'led',
+	'wled',
+	'tts',
+	'nvr',
+	'ac',
+	'pc',
+	'usb',
+	'ir',
+	'rf'
+]);
+
+/**
+ * A tag as a heading: `tv_time` reads "TV time", `front-door` "Front door";
+ * no tag is "No tag". The tag itself is shown beside it where it differs.
+ */
+export function tagTitle(tag: string): string {
+	if (tag === '') return 'No tag';
+	const words = tag
+		.replace(/[_-]+/g, ' ')
+		.trim()
+		.split(/\s+/)
+		.map((w) => (CAPITALS.has(w.toLowerCase()) ? w.toUpperCase() : w));
+	const said = words.join(' ');
+	return said === '' ? tag : said[0]!.toUpperCase() + said.slice(1);
+}
+
 /**
  * One group per tag, rooms first (a tag that names a room), then the other
  * tags, then the untagged. A rule with two tags is in both — it belongs to
@@ -144,7 +174,7 @@ export function groupsOf(rows: Row[], roomNames: string[] = []): Group[] {
 		.sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b))
 		.map(([tag, list]) => ({
 			tag,
-			title: tag === '' ? 'Not tagged' : tag[0]!.toUpperCase() + tag.slice(1),
+			title: tagTitle(tag),
 			items: itemsOf(list),
 			count: list.length
 		}));

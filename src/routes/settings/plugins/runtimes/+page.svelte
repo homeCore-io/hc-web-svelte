@@ -939,7 +939,10 @@
 		box-sizing: border-box;
 	}
 	.sheet::backdrop {
-		background: var(--scrim, rgb(0 0 0 / 0.45));
+		background: var(
+			--scrim,
+			rgb(0 0 0 / 0.45)
+		); /* style-guard: ok ::backdrop has no tokens before Safari 17.4 */
 	}
 	.sheet form {
 		display: flex;

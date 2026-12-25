@@ -275,8 +275,8 @@ pre {
 }
 .hc-tag.good {
 	/* Plain first: this sheet reaches plugin screens unprocessed, and Safari before 17.5 drops light-dark(). */
-	background: #1f3a26;
-	color: #8fd19e;
+	background: #1f3a26; /* style-guard: ok fallback where light-dark() is unknown */
+	color: #8fd19e; /* style-guard: ok fallback where light-dark() is unknown */
 	background: light-dark(#dcefe0, #1f3a26);
 	color: light-dark(#2f6b3a, #8fd19e);
 }

@@ -161,7 +161,7 @@
 					)}
 			>
 				{#if field.optional}
-					<option value="">{field.blank || '—'}</option>
+					<option value="">{field.blank || 'Any'}</option>
 				{:else if unset(value)}
 					<option value="" disabled>Choose…</option>
 				{/if}

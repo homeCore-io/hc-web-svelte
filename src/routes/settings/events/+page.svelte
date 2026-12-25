@@ -6,6 +6,18 @@
 -->
 <script lang="ts">
 	import { page } from '$app/state';
+	import Cpu from '@lucide/svelte/icons/cpu';
+	import Workflow from '@lucide/svelte/icons/workflow';
+	import Send from '@lucide/svelte/icons/send';
+	import Timer from '@lucide/svelte/icons/timer';
+	import Sparkles from '@lucide/svelte/icons/sparkles';
+	import Server from '@lucide/svelte/icons/server';
+	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+	import Pause from '@lucide/svelte/icons/pause';
+	import Play from '@lucide/svelte/icons/play';
+	import type { Component } from 'svelte';
+	import SettingsPage from '#lib/components/SettingsPage.svelte';
+	import { clock } from '#lib/clock.svelte.js';
 	import { timeOf } from '#lib/when.js';
 	import { onMount } from 'svelte';
 	import { session } from '#lib/me.svelte.js';
@@ -20,7 +32,7 @@
 	// Back to System when opened from it; otherwise to Settings, which lists it too.
 	$effect(() =>
 		heading.show(
-			'Events',
+			null,
 			page.url.searchParams.get('from') === 'system'
 				? { href: '/settings/system', label: 'System' }
 				: { href: '/settings', label: 'Settings' }
@@ -36,12 +48,12 @@
 	let room = $state('');
 	let kind = $state('');
 	const KINDS = [
-		{ id: '', label: 'everything' },
-		{ id: 'device', label: 'devices' },
-		{ id: 'rule', label: 'rules' },
-		{ id: 'command', label: 'commands' },
-		{ id: 'scene', label: 'scenes' },
-		{ id: 'warn', label: 'worth a look' }
+		{ id: '', label: 'Everything' },
+		{ id: 'device', label: 'Devices' },
+		{ id: 'rule', label: 'Automations' },
+		{ id: 'command', label: 'Commands' },
+		{ id: 'scene', label: 'Scenes' },
+		{ id: 'warn', label: 'Worth a look' }
 	];
 	let paused = $state(false);
 	let held = $state<Json[]>([]);
@@ -74,206 +86,271 @@
 		room: (id) => rooms.list.find((r) => r.deviceIds.includes(id))?.name
 	};
 
-	const rows = $derived.by((): EventRow[] => {
-		const out: EventRow[] = [];
-		const noisy = new Set<EventRow>();
+	// Every row in the chosen room, before the kind is chosen: the chips count
+	// them and the chart draws them, so both show what a choice would bring.
+	const inRoom = $derived.by((): { row: EventRow; noisy: boolean }[] => {
+		const out: { row: EventRow; noisy: boolean }[] = [];
 		for (const e of events) {
 			const r = eventRow(e, house);
-			if (!r || (room && r.room !== room) || (kind && r.kind !== kind)) continue;
-			if (onlyNoise(e)) {
-				if (!noise) noisy.add(r);
-			}
-			out.push(r);
+			if (!r || (room && r.room !== room)) continue;
+			out.push({ row: r, noisy: onlyNoise(e) });
+		}
+		return out;
+	});
+	const rows = $derived.by((): EventRow[] => {
+		const noisy = new Set<EventRow>();
+		const out: EventRow[] = [];
+		for (const { row, noisy: n } of inRoom) {
+			if (kind && row.kind !== kind) continue;
+			if (n && !noise) noisy.add(row);
+			out.push(row);
 		}
 		return folded(out, (r) => noisy.has(r)).slice(0, 400);
 	});
+	const tally = $derived.by(() => {
+		const n: Record<string, number> = { '': inRoom.length };
+		for (const { row } of inRoom) n[row.kind] = (n[row.kind] ?? 0) + 1;
+		return n;
+	});
+
+	// ---- the last hour, a bar a minute ----
+	const SPAN = 60;
+	const chart = $derived.by(() => {
+		const end = Math.floor(clock.now / 60000);
+		// Only as far back as what's loaded reaches: an empty stretch before it
+		// would say nothing happened, when it's only that nothing was fetched.
+		const oldest = inRoom.reduce(
+			(min, { row }) => Math.min(min, Math.floor(Date.parse(row.at) / 60000)),
+			end
+		);
+		const whole = events.length < 500 || end - oldest >= SPAN;
+		const n = whole ? SPAN : Math.max(10, end - oldest + 1);
+		const bars = Array.from({ length: n }, () => ({ all: 0, warn: 0 }));
+		for (const { row } of inRoom) {
+			const i = n - 1 - (end - Math.floor(Date.parse(row.at) / 60000));
+			if (i < 0 || i >= n) continue;
+			bars[i]!.all += 1;
+			if (row.kind === 'warn') bars[i]!.warn += 1;
+		}
+		const top = Math.max(1, ...bars.map((b) => b.all));
+		const total = bars.reduce((sum, b) => sum + b.all, 0);
+		const warn = bars.reduce((sum, b) => sum + b.warn, 0);
+		const busiest = bars.reduce((best, b, i) => (b.all > bars[best]!.all ? i : best), 0);
+		return { bars, top, total, warn, busiest, n, from: (end - n + 1) * 60000 };
+	});
 	const roomNames = $derived(rooms.list.map((r) => r.name).sort());
 	const at = (ts: string) => timeOf(ts);
-	const MARK: Record<string, string> = {
-		device: 'D',
-		rule: 'R',
-		command: '→',
-		timer: 'T',
-		scene: 'S',
-		system: '•',
-		warn: '!'
+	const MARK: Record<string, Component> = {
+		device: Cpu,
+		rule: Workflow,
+		command: Send,
+		timer: Timer,
+		scene: Sparkles,
+		system: Server,
+		warn: TriangleAlert
 	};
+	const facts = $derived(
+		`Everything the house reports, newest first · ${paused ? 'paused' : 'live'}`
+	);
 </script>
 
 {#if !session.can('devices:read')}
 	<p class="quiet">Events are for the house’s admins.</p>
 {:else}
-	<div class="page">
-		<div class="tools">
-			<span class="sum">Everything the house reports, newest first</span>
-			<label
+	<SettingsPage title="Events" {facts}>
+		{#snippet actions()}
+			<button type="button" class="hc-btn" onclick={() => (paused ? resume() : (paused = true))}>
+				{#if paused}<Play size={15} aria-hidden="true" />Resume{held.length
+						? ` · ${held.length} new`
+						: ''}{:else}<Pause size={15} aria-hidden="true" />Pause{/if}
+			</button>
+		{/snippet}
+
+		<section class="hc-panel">
+			<div class="hc-panel-head">
+				<h2 class="hc-eyebrow">
+					{chart.n === SPAN ? 'The last hour' : `The last ${chart.n} minutes`}
+				</h2>
+				<span class="hc-small"
+					>{chart.total === 1 ? 'One event' : `${chart.total} events`}{chart.warn > 0
+						? ` · ${chart.warn} worth a look`
+						: ''}</span
+				>
+			</div>
+			<div class="hc-panel-body">
+				<div
+					class="chart"
+					role="img"
+					aria-label={`${chart.total} events in the last ${chart.n} minutes`}
+				>
+					{#each chart.bars as b, i (i)}
+						<span
+							class:warn={b.warn > 0}
+							class:none={b.all === 0}
+							style:height={`${b.all === 0 ? 2 : Math.max(8, (b.all / chart.top) * 100)}%`}
+							title={`${at(new Date(chart.from + i * 60000).toISOString())}: ${b.all}`}
+						></span>
+					{/each}
+				</div>
+				<div class="hc-day-ticks">
+					<span>{at(new Date(chart.from).toISOString())}</span>
+					{#if chart.total > 0}<span
+							>Busiest minute {at(new Date(chart.from + chart.busiest * 60000).toISOString())}: {chart
+								.bars[chart.busiest]!.all}</span
+						>{/if}
+					<span>Now</span>
+				</div>
+			</div>
+		</section>
+
+		<div class="hc-toolbar">
+			<div class="chips" role="group" aria-label="What">
+				{#each KINDS as k (k.id)}
+					<button
+						type="button"
+						class="hc-chip"
+						class:on={kind === k.id}
+						aria-pressed={kind === k.id}
+						onclick={() => (kind = k.id)}
+						>{k.label} <span class="n">{tally[k.id] ?? 0}</span></button
+					>
+				{/each}
+			</div>
+			<span class="grow"></span>
+			<label class="pick"
 				>Room
-				<select bind:value={room}>
-					<option value="">any</option>
+				<select class="hc-select" bind:value={room}>
+					<option value="">Any</option>
 					{#each roomNames as r (r)}<option value={r}>{r}</option>{/each}
 				</select>
 			</label>
-			<label
-				>What
-				<select bind:value={kind}>
-					{#each KINDS as k (k.id)}<option value={k.id}>{k.label}</option>{/each}
-				</select>
-			</label>
-			<label class="check"
-				><input type="checkbox" bind:checked={noise} /> Show readings that change all the time</label
-			>
-			<button class="plain" onclick={() => (paused ? resume() : (paused = true))}
-				>{paused ? `Resume${held.length ? ` · ${held.length} new` : ''}` : 'Pause'}</button
+			<label class="pick check"
+				><input type="checkbox" class="hc-switch" bind:checked={noise} /> Constant readings</label
 			>
 		</div>
-		{#if failed}<p class="note bad" role="alert">{failed}</p>{/if}
-		{#if rows.length === 0}
-			<p class="empty">Nothing yet.</p>
-		{:else}
-			<ol class="list">
-				{#each rows as r, i (`${r.key}:${r.at}:${i}`)}
-					<li class={r.kind} class:fold={(r.count ?? 1) > 1 && r.kind !== 'warn'}>
-						<span class="at">{at(r.at)}</span>
-						<span class="mark" aria-hidden="true">{MARK[r.kind]}</span>
-						<span class="words"
-							>{#each r.words as w, j (j)}{#if w.strong}<strong>{w.t}</strong
-									>{:else}{w.t}{/if}{/each}{#if r.room}<span class="room">{' '}· {r.room}</span
-								>{/if}</span
-						>
-						{#if r.href}<a href={r.href}>Open</a>{/if}
-					</li>
-				{/each}
-			</ol>
+
+		{#if failed}
+			<div class="hc-notice bad" role="alert"><span class="hc-notice-text">{failed}</span></div>
 		{/if}
-		<p class="quiet">
+		<section class="hc-panel">
+			{#if rows.length === 0}
+				<div class="hc-empty">
+					<strong>Nothing yet</strong>
+					{kind || room
+						? 'No event matches this choice.'
+						: 'Events show here as devices report, automations run and commands go out.'}
+				</div>
+			{:else}
+				<ol class="hc-list feed">
+					{#each rows as r, i (`${r.key}:${r.at}:${i}`)}
+						{@const Icon = MARK[r.kind]}
+						<li class={`hc-item ${r.kind}`} class:fold={(r.count ?? 1) > 1 && r.kind !== 'warn'}>
+							<span class="at">{at(r.at)}</span>
+							<span class="hc-item-icon" aria-hidden="true"
+								>{#if Icon}<Icon size={16} strokeWidth={1.9} />{/if}</span
+							>
+							<span class="words"
+								>{#each r.words as w, j (j)}{#if w.strong}<strong>{w.t}</strong
+										>{:else}{w.t}{/if}{/each}</span
+							>
+							{#if r.room}<span class="hc-small room">{r.room}</span>{/if}
+							{#if r.href}<a class="hc-btn small quiet" href={r.href}>Open</a>{/if}
+						</li>
+					{/each}
+				</ol>
+			{/if}
+		</section>
+		<p class="hc-small foot">
 			homeCore keeps its last thousand events; these start from there and carry on live.
 		</p>
-	</div>
+	</SettingsPage>
 {/if}
 
 <style>
-	.page {
+	.chart {
 		display: flex;
-		flex-direction: column;
-		gap: var(--space-3);
+		align-items: flex-end;
+		gap: 2px;
+		height: 72px;
+		margin-bottom: 6px;
 	}
-	.tools {
+	.chart span {
+		flex: 1;
+		min-width: 0;
+		border-radius: 2px 2px 0 0;
+		background: var(--state-info);
+	}
+	.chart span.none {
+		background: var(--line);
+	}
+	.chart span.warn {
+		background: var(--state-on);
+	}
+	.chips {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-2) var(--space-4);
+		gap: var(--space-2);
 	}
-	.sum {
-		flex: 1;
-		color: var(--ink-muted);
+	.n {
+		opacity: 0.7;
+		font-variant-numeric: tabular-nums;
 	}
-	label {
+	.pick {
 		display: flex;
 		align-items: center;
-		gap: 6px;
+		gap: var(--space-2);
 		color: var(--ink-muted);
 		font-size: 13px;
 	}
 	.check {
 		color: var(--ink);
 	}
-	select {
-		height: 34px;
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		padding: 0 8px;
+	.feed .hc-item {
+		flex-wrap: nowrap;
+		min-height: var(--row);
 	}
-	.plain {
-		height: 34px;
-		padding: 0 14px;
-		border-radius: 17px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		font-weight: 700;
-	}
-	.list {
-		list-style: none;
-		margin: 0;
-		padding: 4px 0;
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--card-line);
-	}
-	.list li {
-		display: grid;
-		grid-template-columns: max-content 28px minmax(0, 1fr) auto;
-		gap: 12px;
-		align-items: center;
-		min-height: 44px;
-		padding: 6px 16px;
-	}
-	.list li + li {
-		border-top: 1px solid var(--line);
-	}
-	.list li.fold {
-		background: color-mix(in srgb, var(--surface-2) 35%, var(--surface));
+	.feed .fold {
 		color: var(--ink-muted);
 	}
-	.list li.warn {
-		background: var(--lit-bg);
-		color: var(--lit-ink);
+	.feed .warn .hc-item-icon {
+		background: var(--state-on-bg);
+		color: var(--state-on-ink);
 	}
 	.at {
+		flex: none;
+		width: 68px;
 		white-space: nowrap;
 		font-variant-numeric: tabular-nums;
-		font-size: 12.5px;
+		font-size: var(--text-small);
 		color: var(--ink-muted);
-	}
-	.mark {
-		width: 26px;
-		height: 26px;
-		border-radius: 8px;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		background: var(--surface-2);
-		color: var(--ink-muted);
-		font-size: 12px;
-		font-weight: 700;
-	}
-	.warn .mark {
-		background: var(--lit-ink);
-		color: var(--lit-bg);
 	}
 	.words {
-		line-height: 1.45;
+		flex: 1;
+		min-width: 0;
+		font-size: var(--text-body);
+		line-height: 20px;
 		overflow-wrap: anywhere;
 	}
 	.room {
-		color: var(--ink-muted);
-		font-size: 13px;
+		flex: none;
 	}
-	a {
-		font-size: 13px;
-		font-weight: 700;
-		color: var(--accent);
-	}
-	.empty {
+	.foot {
 		margin: 0;
-		padding: 14px 16px;
-		border-radius: var(--radius);
-		border: 1px dashed var(--line);
-		color: var(--ink-muted);
-	}
-	.note {
-		margin: 0;
-		padding: var(--space-2) var(--space-3);
-		border-radius: 10px;
-		background: var(--alert-bg);
-		font-weight: 600;
-	}
-	.bad {
-		color: var(--alert);
 	}
 	.quiet {
 		margin: 0;
 		color: var(--ink-muted);
 		font-size: 13px;
+	}
+	@media (max-width: 700px) {
+		.room {
+			display: none;
+		}
+		.at {
+			width: 56px;
+		}
+		.feed .hc-item {
+			gap: var(--space-2);
+		}
 	}
 </style>

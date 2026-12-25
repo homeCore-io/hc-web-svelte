@@ -25,7 +25,7 @@
 	import { ask } from '#lib/confirm.svelte.js';
 	import { rooms } from '#lib/rooms.svelte.js';
 	import { lookOf, looksOf, nudgeFavourite } from '#lib/layers.js';
-	import { restOf, tabsFor, type DisplayDoc, type Rest } from '#lib/display.js';
+	import { FIXED_PAGES, restOf, tabsFor, type DisplayDoc, type Rest } from '#lib/display.js';
 	import { pictures } from '#lib/pictures.svelte.js';
 	import { displayPages } from '#lib/built.js';
 	import { household } from '#lib/household.svelte.js';
@@ -239,9 +239,7 @@
 	}
 
 	const choices = $derived([
-		{ key: 'home', label: 'Home' },
-		{ key: 'scenes', label: 'Scenes' },
-		{ key: 'alerts', label: 'Alerts' },
+		...FIXED_PAGES.map(({ key, label }) => ({ key, label })),
 		...rooms.list.map((r) => ({ key: `room:${r.id}`, label: r.name })),
 		// The house's own pages, never a person's (G31).
 		...displayPages(household.doc).map((p) => ({ key: `page:${p.id}`, label: p.name }))

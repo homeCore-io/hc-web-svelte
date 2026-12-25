@@ -47,3 +47,12 @@ describe('a display’s pages (D7, N9)', () => {
 		expect(reloadDue(null, new Date())).toBe(false);
 	});
 });
+
+describe('the app’s own pages on a display', () => {
+	it('offers the cameras and the views across every room', () => {
+		const tabs = tabsFor({ version: 1, pages: ['cameras', 'home', 'lights'] }, []);
+		expect(tabs.map((t) => t.href)).toEqual(['/cameras', '/', '/everywhere/lights']);
+		expect(allowedOn(tabs, '/cameras')).toBe(true);
+		expect(allowedOn(tabs, '/everywhere/media')).toBe(false);
+	});
+});

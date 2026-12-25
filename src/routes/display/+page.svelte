@@ -13,6 +13,7 @@
 	import { rooms } from '#lib/rooms.svelte.js';
 	import { household } from '#lib/household.svelte.js';
 	import { displayPages } from '#lib/built.js';
+	import { FIXED_PAGES } from '#lib/display.js';
 	import QrCode from '#lib/components/QrCode.svelte';
 	import DisplayNew from '#lib/components/DisplayNew.svelte';
 	import { becomeDisplay, leftOf, ranOut, spoken, type PairState } from '#lib/pairing.js';
@@ -102,9 +103,7 @@
 	let making = $state(false);
 	let makeTrouble = $state<string | null>(null);
 	const choices = $derived([
-		{ key: 'home', label: 'Home' },
-		{ key: 'scenes', label: 'Scenes' },
-		{ key: 'alerts', label: 'Alerts' },
+		...FIXED_PAGES.map(({ key, label }) => ({ key, label })),
 		...rooms.list.map((r) => ({ key: `room:${r.id}`, label: r.name })),
 		...displayPages(household.doc).map((p) => ({ key: `page:${p.id}`, label: p.name }))
 	]);

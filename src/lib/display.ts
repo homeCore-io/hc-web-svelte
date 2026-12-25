@@ -62,6 +62,21 @@ export interface Tab {
 	href: string;
 }
 
+/**
+ * The app's own pages a display can be given, before the rooms and the
+ * house's pages: Home, the cameras, and the views across every room.
+ */
+export const FIXED_PAGES: Tab[] = [
+	{ key: 'home', label: 'Home', href: '/' },
+	{ key: 'cameras', label: 'Cameras', href: '/cameras' },
+	{ key: 'scenes', label: 'Scenes', href: '/scenes' },
+	{ key: 'alerts', label: 'Alerts', href: '/alerts' },
+	{ key: 'lights', label: 'Lights', href: '/everywhere/lights' },
+	{ key: 'climate', label: 'Climate', href: '/everywhere/climate' },
+	{ key: 'security', label: 'Security', href: '/everywhere/security' },
+	{ key: 'media', label: 'Media', href: '/everywhere/media' }
+];
+
 /** What a display may show, in order: what the admin chose that still exists, else Home. */
 export function tabsFor(
 	doc: DisplayDoc | undefined,
@@ -72,9 +87,8 @@ export function tabsFor(
 	const out: Tab[] = [];
 	for (const key of doc?.pages ?? []) {
 		if (out.some((t) => t.key === key)) continue;
-		if (key === 'home') out.push({ key, label: 'Home', href: '/' });
-		else if (key === 'scenes') out.push({ key, label: 'Scenes', href: '/scenes' });
-		else if (key === 'alerts') out.push({ key, label: 'Alerts', href: '/alerts' });
+		const fixed = FIXED_PAGES.find((f) => f.key === key);
+		if (fixed) out.push(fixed);
 		else if (key.startsWith('room:')) {
 			const room = rooms.find((r) => r.id === key.slice(5));
 			if (room) out.push({ key, label: room.name, href: `/rooms/${room.id}` });

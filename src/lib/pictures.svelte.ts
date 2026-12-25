@@ -1,3 +1,4 @@
+import { bare } from '#lib/bare.js';
 /**
  * The pictures library in the app (design 15): what this person may see,
  * adding one with its smaller copies, naming and sharing it, and deleting it.
@@ -181,7 +182,7 @@ class Pictures {
 	}
 
 	async remove(p: Picture): Promise<string | null> {
-		const res = await fetch(p.url, { method: 'DELETE' }).catch(() => null);
+		const res = await fetch(p.url, bare('DELETE')).catch(() => null);
 		if (!res?.ok) {
 			const body = (await res?.json().catch(() => ({}))) as { error?: string } | undefined;
 			return body?.error ?? 'It couldn’t be deleted.';

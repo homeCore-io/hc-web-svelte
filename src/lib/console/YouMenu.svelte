@@ -107,8 +107,8 @@
 
 	async function signOut() {
 		close();
+		// It loads the sign-in page itself, afresh.
 		await session.signOut();
-		void goto('/login');
 	}
 </script>
 

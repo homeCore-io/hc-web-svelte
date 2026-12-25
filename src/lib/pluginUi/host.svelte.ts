@@ -3,6 +3,7 @@
  * its plugin's devices, live; commands and its actions; its settings; the
  * app's confirm and navigation; and the app's look. Scoped to the one plugin.
  */
+import { bare } from '#lib/bare.js';
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
 import { devices } from '../devices.svelte.js';
@@ -250,7 +251,7 @@ export function createHost(pluginId: string): Host {
 			},
 			async remove(key) {
 				try {
-					const r = await fetch(storeUrl(pluginId, key), { method: 'DELETE' });
+					const r = await fetch(storeUrl(pluginId, key), bare('DELETE'));
 					return r.ok ? { ok: true, data: undefined } : fail(`${r.status}`);
 				} catch {
 					return fail('The app is not answering.');

@@ -3,6 +3,7 @@
  * PINs and API keys; and, after removing someone, the UI server's own
  * document for them.
  */
+import { bare } from '#lib/bare.js';
 import type { ApiKey, Person, RoleInfo } from './people.js';
 
 export type Answer<T> =
@@ -69,9 +70,7 @@ export const clearPin = (id: string) => call<null>('DELETE', `${user(id)}/pin`);
 export async function removePerson(id: string): Promise<Answer<{ removed: boolean }>> {
 	const gone = await call<null>('DELETE', user(id));
 	if (!gone.ok) return gone;
-	const res = await fetch(`/ui/people/${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(
-		() => null
-	);
+	const res = await fetch(`/ui/people/${encodeURIComponent(id)}`, bare('DELETE')).catch(() => null);
 	if (!res?.ok)
 		return {
 			ok: false,

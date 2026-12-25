@@ -18,7 +18,17 @@
 	import { session } from '#lib/me.svelte.js';
 	import { core } from '#lib/core.svelte.js';
 	import { houseUnits } from '#lib/houseUnits.svelte.js';
-	import type { TemperatureUnit } from '#lib/units.js';
+	import { units, withHouseClock, type Clock, type TemperatureUnit } from '#lib/units.js';
+	import SettingsPage from '#lib/components/SettingsPage.svelte';
+	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+	import Info from '@lucide/svelte/icons/info';
+	import Minus from '@lucide/svelte/icons/minus';
+	import Plus from '@lucide/svelte/icons/plus';
+	import ScrollText from '@lucide/svelte/icons/scroll-text';
+	import Activity from '@lucide/svelte/icons/activity';
+	import ClipboardList from '@lucide/svelte/icons/clipboard-list';
+	import Stethoscope from '@lucide/svelte/icons/stethoscope';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import { clock } from '#lib/clock.svelte.js';
 	import { devices } from '#lib/devices.svelte.js';
 	import { rooms } from '#lib/rooms.svelte.js';
@@ -35,6 +45,10 @@
 	import { houseDevices } from '#lib/inventory.js';
 	import {
 		PRESETS,
+		HISTORY_STEPS,
+		historyStep,
+		memoryTrend,
+		sparkPoints,
 		directiveOf,
 		keptOf,
 		pluginHealth,
@@ -43,7 +57,7 @@
 		type PluginHealth,
 		type Preset
 	} from '#lib/system.js';
-	import { loadConfig } from '#lib/config.js';
+	import { loadConfig, putConfig } from '#lib/config.js';
 	import {
 		keepLevel,
 		loadLevel,
@@ -142,81 +156,114 @@
 		return today ? `since ${timeOf(d)} today` : `since ${dateOf(d)}`;
 	};
 
-	interface Tile {
+	// Diagnostics (`GET /diagnostics`) came in core 0.1.133, for admins.
+	const diagnosable = $derived(session.isAdmin && core.since('0.1.133'));
+
+	interface Stat {
 		label: string;
 		value: string;
 		detail: string;
 		href?: string;
 		bad?: boolean;
+		/** The memory notes as a line under the value. */
+		spark?: string;
 	}
-	// Diagnostics (`GET /diagnostics`) came in core 0.1.133, for admins.
-	const diagnosable = $derived(session.isAdmin && core.since('0.1.133'));
-
-	const tiles = $derived.by((): Tile[] => {
+	const stats = $derived.by((): Stat[] => {
 		if (!status) return [];
 		const due = backupDue(status.last_backup_at, clock.now);
+		const pluginsBad = !!plugins && (plugins.running < plugins.all || plugins.trouble > 0);
+		const memory = status.memory_bytes;
 		return [
-			{
-				label: 'homeCore',
-				value: 'Running',
-				detail: `${since(status.started_at)} · up ${uptime(status.uptime_seconds)}`
-			},
 			{
 				label: 'Plugins',
 				value: plugins
 					? `${plugins.running} of ${plugins.all} running`
 					: `${status.plugins_active} running`,
-				detail: plugins ? pluginHealthLine(plugins) : '',
+				detail: plugins ? pluginHealthLine(plugins) || 'All well' : '',
 				href: '/settings/plugins',
-				bad: !!plugins && (plugins.running < plugins.all || plugins.trouble > 0)
+				bad: pluginsBad
 			},
-			// Something needs a look: everything homeCore finds wrong, in one place.
-			...(diagnosable && plugins && (plugins.running < plugins.all || plugins.trouble > 0)
-				? [
-						{
-							label: 'Diagnostics',
-							value: 'What’s wrong',
-							detail: 'Plugins, the broker, commands and rules, in one place',
-							href: '/settings/system/diagnostics',
-							bad: true
-						}
-					]
-				: []),
 			{
 				label: 'Devices',
 				value: String(devices.loaded ? deviceList.length : status.devices_total),
-				detail: offline ? `${offline} offline` : 'none offline',
-				href: '/settings/devices'
+				detail: offline ? `${offline} offline` : 'None offline',
+				href: '/settings/devices',
+				bad: offline > 0
 			},
 			{
 				label: 'Alerts',
 				value: String(alerts.list.length),
-				detail: alerts.list.length ? 'need a look' : 'none now',
+				detail: alerts.list.length ? 'Need a look' : 'None now',
 				href: '/alerts',
 				bad: alerts.list.length > 0
 			},
+			...(typeof memory === 'number'
+				? [
+						{
+							label: 'Memory',
+							value: size(memory),
+							detail: memoryTrend(status.memory_history),
+							spark: sparkPoints(
+								(status.memory_history ?? []).map((m) => m.bytes),
+								120,
+								24
+							)
+						}
+					]
+				: []),
 			{
 				label: 'Last backup',
 				value: status.last_backup_at ? daysAgo(status.last_backup_at, clock.now) : 'None recorded',
 				detail: due ? 'Back up now' : fullDateOf(status.last_backup_at!),
 				href: '/settings/data',
 				bad: due
-			},
-			{
-				label: 'Storage',
-				value: size(status.history_db_bytes + status.state_db_bytes),
-				detail: `history ${size(status.history_db_bytes)}${
-					status.history_retention_days === undefined
-						? ''
-						: `, ${keptText(status.history_retention_days) ?? 'all'} kept`
-				} · everything else ${size(status.state_db_bytes)}`,
-				href:
-					status.history_retention_days === undefined
-						? undefined
-						: '/settings/configuration?s=storage'
 			}
 		];
 	});
+	const facts = $derived(
+		status
+			? `homeCore ${status.version} · this app ${__APP_VERSION__} · up ${uptime(status.uptime_seconds)}, ${since(status.started_at)} · time zone ${status.timezone}`
+			: undefined
+	);
+
+	// ---- the household's clock: how times are written until a person picks their own ----
+	const clockChoices: { value: Clock | undefined; label: string }[] = [
+		{ value: undefined, label: 'Each browser’s' },
+		{ value: '12h', label: '12 hour' },
+		{ value: '24h', label: '24 hour' }
+	];
+	const houseClock = $derived(household.doc.units?.clock);
+	const mayContent = $derived(session.can('content:write'));
+	const contentWhy = 'Needs permission to change the house’s content';
+	const pickClock = (c: Clock | undefined) => household.change((d) => withHouseClock(d, c));
+	const tempSample = $derived(
+		(houseUnits.temperature ?? units().temperature) === 'F' ? '68 °F' : '20 °C'
+	);
+
+	// ---- how long history is kept: homecore.toml's storage.history_retention_days ----
+	let historyPick = $state<number | null>(null);
+	let historySaved = $state<number | null>(null);
+	let historyNote = $state<string | null>(null);
+	let historyBusy = $state(false);
+	const historyNow = $derived(historySaved ?? status?.history_retention_days ?? 30);
+	const historyDays = $derived(historyPick ?? historyNow);
+	const historyText = (days: number) => keptText(days) ?? 'All of it';
+	function nudgeHistory(by: 1 | -1) {
+		historyNote = null;
+		const next = historyStep(historyDays, by);
+		historyPick = next === historyNow ? null : next;
+	}
+	async function saveHistory() {
+		if (historyPick === null) return;
+		historyBusy = true;
+		const err = await putConfig({ patch: { storage: { history_retention_days: historyPick } } });
+		historyBusy = false;
+		if (err) return void (historyNote = err);
+		historySaved = historyPick;
+		historyPick = null;
+		historyNote = 'Saved. homeCore reads it when it starts: restart it for this to take effect.';
+	}
+	const stored = $derived(status ? status.history_db_bytes + status.state_db_bytes : 0);
 
 	// ---- the log level ----
 	const reading = $derived(level === null ? null : readLevel(level));
@@ -335,492 +382,570 @@
 	<p class="quiet">
 		{notAdmin('The system is for the house’s admins.', 'manage the system')}
 	</p>
-{:else if failed}
-	<p class="note bad" role="alert">{failed}</p>
-{:else if !status}
-	<p class="quiet">Loading…</p>
 {:else}
-	<div class="page">
-		<div class="tools">
-			<a class="plain" href="/settings/logs?from=system">Logs</a>
-			<a class="plain" href="/settings/events?from=system">Events</a>
-			<a class="plain" href="/settings/audit?from=system">Audit</a>
-			{#if diagnosable}<a class="plain" href="/settings/system/diagnostics">Diagnostics</a>{/if}
-			<span class="grow"></span>
-			<button class="plain" onclick={restartNow} disabled={restarting === 'Restarting…'}
-				>Restart homeCore…</button
-			>
-		</div>
-		{#if restarting}<p class="lit" role="status">{restarting}</p>{/if}
+	<SettingsPage
+		title="System"
+		state={status ? { kind: 'good', word: 'Running' } : undefined}
+		{facts}
+	>
+		{#snippet actions()}
+			{#if diagnosable}<a class="hc-btn" href="/settings/system/diagnostics">Diagnostics</a>{/if}
+			<a class="hc-btn" href={RELEASE_NOTES} target="_blank" rel="noreferrer">Release notes</a>
+		{/snippet}
 
-		<div class="tiles">
-			{#each tiles as t (t.label)}
-				<svelte:element this={t.href ? 'a' : 'div'} href={t.href} class="tile" class:bad={t.bad}>
-					<span class="label">{t.label}</span>
-					<span class="value">{t.value}</span>
-					<span class="detail">{t.detail}</span>
-				</svelte:element>
-			{/each}
-		</div>
-
-		<section class="card">
-			<div class="head">
-				<h2>How much homeCore writes to its log</h2>
-				<a href="/settings/logs?from=system">Open the live log</a>
+		{#if failed}
+			<div class="hc-notice bad" role="alert">
+				<TriangleAlert size={18} aria-hidden="true" />
+				<span class="hc-notice-text">{failed}</span>
 			</div>
-			{#if levelMissing}
-				<p class="sub">This homeCore can’t change its log level while running.</p>
-			{:else if reading}
-				<div class="seg" role="radiogroup" aria-label="Log detail">
-					{#each PRESETS as p (p.id)}
-						<button role="radio" aria-checked={reading.preset === p.id} onclick={() => pick(p.id)}
-							>{p.label}</button
-						>
-					{/each}
-					<button
-						role="radio"
-						aria-checked={reading.preset === null}
-						onclick={() => ((editing = true), (text = level ?? ''))}>Custom</button
-					>
+		{:else if !status}
+			<p class="quiet">Loading…</p>
+		{:else}
+			{#if restarting}
+				<div class="hc-notice" role="status">
+					<Info size={18} aria-hidden="true" />
+					<span class="hc-notice-text">{restarting}</span>
 				</div>
-				<p class="sub">
-					{reading.preset
-						? PRESETS.find((p) => p.id === reading.preset)!.what
-						: `Set by hand${reading.level ? `, at ${reading.level} for everything else` : ''}.`}
-					{reading.note ?? ''}
-				</p>
-				<label class="keep"
-					><input type="checkbox" bind:checked={keep} /> Keep it after a restart</label
-				>
-				<p class="sub">
-					Exactly: <code>{level}</code>
-					{#if !editing}· <button
-							class="link"
-							onclick={() => ((editing = true), (text = level ?? ''))}>edit as text</button
-						>{/if}
-				</p>
-				{#if editing}
-					<form
-						class="inline"
-						onsubmit={(e) => {
-							e.preventDefault();
-							void choose(text.trim(), readLevel(text).preset ? readLevel(text).level : null);
-						}}
-					>
-						<input
-							bind:value={text}
-							aria-label="Log filter"
-							spellcheck="false"
-							autocomplete="off"
-						/>
-						<button class="go" type="submit">Set</button>
-						<button type="button" class="plain" onclick={() => (editing = false)}>Cancel</button>
-					</form>
-					<p class="sub">
-						A filter like <code>info,hc_core=debug</code>. Keep
-						<code>rumqttc::state=info,rumqttd=info</code> in it, or the broker says a lot.
-					</p>
-				{/if}
-				{#if levelNote}<p class="sub" role="status">{levelNote}</p>{/if}
 			{/if}
-		</section>
 
-		<section class="card" id="units">
-			<h2>Units and region</h2>
-			<div class="seg" role="radiogroup" aria-label="The household's temperature unit">
-				{#each houseChoices as c (c.label)}
-					<button
-						role="radio"
-						aria-checked={houseUnits.temperature === c.value}
-						disabled={!session.isAdmin}
-						onclick={() => void pickHouseUnit(c.value)}>{c.label}</button
+			<div class="hc-stats">
+				{#each stats as t (t.label)}
+					<svelte:element
+						this={t.href ? 'a' : 'div'}
+						href={t.href}
+						class="hc-stat"
+						class:bad={t.bad}
 					>
+						<span class="hc-eyebrow">{t.label}</span>
+						<span class="hc-stat-value">{t.value}</span>
+						{#if t.spark}
+							<svg class="spark" viewBox="0 0 120 24" preserveAspectRatio="none" aria-hidden="true"
+								><polyline points={t.spark} /></svg
+							>
+						{/if}
+						<span class="hc-small">{t.detail}</span>
+					</svelte:element>
 				{/each}
 			</div>
-			<p class="sub">
-				Temperatures for everyone who hasn't picked their own, and in notifications and alert
-				messages. Each browser's goes by the language that browser is set to, so English (US) reads
-				°F, and notifications then use °C. homeCore keeps every reading in °C either way. Time zone <strong
-					>{status.timezone}</strong
-				>.
-			</p>
-			{#if unitNote}<p class="sub" role="status">{unitNote}</p>{/if}
-			<label class="wxfrom"
-				>Weather on Home: current conditions from
-				<select
-					value={nowSource}
-					disabled={!session.can('content:write')}
-					onchange={(e) => void pickNow(e.currentTarget.value as NowSource)}
-				>
-					{#each nowChoices as c (c.value)}<option value={c.value}>{c.label}</option>{/each}
-				</select>
-			</label>
-			<p class="sub">
-				The temperature and humidity Home shows now. The forecast always comes from the weather
-				service. Automatic is the house's own weather station while it reports, else the service.
-			</p>
-		</section>
 
-		{#if connections}
-			<section class="card connected">
-				<h2>Connected now</h2>
-				<p class="sub">
-					Screens following the house live (each tab of the app, each display) and anyone reading
-					the log.
-				</p>
-				{#if connections.length === 0}<p class="sub">Nobody.</p>{/if}
-				<!-- The same person, place and browser said once, with how many (#88). -->
-				<ul class="conns">
-					{#each sameAs(connections) as g (g.key)}
-						<li>
-							<strong>{g.user}</strong>
-							<span class="sub"
-								>{g.where} · {g.browser}{g.count > 1 ? ` × ${g.count}` : ''} · since {momentOf(
-									g.since,
-									Date.now(),
-									true
-								)}</span
-							>
-						</li>
-					{/each}
-				</ul>
-			</section>
-		{/if}
+			{#if coreNew || appNew}
+				<div class="hc-notice" role="status">
+					<Info size={18} aria-hidden="true" />
+					<span class="hc-notice-text">
+						{#if coreNew}homeCore <span class="mono">{coreNew.version}</span> is out.{/if}
+						{#if appNew}This app <span class="mono">{appNew.version}</span> is out.{/if}
+						<span class="hc-small">Updating is done where homeCore runs, not from here.</span>
+					</span>
+					{#if coreNew}<a class="hc-btn small" href={coreNew.url} target="_blank" rel="noreferrer"
+							>What’s new in homeCore</a
+						>{/if}
+					{#if appNew}<a class="hc-btn small" href={appNew.url} target="_blank" rel="noreferrer"
+							>What’s new in the app</a
+						>{/if}
+				</div>
+			{/if}
 
-		<section class="card row">
-			<span>homeCore <strong class="mono">{status.version}</strong></span>
-			<span>this app <strong class="mono">{appVersion}</strong></span>
-			{#each extra as [k, v] (k)}<span>{k} <strong class="mono">{v}</strong></span>{/each}
-			<span>time zone <strong>{status.timezone}</strong></span>
-			<span class="grow"></span>
-			<a href={RELEASE_NOTES} target="_blank" rel="noreferrer">Release notes</a>
-		</section>
-		{#if coreNew || appNew}
-			<p class="banner info" role="status">
-				{#if coreNew}<span
-						>homeCore <strong class="mono">{coreNew.version}</strong> is out:
-						<a href={coreNew.url} target="_blank" rel="noreferrer">what’s new</a>.</span
-					>{/if}
-				{#if appNew}<span
-						>This app <strong class="mono">{appNew.version}</strong> is out:
-						<a href={appNew.url} target="_blank" rel="noreferrer">what’s new</a>.</span
-					>{/if}
-				<span class="sub">Updating is done where homeCore runs, not from here.</span>
-			</p>
-		{/if}
-		{#if firmware.length}
-			<section class="fw">
-				<h2 class="section-label">Device firmware</h2>
-				<ul>
-					{#each firmware as d (d.device_id)}
-						{@const a = d.attributes}
-						<li>
-							<span class="text">
-								<a href={deviceHref(d.device_id, page.url)}>{displayName(d)}</a>
-								<span class="sub mono"
-									>{d.sw_version ?? '?'} → {a.firmware_latest}{a.firmware_status === 'installing'
-										? ' · installing…'
-										: a.firmware_status === 'failed'
-											? ' · the last try failed'
-											: ''}</span
+			<section class="hc-panel">
+				<div class="hc-panel-head">
+					<h2>How much homeCore writes to its log</h2>
+					<a class="hc-btn small quiet" href="/settings/logs?from=system">Open the live log</a>
+				</div>
+				<div class="hc-panel-body stack">
+					{#if levelMissing}
+						<p class="hc-small">This homeCore can’t change its log level while running.</p>
+					{:else if reading}
+						<div class="levels" role="radiogroup" aria-label="Log detail">
+							{#each PRESETS as p (p.id)}
+								<button
+									type="button"
+									class="hc-choice"
+									class:on={reading.preset === p.id}
+									role="radio"
+									aria-checked={reading.preset === p.id}
+									onclick={() => pick(p.id)}
 								>
-							</span>
+									<strong>{p.label}</strong>
+									<span class="hc-small">{p.what}</span>
+								</button>
+							{/each}
 							<button
-								class="go"
-								disabled={a.firmware_status === 'installing'}
-								onclick={() => installFirmware(d)}>Update…</button
+								type="button"
+								class="hc-choice"
+								class:on={reading.preset === null}
+								role="radio"
+								aria-checked={reading.preset === null}
+								onclick={() => ((editing = true), (text = level ?? ''))}
 							>
-							<button class="plain" onclick={() => skipFirmware(d)}>Skip {a.firmware_latest}</button
+								<strong>Custom</strong>
+								<span class="hc-small"
+									>{reading.preset === null
+										? `Set by hand${reading.level ? `, at ${reading.level} for everything else` : ''}.`
+										: 'Module by module, as a filter.'}</span
+								>
+							</button>
+						</div>
+						{#if reading.note}<p class="hc-small">{reading.note}</p>{/if}
+						<label class="keep">
+							<input type="checkbox" class="hc-switch" bind:checked={keep} />
+							<span
+								><strong>Keep it after a restart</strong>
+								<span class="hc-small">Otherwise it goes back to what homecore.toml says.</span
+								></span
 							>
-						</li>
-					{/each}
+						</label>
+						<p class="hc-small">
+							Exactly: <code>{level}</code>
+						</p>
+						{#if editing}
+							<form
+								class="inline"
+								onsubmit={(e) => {
+									e.preventDefault();
+									void choose(text.trim(), readLevel(text).preset ? readLevel(text).level : null);
+								}}
+							>
+								<input
+									class="hc-input"
+									bind:value={text}
+									aria-label="Log filter"
+									spellcheck="false"
+									autocomplete="off"
+								/>
+								<button class="hc-btn go" type="submit">Set</button>
+								<button type="button" class="hc-btn quiet" onclick={() => (editing = false)}
+									>Cancel</button
+								>
+							</form>
+							<p class="hc-small">
+								A filter like <code>info,hc_core=debug</code>. Keep
+								<code>rumqttc::state=info,rumqttd=info</code> in it, or the broker says a lot.
+							</p>
+						{/if}
+						{#if levelNote}<p class="hc-small" role="status">{levelNote}</p>{/if}
+					{/if}
+				</div>
+			</section>
+
+			<section class="hc-panel" id="units">
+				<div class="hc-panel-head"><h2>Units and region</h2></div>
+				<div class="choice-row">
+					<div class="what">
+						<strong>Temperature</strong>
+						<span class="hc-small"
+							>For everyone who hasn’t picked their own, and in notifications and alert messages.
+							homeCore keeps every reading in °C either way.</span
+						>
+					</div>
+					<div class="hc-seg" role="radiogroup" aria-label="The household's temperature unit">
+						{#each houseChoices as c (c.label)}
+							<button
+								type="button"
+								role="radio"
+								aria-checked={houseUnits.temperature === c.value}
+								onclick={() => void pickHouseUnit(c.value)}>{c.label}</button
+							>
+						{/each}
+					</div>
+					<span class="sample">{tempSample}</span>
+				</div>
+				{#if unitNote}<p class="hc-small pad" role="status">{unitNote}</p>{/if}
+				<div class="choice-row">
+					<div class="what">
+						<strong>Clock</strong>
+						<span class="hc-small"
+							>How times are written for everyone who hasn’t picked their own.</span
+						>
+					</div>
+					<div class="hc-seg" role="radiogroup" aria-label="The household's clock">
+						{#each clockChoices as c (c.label)}
+							<button
+								type="button"
+								role="radio"
+								aria-checked={houseClock === c.value}
+								disabled={!mayContent}
+								title={mayContent ? undefined : contentWhy}
+								onclick={() => void pickClock(c.value)}>{c.label}</button
+							>
+						{/each}
+					</div>
+					<span class="sample">{timeOf(new Date(clock.now))}</span>
+				</div>
+				<div class="choice-row">
+					<div class="what">
+						<strong>Weather on Home</strong>
+						<span class="hc-small"
+							>Where the temperature and humidity Home shows now come from. The forecast is always
+							the weather service’s. Automatic is the house’s own weather station while it reports,
+							else the service.</span
+						>
+					</div>
+					{#if nowChoices.length <= 4}
+						<div class="hc-seg" role="radiogroup" aria-label="Weather on Home">
+							{#each nowChoices as c (c.value)}
+								<button
+									type="button"
+									role="radio"
+									aria-checked={nowSource === c.value}
+									disabled={!mayContent}
+									title={mayContent ? undefined : contentWhy}
+									onclick={() => void pickNow(c.value as NowSource)}>{c.label}</button
+								>
+							{/each}
+						</div>
+					{:else}
+						<select
+							class="hc-select"
+							aria-label="Weather on Home"
+							value={nowSource}
+							disabled={!mayContent}
+							title={mayContent ? undefined : contentWhy}
+							onchange={(e) => void pickNow(e.currentTarget.value as NowSource)}
+						>
+							{#each nowChoices as c (c.value)}<option value={c.value}>{c.label}</option>{/each}
+						</select>
+					{/if}
+					<span class="sample"></span>
+				</div>
+				<div class="choice-row">
+					<div class="what">
+						<strong>Time zone</strong>
+						<span class="hc-small">Set where homeCore runs.</span>
+					</div>
+					<span class="zone">{status.timezone}</span>
+					<span class="sample"></span>
+				</div>
+			</section>
+
+			{#if connections}
+				{@const groups = sameAs(connections)}
+				<section class="hc-panel">
+					<div class="hc-panel-head">
+						<h2>Connected now</h2>
+						<span class="hc-small"
+							>Screens following the house live, and anyone reading the log</span
+						>
+					</div>
+					{#if groups.length === 0}
+						<div class="hc-empty">
+							<strong>Nobody</strong>
+							No screen is following the house right now.
+						</div>
+					{:else}
+						<!-- The same person, place and browser said once, with how many (#88). -->
+						<table class="stacks hc-data">
+							<thead>
+								<tr><th>Who</th><th>What</th><th>From</th><th class="end">Since</th></tr>
+							</thead>
+							<tbody>
+								{#each groups as g (g.key)}
+									<tr>
+										<td>{g.user}</td>
+										<td data-label="What"
+											>{g.where === 'the log' ? 'Reading the log' : 'The house'}{g.count > 1
+												? `, ${g.count} tabs`
+												: ''}</td
+										>
+										<td data-label="From">{g.browser}</td>
+										<td data-label="Since" class="end num">{momentOf(g.since, Date.now(), true)}</td
+										>
+									</tr>
+								{/each}
+							</tbody>
+						</table>
+					{/if}
+				</section>
+			{/if}
+
+			{#if extra.length}
+				<section class="hc-panel">
+					<div class="hc-panel-head"><h2>Also running</h2></div>
+					<dl class="hc-kv">
+						{#each extra as [k, v] (k)}
+							<dt>{k}</dt>
+							<dd class="mono">{v}</dd>
+						{/each}
+					</dl>
+				</section>
+			{/if}
+
+			{#if firmware.length}
+				<section class="hc-panel">
+					<div class="hc-panel-head"><h2>Device firmware</h2></div>
+					<ul class="hc-list">
+						{#each firmware as d (d.device_id)}
+							{@const a = d.attributes}
+							<li class="hc-item">
+								<span class="hc-item-body">
+									<a href={deviceHref(d.device_id, page.url)}>{displayName(d)}</a>
+									<span class="hc-small mono"
+										>{d.sw_version ?? 'unknown'} to {a.firmware_latest}{a.firmware_status ===
+										'installing'
+											? ' · installing…'
+											: a.firmware_status === 'failed'
+												? ' · the last try failed'
+												: ''}</span
+									>
+								</span>
+								<button
+									class="hc-btn go small"
+									disabled={a.firmware_status === 'installing'}
+									onclick={() => installFirmware(d)}>Update</button
+								>
+								<button class="hc-btn small" onclick={() => skipFirmware(d)}
+									>Skip {a.firmware_latest}</button
+								>
+							</li>
+						{/each}
+					</ul>
+					{#if fwNote}<p class="hc-small pad" role="status">{fwNote}</p>{/if}
+				</section>
+			{/if}
+
+			<div class="pair">
+				<section class="hc-panel">
+					<div class="hc-panel-head"><h2>Look into it</h2></div>
+					<ul class="hc-list">
+						{#each [{ href: '/settings/logs?from=system', label: 'Logs', what: 'Live, from homeCore and its plugins', icon: ScrollText, show: true }, { href: '/settings/events?from=system', label: 'Events', what: 'Everything the house reports', icon: Activity, show: true }, { href: '/settings/audit?from=system', label: 'Audit', what: 'Who changed what, and when', icon: ClipboardList, show: true }, { href: '/settings/system/diagnostics', label: 'Diagnostics', what: 'Plugins, the broker, commands and automations, in one place', icon: Stethoscope, show: diagnosable }].filter((l) => l.show) as l (l.href)}
+							<li>
+								<a class="hc-item look" href={l.href}>
+									<span class="hc-item-icon"><l.icon size={17} aria-hidden="true" /></span>
+									<span class="hc-item-body">{l.label}<span class="hc-small">{l.what}</span></span>
+									<ChevronRight size={16} aria-hidden="true" />
+								</a>
+							</li>
+						{/each}
+					</ul>
+				</section>
+
+				<section class="hc-panel">
+					<div class="hc-panel-head"><h2>Storage</h2></div>
+					<div class="hc-panel-body stack">
+						<span class="hc-stat-value">{size(stored)}</span>
+						<div class="bar" aria-hidden="true">
+							<span style:width={`${stored ? (status.history_db_bytes / stored) * 100 : 0}%`}
+							></span>
+						</div>
+						<p class="hc-small">
+							History {size(status.history_db_bytes)}{status.history_retention_days === undefined
+								? ''
+								: `, ${keptText(status.history_retention_days) ?? 'all of it'} kept`} · the rest {size(
+								status.state_db_bytes
+							)}
+						</p>
+						{#if status.history_retention_days !== undefined}
+							<div class="keepfor">
+								<strong>Keep history for</strong>
+								<span class="hc-stepper">
+									<button
+										type="button"
+										aria-label="Keep less history"
+										disabled={historyDays === HISTORY_STEPS[0]}
+										onclick={() => nudgeHistory(-1)}><Minus size={16} /></button
+									>
+									<span>{historyText(historyDays)}</span>
+									<button
+										type="button"
+										aria-label="Keep more history"
+										disabled={historyDays === 0}
+										onclick={() => nudgeHistory(1)}><Plus size={16} /></button
+									>
+								</span>
+								{#if historyPick !== null}
+									<button
+										type="button"
+										class="hc-btn go small"
+										disabled={historyBusy}
+										onclick={saveHistory}>Save</button
+									>
+									<button
+										type="button"
+										class="hc-btn quiet small"
+										onclick={() => (historyPick = null)}>Cancel</button
+									>
+								{/if}
+							</div>
+							{#if historyPick !== null && historyPick !== 0 && (historyNow === 0 || historyPick < historyNow)}
+								<p class="hc-small">Older history is deleted once homeCore restarts.</p>
+							{/if}
+							{#if historyNote}<p class="hc-small" role="status">{historyNote}</p>{/if}
+						{/if}
+					</div>
+				</section>
+			</div>
+
+			<section class="hc-panel">
+				<div class="hc-panel-head"><h2>Upkeep</h2></div>
+				<ul class="hc-list">
+					<li class="hc-item">
+						<span class="hc-item-body"
+							>Restart homeCore<span class="hc-small"
+								>Every screen disconnects and automations pause until it’s back.</span
+							></span
+						>
+						<button
+							class="hc-btn danger"
+							onclick={restartNow}
+							disabled={restarting === 'Restarting…'}>Restart</button
+						>
+					</li>
 				</ul>
-				{#if fwNote}<p class="sub" role="status">{fwNote}</p>{/if}
 			</section>
 		{/if}
-	</div>
+	</SettingsPage>
 {/if}
 
 <style>
-	.fw ul {
-		list-style: none;
+	.quiet {
 		margin: 0;
-		padding: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 8px;
+		color: var(--ink-muted);
 	}
-	.fw li {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 10px;
-		align-items: center;
-		padding: 10px 12px;
-		border: 1px solid var(--card-line);
-		border-radius: var(--radius);
-		background: var(--surface);
+	.mono {
+		font-family: var(--font-mono);
+		font-size: 0.92em;
 	}
-	.fw .text {
-		flex: 1 1 200px;
-		display: flex;
-		flex-direction: column;
-	}
-	.page {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-4);
-	}
-	.tools {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-2);
-		align-items: center;
-	}
-	.grow {
-		flex: 1;
-	}
-	.tiles {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
-		gap: var(--space-3);
-	}
-	@media (min-width: 900px) {
-		.tiles {
-			grid-template-columns: repeat(3, minmax(0, 1fr));
-		}
-	}
-	.tile {
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
-		padding: 16px 18px;
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--card-line);
-		color: var(--ink);
+	a.hc-stat {
+		color: inherit;
 		text-decoration: none;
 	}
-	.tile.bad {
-		background: var(--alert-bg);
-		border-color: var(--alert-line);
+	a.hc-stat:hover {
+		border-color: var(--line-strong);
 	}
-	.tile.bad .value {
-		color: var(--alert);
+	.spark {
+		width: 100%;
+		max-width: 160px;
+		height: 24px;
 	}
-	.label {
-		font-size: 12px;
-		font-weight: 600;
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-		color: var(--ink-muted);
+	.spark polyline {
+		fill: none;
+		stroke: var(--state-info);
+		stroke-width: 1.5;
+		vector-effect: non-scaling-stroke;
 	}
-	.value {
-		font-size: 22px;
-		font-weight: 700;
-	}
-	.detail,
-	.wxfrom {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 8px;
-		font-size: 14px;
-	}
-	.wxfrom select {
-		height: 36px;
-		padding: 0 8px;
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
-	}
-	.sub {
-		font-size: 13px;
-		color: var(--ink-muted);
-		margin: 0;
-		line-height: 1.45;
-	}
-	.card {
+	.stack {
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-2);
-		padding: var(--space-4);
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--card-line);
-	}
-	.card.row {
-		flex-direction: row;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-2) var(--space-5);
-		color: var(--ink-muted);
-	}
-	.card.row strong {
-		color: var(--ink);
-	}
-	.head {
-		display: flex;
-		align-items: center;
 		gap: var(--space-3);
 	}
-	.head h2 {
-		flex: 1;
+	.stack p {
 		margin: 0;
-		font-size: 16px;
 	}
-	a {
-		color: var(--accent);
-		font-weight: 600;
+	.pad {
+		margin: 0;
+		padding: 0 var(--space-4) var(--space-3);
 	}
-	.seg {
-		align-self: flex-start;
-		display: flex;
-		flex-wrap: wrap;
-		gap: 4px;
-		padding: 4px;
-		border-radius: 22px;
-		background: var(--surface-2);
+	.levels {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+		gap: var(--space-3);
 	}
-	.seg button {
-		height: 36px;
-		padding: 0 16px;
-		border: none;
-		border-radius: 18px;
-		background: none;
-		font-weight: 600;
-		color: var(--ink-muted);
-	}
-	/* On a phone the four fit in one row, each its share, rather than wrapping inside the pill. */
-	@media (max-width: 480px) {
-		.seg {
-			align-self: stretch;
-			flex-wrap: nowrap;
-		}
-		.seg button {
-			flex: 1 1 0;
-			min-width: 0;
-			padding: 0 6px;
-		}
-	}
-	.seg button[aria-checked='true'] {
-		background: var(--surface);
-		color: var(--ink);
-		box-shadow: var(--shadow);
+	.levels .hc-choice {
+		cursor: pointer;
 	}
 	.keep {
 		display: flex;
 		align-items: center;
-		gap: 8px;
-		font-size: 14px;
+		gap: var(--space-3);
 	}
-	code,
-	.mono {
-		font-family: var(--font-num);
-		font-size: 13px;
-		color: var(--ink);
-		overflow-wrap: anywhere;
-	}
-	.link {
-		border: none;
-		background: none;
-		padding: 0;
-		color: var(--accent);
-		font-weight: 600;
-		font-size: 13px;
+	.keep > span {
+		display: flex;
+		flex-direction: column;
+		font-size: var(--text-body);
 	}
 	.inline {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	.inline input {
-		flex: 1 1 260px;
-		min-height: 40px;
-		padding: 0 12px;
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		background: var(--sheet);
-		font-family: var(--font-num);
-		font-size: 13px;
+		flex: 1 1 240px;
+		font-family: var(--font-mono);
 	}
-	.plain,
-	.go {
-		min-height: 38px;
-		padding: 0 14px;
-		border-radius: 19px;
-		display: inline-flex;
-		align-items: center;
-		font-weight: 700;
-		font-size: 13px;
-		text-decoration: none;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-	}
-	.go {
-		border: none;
-		background: var(--accent);
-		color: var(--accent-ink);
-	}
-	.lit {
-		margin: 0;
-		padding: 10px 14px;
-		border-radius: var(--radius);
-		background: var(--lit-bg);
-		color: var(--lit-ink);
-	}
-	.note {
-		margin: 0;
-		padding: var(--space-2) var(--space-3);
-		border-radius: 10px;
-		background: var(--alert-bg);
-		font-weight: 600;
-	}
-	.bad {
-		color: var(--alert);
-	}
-	.quiet {
-		margin: 0;
-		color: var(--ink-muted);
-		font-size: 13px;
-	}
-	/* Sized as the other cards' headings, without the browser's margins (#88). */
-	.connected h2 {
-		margin: 0;
-		font-size: 16px;
-	}
-	.connected > p {
-		margin: 0;
-	}
-	.conns {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
-	}
-	.conns li {
+	.choice-row {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: baseline;
-		gap: 4px 10px;
+		align-items: center;
+		gap: var(--space-3) var(--space-4);
+		padding: var(--space-3) var(--space-4);
+		border-top: 1px solid var(--card-line);
 	}
-	.banner {
+	.hc-panel-head + .choice-row {
+		border-top: 0;
+	}
+	.what {
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
-		margin: 0;
-		padding: 10px 14px;
-		border-radius: 12px;
-		line-height: 1.45;
+		gap: 2px;
+		flex: 1 1 260px;
+		min-width: 0;
+		font-size: var(--text-body);
+	}
+	.sample {
+		flex: none;
+		width: 84px;
+		text-align: right;
+		font-size: var(--text-row);
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
+		color: var(--ink-2);
+	}
+	.zone {
+		font-size: var(--text-body);
+		font-weight: 600;
+	}
+	.pair {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+		gap: var(--space-5);
+		align-items: start;
+	}
+	.look {
+		color: var(--ink);
+		text-decoration: none;
+		flex-wrap: nowrap;
+	}
+	.look:hover {
 		background: var(--surface-2);
+	}
+	li:first-child > .look {
+		border-top: 0;
+	}
+	.look > :global(svg) {
+		flex: none;
+		color: var(--ink-3);
+	}
+	.hc-item-body a {
 		color: var(--ink);
 	}
-	.banner .sub {
-		color: var(--ink-muted);
-		font-size: 13px;
+	.hc-item-body .hc-small {
+		display: block;
+	}
+	.bar {
+		height: 8px;
+		border-radius: var(--r-pill);
+		background: var(--state-good);
+		overflow: hidden;
+	}
+	.bar span {
+		display: block;
+		height: 100%;
+		background: var(--state-info);
+	}
+	.keepfor {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-3);
+		padding-top: var(--space-3);
+		border-top: 1px solid var(--card-line);
+		font-size: var(--text-body);
+	}
+	@media (max-width: 700px) {
+		.sample {
+			width: auto;
+			text-align: left;
+		}
+		.sample:empty {
+			display: none;
+		}
 	}
 </style>

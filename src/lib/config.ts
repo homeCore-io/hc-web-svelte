@@ -88,3 +88,63 @@ export function maskSecrets(raw: string, d: Descriptor): string {
 		})
 		.join('\n');
 }
+
+// ---- the Configuration page's own reading of the form ----
+
+/** A setting that holds a port to listen on. */
+export const isPort = (f: Field): f is Field & { key: string } =>
+	f.key !== undefined && (f.kind === 'port' || /(^|[._])port$/.test(f.key));
+
+/** A whole port number, or `undefined` for anything else (empty, 0, text). */
+export function portOf(v: unknown): number | undefined {
+	const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
+	return Number.isInteger(n) && n >= 1 && n <= 65535 ? n : undefined;
+}
+
+/**
+ * Port settings that ask for the same number, by key: each names the label
+ * of the other. `get` gives a setting's value as it would be saved.
+ */
+export function portClashes(
+	fields: Field[],
+	get: (key: string) => unknown
+): Record<string, string> {
+	const byPort = new Map<number, (Field & { key: string })[]>();
+	for (const f of fields) {
+		if (!isPort(f)) continue;
+		const n = portOf(get(f.key) ?? f.default);
+		if (n === undefined) continue;
+		byPort.set(n, [...(byPort.get(n) ?? []), f]);
+	}
+	const out: Record<string, string> = {};
+	for (const [n, same] of byPort) {
+		if (same.length < 2) continue;
+		for (const f of same) {
+			const other = same.find((o) => o !== f)!;
+			out[f.key] = `Port ${n} is also ${other.label ?? other.key}.`;
+		}
+	}
+	return out;
+}
+
+/** Whether a field answers a search: its label, key or help holds every word. */
+export function fieldMatches(f: Field, query: string): boolean {
+	const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+	if (words.length === 0) return true;
+	const text = [f.label, f.key, f.help, f.text].filter(Boolean).join(' ').toLowerCase();
+	return words.every((w) => text.includes(w));
+}
+
+/** Whether a section's own name or help answers a search. */
+export function sectionMatches(s: { title: string; help?: string }, query: string): boolean {
+	const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+	const text = `${s.title} ${s.help ?? ''}`.toLowerCase();
+	return words.length === 0 || words.every((w) => text.includes(w));
+}
+
+/** The address the house is reached at from the network; IPv6 goes in brackets. */
+export function houseAddress(lan: string | null | undefined, port: unknown): string | undefined {
+	const n = portOf(port);
+	if (!lan || n === undefined) return undefined;
+	return `http://${lan.includes(':') ? `[${lan}]` : lan}:${n}`;
+}

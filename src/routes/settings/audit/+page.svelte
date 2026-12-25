@@ -10,6 +10,12 @@
 -->
 <script lang="ts">
 	import { hour12 } from '#lib/units.js';
+	import LogIn from '@lucide/svelte/icons/log-in';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import Ban from '@lucide/svelte/icons/ban';
+	import ChevronDown from '@lucide/svelte/icons/chevron-down';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import SettingsPage from '#lib/components/SettingsPage.svelte';
 	import DateField from '#lib/components/pick/DateField.svelte';
 	import { fullDateOf, momentOf } from '#lib/when.js';
 	import { onMount, untrack } from 'svelte';
@@ -37,7 +43,7 @@
 	// Back to System when opened from it; otherwise to Settings, which lists it too.
 	$effect(() =>
 		heading.show(
-			'Audit',
+			null,
 			page.url.searchParams.get('from') === 'system'
 				? { href: '/settings/system', label: 'System' }
 				: { href: '/settings', label: 'Settings' }
@@ -144,6 +150,50 @@
 		});
 		return `${fmt(r.first.ts).split(',')[0]}, ${range.formatRange(first, last)}`;
 	}
+	const WHAT: { id: AuditFilter; label: string }[] = [
+		{ id: 'all', label: 'Everything' },
+		{ id: 'changes', label: 'Changes' },
+		{ id: 'signins', label: 'Sign-ins' },
+		{ id: 'refused', label: 'Refused' }
+	];
+	const signin = (a: AuditEntry) => /^auth\./.test(a.event_type);
+
+	// ---- the last two weeks of what's loaded, a bar a day ----
+	const DAYS = 14;
+	const chart = $derived.by(() => {
+		const dayOf = (t: number | string) => {
+			const d = new Date(t);
+			return Math.floor(new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() / 86400000);
+		};
+		const end = dayOf(clock.now);
+		// Only as far back as what's loaded reaches, unless that is all there is.
+		const oldest = entries.length ? dayOf(entries[entries.length - 1]!.ts) : end;
+		const n = more ? Math.min(DAYS, Math.max(1, end - oldest + 1)) : DAYS;
+		const bars = Array.from({ length: n }, () => ({ all: 0, refused: 0 }));
+		for (const e of entries) {
+			const i = n - 1 - (end - dayOf(e.ts));
+			if (i < 0 || i >= n) continue;
+			bars[i]!.all += 1;
+			if (e.result !== 'success') bars[i]!.refused += 1;
+		}
+		return {
+			bars,
+			n,
+			top: Math.max(1, ...bars.map((b) => b.all)),
+			total: bars.reduce((sum, b) => sum + b.all, 0),
+			refused: bars.reduce((sum, b) => sum + b.refused, 0),
+			from: new Date(clock.now - (n - 1) * 86400000)
+		};
+	});
+	const dayText = (d: Date) => d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+	const facts = $derived(
+		`Who changed what, and when · ${
+			busy && entries.length === 0
+				? 'loading'
+				: `${entries.length} loaded${more ? ', older ones below' : ''}`
+		}`
+	);
+
 	function detailOf(a: AuditEntry): string[] {
 		const out = [`${a.event_type} · ${a.result}`];
 		if (a.target_kind) out.push(`${a.target_kind}: ${a.target_id ?? ''}`);
@@ -159,12 +209,56 @@
 {#if !session.can('audit:read')}
 	<p class="quiet">The audit is for the house’s admins.</p>
 {:else}
-	<div class="page">
-		<div class="tools">
-			<label
+	<SettingsPage title="Audit" {facts}>
+		{#if !about && entries.length > 0}
+			<section class="hc-panel">
+				<div class="hc-panel-head">
+					<h2 class="hc-eyebrow">
+						{chart.n === 1 ? 'Today' : `The last ${chart.n} days`}
+					</h2>
+					<span class="hc-small"
+						>{chart.total === 1 ? 'One record' : `${chart.total} records`}{chart.refused > 0
+							? ` · ${chart.refused} refused`
+							: ''}{what !== 'all' || who || since ? ' · of what is chosen' : ''}</span
+					>
+				</div>
+				<div class="hc-panel-body">
+					<div class="chart" role="img" aria-label={`${chart.total} records in ${chart.n} days`}>
+						{#each chart.bars as b, i (i)}
+							<span
+								class:bad={b.refused > 0}
+								class:none={b.all === 0}
+								style:height={`${b.all === 0 ? 2 : Math.max(8, (b.all / chart.top) * 100)}%`}
+								title={`${dayText(new Date(chart.from.getTime() + i * 86400000))}: ${b.all}`}
+							></span>
+						{/each}
+					</div>
+					<div class="hc-day-ticks">
+						<span>{dayText(chart.from)}</span>
+						<span>Today</span>
+					</div>
+				</div>
+			</section>
+		{/if}
+
+		<div class="hc-toolbar">
+			<div class="chips" role="radiogroup" aria-label="What">
+				{#each WHAT as w (w.id)}
+					<button
+						type="button"
+						class="hc-chip"
+						class:on={what === w.id}
+						role="radio"
+						aria-checked={what === w.id}
+						onclick={() => (what = w.id)}>{w.label}</button
+					>
+				{/each}
+			</div>
+			<span class="grow"></span>
+			<label class="pick"
 				>Who
-				<select bind:value={who}>
-					<option value="">anyone</option>
+				<select class="hc-select" bind:value={who}>
+					<option value="">Anyone</option>
 					{#if accounts.length}<optgroup label="People"
 							>{#each accounts as p (p.id)}<option value={`uid:${p.id}`}
 									>{p.username}{p.id === session.me?.id ? ' (you)' : ''}</option
@@ -175,7 +269,7 @@
 						>{/if}
 				</select>
 			</label>
-			<label
+			<label class="pick"
 				>Since
 				<DateField
 					bind:value={since}
@@ -184,16 +278,8 @@
 					max={new Date(clock.now).toISOString().slice(0, 10)}
 				/>
 			</label>
-			<label
-				>What
-				<select bind:value={what}>
-					<option value="all">everything</option>
-					<option value="changes">changes only</option>
-					<option value="signins">sign-ins</option>
-					<option value="refused">refused</option>
-				</select>
-			</label>
 			<input
+				class="hc-input find"
 				type="search"
 				placeholder="Search: a name, a room, an address"
 				aria-label="Search the audit"
@@ -201,219 +287,217 @@
 			/>
 		</div>
 		{#if about}
-			<p class="about">
-				Everything recorded about <strong>{aboutName}</strong>
+			<div class="hc-notice">
+				<span class="hc-notice-text">Everything recorded about <strong>{aboutName}</strong></span>
 				<button
 					type="button"
-					class="link"
+					class="hc-btn small"
 					onclick={() => goto('/settings/audit', { replace: true })}>Show all</button
 				>
-			</p>
+			</div>
 		{/if}
 		{#if entries.length && !changesRecorded && !about}
-			<p class="lit">
-				This homeCore records sign-ins, accounts and keys, but not changes to rules, devices, rooms
-				and scenes. A newer one does.
-			</p>
-		{/if}
-		{#if failed}<p class="note bad" role="alert">{failed}</p>{/if}
-		{#if rows.length === 0}
-			<p class="empty">
-				{busy
-					? 'Loading…'
-					: entries.length || who || since || what !== 'all'
-						? 'Nothing matches.'
-						: 'Nothing recorded yet.'}
-			</p>
-		{:else}
-			<ol class="list">
-				{#each rows as r (r.first.id)}
-					{@const key = String(r.first.id)}
-					<li class:refused={r.first.result !== 'success'}>
-						<button aria-expanded={open === key} onclick={() => (open = open === key ? null : key)}>
-							<span class="when">{when(r)}</span>
-							<span class="words"
-								>{#each auditWords(r.first) as w, j (j)}{#if w.strong}<strong>{w.t}</strong
-										>{:else}{w.t}{/if}{/each}</span
-							>
-							{#if r.all.length > 1}<span class="count">{r.all.length} times</span>{/if}
-						</button>
-						{#if open === key}
-							<div class="detail">
-								{#each detailOf(r.first) as line, j (j)}<span>{line}</span>{/each}
-								{#if r.all.length > 1}<span
-										>Each one is a row in homeCore’s audit; this page groups a person’s repeats in a
-										day.</span
-									>{/if}
-							</div>
-						{/if}
-					</li>
-				{/each}
-			</ol>
-			{#if more}
-				{#if query.trim() || what === 'changes' || what === 'signins' || who.startsWith('as:')}
-					<p class="quiet">
-						Matched in the {entries.length} loaded, back to {fullDateOf(
-							entries[entries.length - 1]!.ts
-						)}. Older ones may match too.
-					</p>
-				{/if}
-				<button class="plain" onclick={() => load(true)} disabled={busy}
-					>{busy ? 'Loading…' : 'Older'}</button
+			<div class="hc-notice">
+				<span class="hc-notice-text"
+					>This homeCore records sign-ins, accounts and keys, but not changes to automations,
+					devices, rooms and scenes. A newer one does.</span
 				>
-			{/if}
+			</div>
 		{/if}
-	</div>
+		{#if failed}
+			<div class="hc-notice bad" role="alert"><span class="hc-notice-text">{failed}</span></div>
+		{/if}
+		<section class="hc-panel">
+			{#if rows.length === 0}
+				<div class="hc-empty">
+					<strong
+						>{busy
+							? 'Loading'
+							: entries.length || who || since || what !== 'all'
+								? 'Nothing matches'
+								: 'Nothing recorded yet'}</strong
+					>
+					{busy
+						? 'Asking homeCore for its audit.'
+						: entries.length || who || since || what !== 'all'
+							? 'No record fits this choice. Try Everything, or an earlier day.'
+							: 'Sign-ins and changes show here as they happen.'}
+				</div>
+			{:else}
+				<ol class="hc-list feed">
+					{#each rows as r (r.first.id)}
+						{@const key = String(r.first.id)}
+						{@const no = r.first.result !== 'success'}
+						{@const Icon = no ? Ban : signin(r.first) ? LogIn : Pencil}
+						<li class="row" class:refused={no}>
+							<button
+								type="button"
+								class="hc-item"
+								aria-expanded={open === key}
+								onclick={() => (open = open === key ? null : key)}
+							>
+								<span class="when">{when(r)}</span>
+								<span class="hc-item-icon" aria-hidden="true"
+									><Icon size={16} strokeWidth={1.9} /></span
+								>
+								<span class="words"
+									>{#each auditWords(r.first) as w, j (j)}{#if w.strong}<strong>{w.t}</strong
+											>{:else}{w.t}{/if}{/each}</span
+								>
+								{#if r.all.length > 1}<span class="hc-small count">{r.all.length} times</span>{/if}
+								<span class="more" aria-hidden="true"
+									>{#if open === key}<ChevronDown size={16} />{:else}<ChevronRight
+											size={16}
+										/>{/if}</span
+								>
+							</button>
+							{#if open === key}
+								<div class="detail">
+									{#each detailOf(r.first) as line, j (j)}<span>{line}</span>{/each}
+									{#if r.all.length > 1}<span
+											>Each one is a row in homeCore’s audit; this page groups a person’s repeats in
+											a day.</span
+										>{/if}
+								</div>
+							{/if}
+						</li>
+					{/each}
+				</ol>
+			{/if}
+		</section>
+		{#if rows.length > 0 && more}
+			{#if query.trim() || what === 'changes' || what === 'signins' || who.startsWith('as:')}
+				<p class="hc-small foot">
+					Matched in the {entries.length} loaded, back to {fullDateOf(
+						entries[entries.length - 1]!.ts
+					)}. Older ones may match too.
+				</p>
+			{/if}
+			<button type="button" class="hc-btn older" onclick={() => load(true)} disabled={busy}
+				>{busy ? 'Loading…' : 'Older'}</button
+			>
+		{/if}
+	</SettingsPage>
 {/if}
 
 <style>
-	.page {
+	.chart {
 		display: flex;
-		flex-direction: column;
-		gap: var(--space-3);
+		align-items: flex-end;
+		gap: 3px;
+		height: 72px;
+		margin-bottom: 6px;
 	}
-	.tools {
+	.chart span {
+		flex: 1;
+		min-width: 0;
+		border-radius: 2px 2px 0 0;
+		background: var(--state-info);
+	}
+	.chart span.none {
+		background: var(--line);
+	}
+	.chart span.bad {
+		background: var(--state-bad);
+	}
+	.chips {
 		display: flex;
 		flex-wrap: wrap;
-		gap: var(--space-2) var(--space-4);
+		gap: var(--space-2);
 	}
-	label {
+	.pick {
 		display: flex;
 		align-items: center;
-		gap: 6px;
+		gap: var(--space-2);
 		color: var(--ink-muted);
 		font-size: 13px;
 	}
-	input[type='search'] {
+	.find {
 		flex: 1 1 220px;
-		height: 34px;
-		padding: 0 12px;
-		border-radius: 17px;
-		border: 1px solid var(--line);
-		background: var(--surface);
+		max-width: 320px;
 	}
-	select {
-		height: 34px;
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		padding: 0 8px;
-	}
-	.about {
-		margin: 0;
-		display: flex;
-		align-items: baseline;
-		gap: 8px;
-	}
-	.about .link {
-		border: none;
-		background: none;
-		padding: 0;
-		color: var(--accent);
-		font: inherit;
-		font-weight: 600;
-	}
-	.lit {
-		margin: 0;
-		padding: 12px 16px;
-		border-radius: var(--radius);
-		background: var(--lit-bg);
-		color: var(--lit-ink);
-		line-height: 1.5;
-	}
-	.list {
+	.feed {
 		list-style: none;
-		margin: 0;
-		padding: 4px 0;
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--card-line);
 	}
-	.list li + li {
-		border-top: 1px solid var(--line);
+	.row + .row {
+		border-top: 1px solid var(--card-line);
 	}
-	.list button {
+	.row > .hc-item {
 		width: 100%;
-		display: grid;
-		grid-template-columns: minmax(110px, 160px) minmax(0, 1fr) auto;
-		gap: 14px;
-		align-items: center;
-		min-height: 50px;
-		padding: 8px 16px;
-		border: none;
+		flex-wrap: nowrap;
+		min-height: var(--row);
+		border: 0;
 		background: none;
+		color: var(--ink);
+		font: inherit;
 		text-align: left;
+		cursor: pointer;
 	}
-	.refused .words {
-		color: var(--alert);
+	.row > .hc-item:hover,
+	.row > .hc-item[aria-expanded='true'] {
+		background: var(--surface-2);
 	}
 	.when {
-		font-size: 13px;
+		flex: none;
+		width: 150px;
+		font-variant-numeric: tabular-nums;
+		font-size: var(--text-small);
 		color: var(--ink-muted);
 	}
 	.words {
-		line-height: 1.45;
+		flex: 1;
+		min-width: 0;
+		font-size: var(--text-body);
+		line-height: 20px;
 		overflow-wrap: anywhere;
 	}
 	.count {
-		height: 24px;
-		padding: 0 10px;
-		border-radius: 12px;
+		flex: none;
+	}
+	.more {
 		display: flex;
-		align-items: center;
-		font-size: 12px;
-		font-weight: 700;
-		background: var(--surface-2);
-		color: var(--ink-muted);
-		white-space: nowrap;
+		flex: none;
+		color: var(--ink-3);
+	}
+	.refused :global(.hc-item-icon) {
+		background: var(--state-bad-bg);
+		color: var(--state-bad-ink);
 	}
 	.detail {
 		display: flex;
 		flex-direction: column;
 		gap: 2px;
-		padding: 0 16px 12px;
+		padding: 0 var(--space-4) var(--space-3);
+		font-family: var(--font-num);
+		font-size: 12px;
+		line-height: 18px;
 		color: var(--ink-muted);
-		font-size: 13px;
-		line-height: 1.55;
 		overflow-wrap: anywhere;
 	}
-	.plain {
+	.foot {
+		margin: 0;
+	}
+	.older {
 		align-self: flex-start;
-		height: 36px;
-		padding: 0 16px;
-		border-radius: 18px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		font-weight: 700;
-	}
-	.empty {
-		margin: 0;
-		padding: 14px 16px;
-		border-radius: var(--radius);
-		border: 1px dashed var(--line);
-		color: var(--ink-muted);
-	}
-	.note {
-		margin: 0;
-		padding: var(--space-2) var(--space-3);
-		border-radius: 10px;
-		background: var(--alert-bg);
-		font-weight: 600;
-	}
-	.bad {
-		color: var(--alert);
 	}
 	.quiet {
 		margin: 0;
 		color: var(--ink-muted);
 		font-size: 13px;
 	}
-	@media (max-width: 640px) {
-		.list button {
-			grid-template-columns: minmax(0, 1fr) auto;
+	@media (max-width: 700px) {
+		.row > .hc-item {
+			flex-wrap: wrap;
+			gap: var(--space-2);
 		}
 		.when {
-			grid-column: 1 / -1;
+			order: 1;
+			flex: 1 1 100%;
+			width: auto;
+			padding-left: 44px;
+		}
+		.find {
+			max-width: none;
 		}
 	}
 </style>

@@ -60,7 +60,7 @@
 	$effect(() =>
 		heading.show(person?.username ?? 'Person', {
 			href: '/settings/people',
-			label: 'People & access'
+			label: 'People and access'
 		})
 	);
 	// homeCore with A5 says whether a PIN is set — and ends sessions on a new role.

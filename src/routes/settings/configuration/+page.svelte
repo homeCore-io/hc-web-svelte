@@ -12,17 +12,39 @@
 	import { onReturn } from '#lib/refresh.js';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import Search from '@lucide/svelte/icons/search';
+	import FileText from '@lucide/svelte/icons/file-text';
+	import SettingsPage from '#lib/components/SettingsPage.svelte';
+	import ConfigRows, { type PortNote } from './ConfigRows.svelte';
+	import { checkPort, loadStatus } from '#lib/systemAdmin.js';
 	import { session } from '#lib/me.svelte.js';
 	import { heading } from '#lib/heading.svelte.js';
 	import { wide } from '#lib/wide.svelte.js';
 	import { ask } from '#lib/confirm.svelte.js';
 	import { FormState } from '#lib/form.svelte.js';
-	import { describe, valuesOf, writes, type Descriptor } from '#lib/descriptor.js';
-	import { loadConfig, putConfig, restart, maskSecrets, type Config } from '#lib/config.js';
+	import {
+		describe,
+		fieldShown,
+		holdsValue,
+		same,
+		valuesOf,
+		writes,
+		type Section
+	} from '#lib/descriptor.js';
+	import {
+		fieldMatches,
+		houseAddress,
+		isPort,
+		loadConfig,
+		maskSecrets,
+		portClashes,
+		portOf,
+		putConfig,
+		restart,
+		sectionMatches,
+		type Config
+	} from '#lib/config.js';
 	import ListDetail from '#lib/components/admin/ListDetail.svelte';
-	import SaveBar from '#lib/components/admin/SaveBar.svelte';
-	import SectionForm from '#lib/components/form/SectionForm.svelte';
 
 	const form = new FormState();
 	let config = $state<Config | null>(null);
@@ -38,18 +60,40 @@
 		config = got.config;
 		trouble = null;
 	}
+	// The address the house is reached at (core 0.3.17; nothing before).
+	let lan = $state<string | null>(null);
 	onMount(() => {
 		void load();
+		void loadStatus().then((r) => {
+			if (r.ok) lan = r.data.lan_address ?? null;
+		});
 		// Coming back reads the file again — unless there are edits here not saved.
 		return onReturn(() => !form.dirty && load());
 	});
 
+	// ---- finding a setting ----
+	let query = $state('');
+	const all = $derived([...form.sections, ...form.tucked]);
+	const answers = (sec: Section) =>
+		sectionMatches(sec, query) ||
+		sec.fields.some((f) => fieldShown(f, form.get) && fieldMatches(f, query));
+	const listed = $derived(form.sections.filter(answers));
+	const listedTucked = $derived(form.tucked.filter(answers));
+	const settingsIn = (sec: Section) =>
+		sec.fields.filter((f) => holdsValue(f) && fieldShown(f, form.get)).length;
+	const foundIn = (sec: Section) =>
+		sec.fields.filter((f) => holdsValue(f) && fieldShown(f, form.get) && fieldMatches(f, query))
+			.length;
+
 	// ---- which section ----
 	const asked = $derived(page.url.searchParams.get('s'));
-	const section = $derived(
-		[...form.sections, ...form.tucked].find((s) => s.id === asked) ??
-			(wide.current ? form.sections[0] : undefined)
-	);
+	const section = $derived.by(() => {
+		const named = all.find((x) => x.id === asked);
+		// A search that leaves the chosen section out shows the first that answers.
+		if (query.trim() !== '' && wide.current && (!named || !answers(named)))
+			return listed[0] ?? listedTucked[0];
+		return named ?? (wide.current ? form.sections[0] : undefined);
+	});
 	const choose = (id: string) =>
 		goto(`?s=${encodeURIComponent(id)}`, {
 			replace: wide.current,
@@ -61,10 +105,83 @@
 	// On a phone a chosen section is its own page, titled by it.
 	const sectionPage = $derived(!wide.current && asked !== null && tab === 'form');
 	$effect(() =>
-		sectionPage && section
-			? heading.show(section.title, { href: '/settings/configuration', label: 'Configuration' })
+		sectionPage
+			? heading.show(null, { href: '/settings/configuration', label: 'Configuration' })
 			: undefined
 	);
+	const title = $derived(sectionPage && section ? section.title : 'Configuration');
+	const facts = $derived(
+		sectionPage
+			? section?.help
+			: config
+				? `${config.path} · homeCore reads it when it starts`
+				: undefined
+	);
+
+	// ---- ports: free to listen on, and not asked for twice ----
+	const fields = $derived(all.flatMap((x) => x.fields.filter((f) => fieldShown(f, form.get))));
+	const clashes = $derived(portClashes(fields, (k) => form.draft[k]));
+	// What homeCore said of a port, by number: true free, a string why not.
+	let portSaid = $state<Record<number, true | string>>({});
+	let checking = $state<Record<number, boolean>>({});
+	const wanted = $derived(
+		fields
+			.filter((f) => isPort(f) && !same(form.original[f.key!], form.draft[f.key!]))
+			.map((f) => portOf(form.draft[f.key!]))
+			.filter((n): n is number => n !== undefined)
+	);
+	$effect(() => {
+		const todo = wanted.filter((n) => !(n in portSaid) && !checking[n]);
+		if (todo.length === 0) return;
+		const timer = setTimeout(() => {
+			for (const n of todo) {
+				checking = { ...checking, [n]: true };
+				void checkPort(n).then((r) => {
+					const { [n]: _done, ...rest } = checking;
+					checking = rest;
+					// An older homeCore has no such call: say nothing, block nothing.
+					if (!r.ok) return;
+					portSaid = {
+						...portSaid,
+						[n]: r.data.free ? true : (r.data.reason ?? 'something else is listening on it')
+					};
+				});
+			}
+		}, 400);
+		return () => clearTimeout(timer);
+	});
+	const ports = $derived.by(() => {
+		const out: Record<string, PortNote> = {};
+		for (const f of fields) {
+			if (!isPort(f)) continue;
+			if (clashes[f.key]) {
+				out[f.key] = { kind: 'bad', text: clashes[f.key]! };
+				continue;
+			}
+			if (same(form.original[f.key], form.draft[f.key])) continue;
+			const n = portOf(form.draft[f.key]);
+			if (n === undefined) continue;
+			const said = portSaid[n];
+			if (said === true) out[f.key] = { kind: 'good', text: `Port ${n} is free.` };
+			else if (said !== undefined)
+				out[f.key] = { kind: 'bad', text: `Port ${n} is taken: ${said}.` };
+			else if (checking[n]) out[f.key] = { kind: 'checking', text: `Checking port ${n}…` };
+		}
+		return out;
+	});
+	const portTrouble = $derived(Object.values(ports).some((p) => p.kind === 'bad'));
+	const wrongIn = (sec: Section) =>
+		form.wrongIn(sec) ||
+		sec.fields.some((f) => f.key !== undefined && ports[f.key]?.kind === 'bad');
+	const address = $derived(
+		houseAddress(
+			lan,
+			form.draft['server.port'] ??
+				form.descriptor.sections.flatMap((x) => x.fields).find((f) => f.key === 'server.port')
+					?.default
+		)
+	);
+
 	let editingFile = $state(false);
 	let fileText = $state('');
 
@@ -73,23 +190,37 @@
 	const blocked = $derived(
 		plan.cannot.length > 0
 			? `${plan.cannot.map((c) => c.field.label ?? c.key).join(', ')} can’t be emptied here. Remove ${plan.cannot.length === 1 ? 'it' : 'them'} in homecore.toml.`
-			: form.blocked
+			: form.blocked || portTrouble
 				? 'Fix the settings marked in red first.'
 				: null
 	);
 	const summary = $derived(
-		form.changes.map((c) => `${c.field.label ?? c.key}: ${describe(c.field, c.now)}`).join(' · ')
+		form.changes
+			.map(
+				(c) =>
+					`${c.field.label ?? c.key}: ${describe(c.field, c.was)} to ${describe(c.field, c.now)}`
+			)
+			.join(' · ')
 	);
 
-	async function save() {
+	async function saveAndRestart() {
+		if (!(await save())) return;
+		await restartNow();
+	}
+	async function save(): Promise<boolean> {
 		saving = true;
 		let err: string | null = null;
 		if (plan.patch) err = await putConfig({ patch: plan.patch });
 		for (const t of plan.tables) err ??= await putConfig({ array_of_tables: t });
 		saving = false;
-		if (err) return void (trouble = err);
+		if (err) {
+			trouble = err;
+			return false;
+		}
 		saved = true;
+		portSaid = {};
 		await load();
+		return true;
 	}
 
 	async function editFile() {
@@ -138,229 +269,244 @@
 	}
 </script>
 
+{#snippet pick(sec: Section)}
+	{@const n = settingsIn(sec)}
+	{@const hits = query.trim() === '' ? 0 : foundIn(sec)}
+	<li>
+		<a
+			class="hc-pick"
+			href={`?s=${encodeURIComponent(sec.id)}`}
+			aria-current={section?.id === sec.id ? 'page' : undefined}
+			onclick={(e) => {
+				e.preventDefault();
+				void choose(sec.id);
+			}}
+		>
+			<span class="text">
+				<strong>{sec.title}</strong>
+				<span class="hc-small"
+					>{hits > 0
+						? `${hits} of ${n} match`
+						: n === 1
+							? 'One setting'
+							: n === 0
+								? 'Nothing to set'
+								: `${n} settings`}</span
+				>
+			</span>
+			{#if wrongIn(sec)}<span class="hc-state bad">Problem</span>
+			{:else if form.changedIn(sec)}<span class="hc-state on">Changed</span>{/if}
+		</a>
+	</li>
+{/snippet}
+
 {#if !session.isAdmin}
 	<p class="quiet">
 		{notAdmin('Configuration is for admins.', 'change the configuration')}
 	</p>
 {:else}
-	{#if !sectionPage}
-		<div class="top">
-			<div class="tabs" role="tablist" aria-label="Edit as">
-				<button role="tab" aria-selected={tab === 'form'} onclick={() => (tab = 'form')}
-					>Form</button
-				>
-				<button role="tab" aria-selected={tab === 'file'} onclick={() => (tab = 'file')}
-					>homecore.toml</button
-				>
-			</div>
-			{#if config}<code class="path">{config.path}</code>{/if}
-		</div>
-	{/if}
-
-	{#if trouble}<p class="trouble" role="alert">{trouble}</p>{/if}
-	{#if saved}
-		<div class="saved" role="status">
-			<span
-				><strong>Saved.</strong> homeCore reads these when it starts: restart it for them to take effect.</span
-			>
-			<button type="button" onclick={restartNow}>Restart homeCore…</button>
-		</div>
-	{/if}
-
-	{#if config === null && trouble === null}
-		<p class="quiet">Loading homecore.toml…</p>
-	{:else if config && tab === 'file'}
-		<section class="file">
-			{#if editingFile}
-				<textarea bind:value={fileText} spellcheck="false" aria-label="homecore.toml"></textarea>
-				<div class="file-buttons">
-					<button type="button" class="ghost" onclick={() => (editingFile = false)}>Cancel</button>
+	<SettingsPage {title} {facts}>
+		{#snippet actions()}
+			{#if !sectionPage && config}
+				{#if tab === 'form'}
+					<button type="button" class="hc-btn" onclick={() => (tab = 'file')}
+						><FileText size={15} aria-hidden="true" />Edit as text</button
+					>
+				{:else}
 					<button
 						type="button"
-						class="go"
-						disabled={saving || fileText === config.raw}
-						onclick={saveFile}>{saving ? 'Saving…' : 'Save homecore.toml'}</button
+						class="hc-btn"
+						onclick={() => {
+							tab = 'form';
+							editingFile = false;
+						}}>Back to the form</button
 					>
-				</div>
-			{:else}
-				<p class="quiet">
-					The file itself. Anything the form doesn’t know about is kept exactly as written, comments
-					included. Secrets are hidden here.
-				</p>
-				<pre>{maskSecrets(config.raw, form.descriptor)}</pre>
-				{#if form.dirty}
-					<p class="quiet">Save or discard the form’s changes before editing the file.</p>
-				{:else}
-					<button type="button" class="ghost" onclick={editFile}>Edit the file…</button>
 				{/if}
 			{/if}
-		</section>
-	{:else if config}
-		<ListDetail chosen={section !== undefined && asked !== null} label="Sections">
-			{#snippet list()}
-				<ul class="sections">
-					{#each form.sections as s (s.id)}
-						<li>
-							<a
-								href={`?s=${encodeURIComponent(s.id)}`}
-								aria-current={section?.id === s.id ? 'page' : undefined}
-								onclick={(e) => {
-									e.preventDefault();
-									void choose(s.id);
-								}}
-							>
-								<span class="title">{s.title}</span>
-								{#if form.wrongIn(s)}<span class="dot bad" aria-label="has a problem"></span>
-								{:else if form.changedIn(s)}<span class="dot" aria-label="changed"></span>{/if}
-								<ChevronRight size={16} aria-hidden="true" />
-							</a>
-						</li>
-					{/each}
-				</ul>
-				{#if form.tucked.length}
-					<p class="also">Also</p>
-					<ul class="sections tucked">
-						{#each form.tucked as s (s.id)}
-							<li>
-								<a
-									href={`?s=${encodeURIComponent(s.id)}`}
-									aria-current={section?.id === s.id ? 'page' : undefined}
-									onclick={(e) => {
-										e.preventDefault();
-										void choose(s.id);
-									}}
-								>
-									<span class="title">{s.title}</span>
-									{#if form.wrongIn(s)}<span class="dot bad" aria-label="has a problem"></span>
-									{:else if form.changedIn(s)}<span class="dot" aria-label="changed"></span>{/if}
-									<ChevronRight size={16} aria-hidden="true" />
-								</a>
-							</li>
-						{/each}
-					</ul>
-				{/if}
-			{/snippet}
-			{#snippet detail()}
-				{#if section}
-					<section class="card">
-						{#if wide.current}<h2>{section.title}</h2>{/if}
-						{#if section.help}<p class="quiet">{section.help}</p>{/if}
-						<SectionForm {form} {section} />
-						{#if section.id === 'location'}<LocationHelp {form} />{/if}
-						{#if section.id === 'auth'}<WhitelistHint />{/if}
-					</section>
-				{/if}
-			{/snippet}
-		</ListDetail>
-		{#if form.dirty}
-			<SaveBar
-				count={form.changes.length}
-				{summary}
-				{saving}
-				{blocked}
-				{save}
-				discard={() => form.discard()}
-				saveLabel="Save to homecore.toml"
-			/>
+		{/snippet}
+
+		{#if trouble}
+			<div class="hc-notice bad" role="alert"><span class="hc-notice-text">{trouble}</span></div>
 		{/if}
-	{/if}
+		{#if saved}
+			<div class="hc-notice" role="status">
+				<span class="hc-notice-text"
+					><strong>Saved.</strong> homeCore reads these when it starts: restart it for them to take effect.</span
+				>
+				<button type="button" class="hc-btn small" onclick={restartNow}>Restart homeCore</button>
+			</div>
+		{/if}
+
+		{#if config === null && trouble === null}
+			<p class="quiet">Loading homecore.toml…</p>
+		{:else if config && tab === 'file'}
+			<section class="hc-panel">
+				<div class="hc-panel-head">
+					<h2 class="hc-eyebrow">homecore.toml</h2>
+					{#if !editingFile && !form.dirty}
+						<button type="button" class="hc-btn small" onclick={editFile}>Edit the file</button>
+					{/if}
+				</div>
+				<div class="hc-panel-body file">
+					{#if editingFile}
+						<textarea bind:value={fileText} spellcheck="false" aria-label="homecore.toml"
+						></textarea>
+						<div class="file-buttons">
+							<button type="button" class="hc-btn quiet" onclick={() => (editingFile = false)}
+								>Cancel</button
+							>
+							<button
+								type="button"
+								class="hc-btn go"
+								disabled={saving || fileText === config.raw}
+								onclick={saveFile}>{saving ? 'Saving…' : 'Save homecore.toml'}</button
+							>
+						</div>
+					{:else}
+						<p class="hc-small">
+							The file itself. Anything the form doesn’t know about is kept exactly as written,
+							comments included. Secrets are hidden here.
+						</p>
+						<pre>{maskSecrets(config.raw, form.descriptor)}</pre>
+						{#if form.dirty}
+							<p class="hc-small">Save or discard the form’s changes before editing the file.</p>
+						{/if}
+					{/if}
+				</div>
+			</section>
+		{:else if config}
+			<ListDetail chosen={section !== undefined && asked !== null} label="Sections">
+				{#snippet list()}
+					<label class="find">
+						<Search size={16} aria-hidden="true" />
+						<input
+							type="search"
+							bind:value={query}
+							placeholder="Find a setting"
+							aria-label="Find a setting"
+						/>
+					</label>
+					<ul class="sections">
+						{#each listed as sec (sec.id)}{@render pick(sec)}{/each}
+					</ul>
+					{#if listedTucked.length > 0}
+						<p class="hc-eyebrow also">Also</p>
+						<ul class="sections">
+							{#each listedTucked as sec (sec.id)}{@render pick(sec)}{/each}
+						</ul>
+					{/if}
+					{#if listed.length === 0 && listedTucked.length === 0}
+						<p class="hc-small none">No setting by that name.</p>
+					{/if}
+				{/snippet}
+				{#snippet detail()}
+					{#if section}
+						<section class="hc-panel">
+							{#if wide.current}
+								<div class="hc-panel-head">
+									<div>
+										<h2 class="hc-section-title">{section.title}</h2>
+										{#if section.help}<p class="hc-small">{section.help}</p>{/if}
+									</div>
+								</div>
+							{/if}
+							<ConfigRows {form} {section} {query} {ports} {address} />
+							{#if section.id === 'location' || section.id === 'auth'}
+								<div class="hc-panel-body extra">
+									{#if section.id === 'location'}<LocationHelp {form} />{/if}
+									{#if section.id === 'auth'}<WhitelistHint />{/if}
+								</div>
+							{/if}
+						</section>
+					{/if}
+				{/snippet}
+			</ListDetail>
+			{#if form.dirty}
+				<div class="bar" role="region" aria-label="Unsaved changes">
+					<span class="what">
+						<strong
+							>{form.changes.length === 1 ? 'One change' : `${form.changes.length} changes`}</strong
+						>
+						<span class="summary" class:bad={blocked !== null}>{blocked ?? summary}</span>
+					</span>
+					<button
+						type="button"
+						class="hc-btn quiet"
+						disabled={saving}
+						onclick={() => form.discard()}>Discard</button
+					>
+					<button
+						type="button"
+						class="hc-btn"
+						disabled={saving || blocked !== null}
+						onclick={() => void save()}>{saving ? 'Saving…' : 'Save'}</button
+					>
+					<button
+						type="button"
+						class="hc-btn go"
+						disabled={saving || blocked !== null}
+						onclick={saveAndRestart}>Save and restart</button
+					>
+				</div>
+			{/if}
+		{/if}
+	</SettingsPage>
 {/if}
 
 <style>
-	.top {
+	.find {
 		display: flex;
 		align-items: center;
-		flex-wrap: wrap;
-		gap: var(--space-3);
-		margin-bottom: var(--space-4);
-	}
-	.tabs {
-		display: inline-flex;
-		padding: 3px;
-		border-radius: 12px;
-		background: var(--surface-2);
-	}
-	.tabs button {
-		height: 36px;
-		padding: 0 16px;
-		border: none;
-		border-radius: 9px;
-		background: transparent;
-		color: var(--ink-muted);
-		font: inherit;
-		font-weight: 600;
-	}
-	.tabs button[aria-selected='true'] {
+		gap: var(--space-2);
+		height: var(--control);
+		margin-bottom: var(--space-2);
+		padding: 0 var(--space-3);
+		border-radius: var(--r-m);
+		border: 1px solid var(--line);
 		background: var(--surface);
-		color: var(--ink);
-		box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
-	}
-	.path {
-		font-family: var(--font-num);
-		font-size: 12px;
 		color: var(--ink-muted);
-		overflow-wrap: anywhere;
+	}
+	.find:focus-within {
+		border-color: var(--accent);
+	}
+	.find input {
+		flex: 1;
+		min-width: 0;
+		border: 0;
+		outline: 0;
+		background: none;
+		color: var(--ink);
+		font: inherit;
+		font-size: 13px;
 	}
 	.sections {
 		list-style: none;
 		margin: 0;
 		padding: 0;
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--card-line);
-		overflow: hidden;
-	}
-	.sections li + li {
-		border-top: 1px solid var(--line);
-	}
-	.sections a {
 		display: flex;
-		align-items: center;
-		gap: var(--space-2);
-		min-height: 48px;
-		padding: 0 var(--space-3) 0 var(--space-4);
-		color: var(--ink);
-		text-decoration: none;
-		font-weight: 600;
+		flex-direction: column;
+		gap: 2px;
 	}
-	.sections a[aria-current='page'] {
-		background: var(--nav-on);
-	}
-	.sections a :global(svg) {
-		color: var(--ink-muted);
-		flex: none;
-	}
-	.title {
+	.text {
+		display: flex;
+		flex-direction: column;
 		flex: 1;
 		min-width: 0;
 	}
-	.dot {
-		width: 8px;
-		height: 8px;
-		border-radius: 4px;
-		background: var(--accent);
-		flex: none;
+	.also {
+		margin: var(--space-4) 0 var(--space-1);
+		padding: 0 var(--space-3);
 	}
-	.dot.bad {
-		background: var(--alert);
+	.none {
+		padding: var(--space-3);
 	}
-	.card,
-	.file {
-		padding: var(--space-2) var(--space-5) var(--space-3);
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--card-line);
+	.extra {
+		border-top: 1px solid var(--card-line);
 	}
 	.file {
 		display: flex;
 		flex-direction: column;
-		align-items: flex-start;
 		gap: var(--space-3);
-		padding: var(--space-4) var(--space-5);
-	}
-	h2 {
-		margin: var(--space-3) 0 4px;
-		font-size: 20px;
 	}
 	.quiet {
 		margin: 0;
@@ -381,7 +527,7 @@
 		box-sizing: border-box;
 		margin: 0;
 		padding: var(--space-3);
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		background: var(--bg);
 		border: 1px solid var(--line);
 		font-family: var(--font-num);
@@ -400,59 +546,46 @@
 		gap: var(--space-2);
 		align-self: flex-end;
 	}
-	.ghost,
-	.go,
-	.saved button {
-		height: 40px;
-		padding: 0 16px;
-		border-radius: 20px;
-		font: inherit;
-		font-weight: 700;
-	}
-	.ghost,
-	.saved button {
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-	}
-	.go {
-		border: none;
-		background: var(--accent);
-		color: var(--accent-ink);
-	}
-	.go:disabled {
-		opacity: 0.5;
-	}
-	.trouble {
-		margin: 0 0 var(--space-3);
-		padding: var(--space-3) var(--space-4);
-		border-radius: var(--radius);
-		background: var(--alert-bg);
-		border: 1px solid var(--alert-line);
-		color: var(--alert);
-		font-weight: 600;
-	}
-	.saved {
+
+	/* ---- the one changes bar ---- */
+	.bar {
+		position: sticky;
+		bottom: calc(72px + env(safe-area-inset-bottom));
+		z-index: 3;
 		display: flex;
 		align-items: center;
 		flex-wrap: wrap;
-		gap: var(--space-3);
-		margin-bottom: var(--space-4);
+		gap: var(--space-2) var(--space-3);
 		padding: var(--space-3) var(--space-4);
-		border-radius: var(--radius);
-		background: var(--lit-bg);
-		color: var(--lit-ink);
-		border: 1px solid var(--lit-card-line);
+		border-radius: var(--r-l);
+		border: 1px solid var(--line-strong);
+		background: var(--surface-2);
+		box-shadow: var(--shadow);
 	}
-	.saved span {
-		flex: 1 1 260px;
+	@media (min-width: 700px) and (orientation: landscape), (min-width: 1100px) {
+		.bar {
+			bottom: var(--space-4);
+		}
 	}
-	.also {
-		margin: var(--space-4) 0 var(--space-1);
-		font-size: 12px;
-		font-weight: 700;
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
+	.what {
+		flex: 1 1 220px;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		min-width: 0;
+	}
+	.summary {
+		font-size: 13px;
 		color: var(--ink-muted);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		-webkit-box-orient: vertical;
+	}
+	.summary.bad {
+		color: var(--state-bad-ink);
+		font-weight: 600;
 	}
 </style>

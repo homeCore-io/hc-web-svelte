@@ -14,7 +14,7 @@
 	import { addPerson, loadRoles } from '#lib/peopleAdmin.js';
 
 	$effect(() =>
-		heading.show('Add a person', { href: '/settings/people', label: 'People & access' })
+		heading.show('Add a person', { href: '/settings/people', label: 'People and access' })
 	);
 
 	let roles = $state<RoleInfo[]>([]);

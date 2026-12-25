@@ -309,3 +309,47 @@ describe('the plugins at a glance', () => {
 		);
 	});
 });
+
+describe('memory over the day', () => {
+	const at = (h: number) => new Date(Date.UTC(2026, 0, 1, h)).toISOString();
+	it('says steady under five percent, else up or down by how much', async () => {
+		const { memoryTrend } = await import('./system.js');
+		expect(memoryTrend(undefined)).toBe('Trend shows after a few minutes');
+		expect(memoryTrend([{ at: at(0), bytes: 80_000_000 }])).toBe('Trend shows after a few minutes');
+		expect(
+			memoryTrend([
+				{ at: at(0), bytes: 80_000_000 },
+				{ at: at(9), bytes: 82_000_000 }
+			])
+		).toBe('Steady over 9 h');
+		expect(
+			memoryTrend([
+				{ at: at(0), bytes: 80_000_000 },
+				{ at: at(9), bytes: 92_000_000 }
+			])
+		).toBe('Up 12 MB over 9 h');
+		expect(
+			memoryTrend([
+				{ at: at(0), bytes: 80_000_000 },
+				{ at: new Date(Date.UTC(2026, 0, 1, 0, 30)).toISOString(), bytes: 60_000_000 }
+			])
+		).toBe('Down 20 MB over 30 min');
+	});
+	it('draws the notes as points, a flat line in the middle', async () => {
+		const { sparkPoints } = await import('./system.js');
+		expect(sparkPoints([1], 10, 10)).toBe('');
+		expect(sparkPoints([5, 5], 10, 10)).toBe('0.0,5.0 10.0,5.0');
+		expect(sparkPoints([0, 10], 10, 10)).toBe('0.0,9.0 10.0,1.0');
+	});
+	it('steps the history length through the list, all of it last', async () => {
+		const { historyStep } = await import('./system.js');
+		expect(historyStep(30, 1)).toBe(60);
+		expect(historyStep(30, -1)).toBe(14);
+		expect(historyStep(7, -1)).toBe(7);
+		expect(historyStep(365, 1)).toBe(0);
+		expect(historyStep(0, 1)).toBe(0);
+		expect(historyStep(0, -1)).toBe(365);
+		expect(historyStep(45, 1)).toBe(60);
+		expect(historyStep(45, -1)).toBe(30);
+	});
+});

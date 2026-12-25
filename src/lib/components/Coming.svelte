@@ -23,12 +23,12 @@
 	}
 	p {
 		margin: 0;
-		font-size: 15px;
+		font-size: var(--text-row);
 		line-height: 1.45;
 	}
 	.when {
 		margin-top: var(--space-2);
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 </style>

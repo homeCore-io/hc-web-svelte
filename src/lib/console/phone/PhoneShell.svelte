@@ -193,9 +193,9 @@
 	/* ---- a page on its way, or one that didn't come ---- */
 	.opening {
 		margin: 0;
-		padding: 24px 16px;
+		padding: var(--space-6) var(--space-4);
 		color: var(--ink-muted);
-		font-size: 14px;
+		font-size: var(--text-body);
 		opacity: 0;
 		animation: show-late 0.2s 0.4s forwards;
 	}
@@ -208,13 +208,13 @@
 		display: flex;
 		flex-direction: column;
 		align-items: flex-start;
-		gap: 12px;
-		padding: 24px 16px;
+		gap: var(--space-3);
+		padding: var(--space-6) var(--space-4);
 	}
 	.failed p {
 		margin: 0;
 		color: var(--ink-muted);
-		font-size: 15px;
+		font-size: var(--text-row);
 	}
 	.failed button {
 		min-height: 44px;
@@ -231,8 +231,8 @@
 	.plain {
 		display: flex;
 		flex-direction: column;
-		gap: 12px;
-		padding: 16px 16px 24px;
+		gap: var(--space-3);
+		padding: var(--space-4) var(--space-4) var(--space-6);
 		min-width: 0;
 	}
 	/* The way back, and the assistant at the right. */
@@ -240,7 +240,7 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 8px;
+		gap: var(--space-2);
 		min-width: 0;
 	}
 	.line > :global(.ask:only-child) {
@@ -253,13 +253,13 @@
 		min-height: 44px;
 		margin: -8px 0 -8px -6px;
 		color: var(--ink-muted);
-		font-size: 15px;
+		font-size: var(--text-row);
 		font-weight: 600;
 		text-decoration: none;
 	}
 	h1 {
 		margin: 0;
-		font-size: 28px;
+		font-size: var(--text-title);
 		font-weight: 800;
 		letter-spacing: -0.02em;
 	}
@@ -298,7 +298,7 @@
 		gap: 3px;
 		border-radius: 12px;
 		color: var(--ink-muted);
-		font-size: 11px;
+		font-size: var(--text-label);
 		font-weight: 600;
 		text-decoration: none;
 	}
@@ -342,7 +342,7 @@
 	   (a thermostat's under its buttons, a timer's over its own). */
 	.phone :global(a.nm) {
 		position: relative;
-		padding: 4px 0 26px;
+		padding: var(--space-1) 0 26px;
 		margin: -4px 0 -26px;
 	}
 	.phone :global(.tile button.nm) {
@@ -376,8 +376,8 @@
 		align-items: center;
 		gap: 10px;
 		min-height: 48px;
-		padding: 4px 10px;
-		border-radius: 10px;
+		padding: var(--space-1) 10px;
+		border-radius: var(--r-m);
 		color: var(--ink);
 		font: 600 13px var(--font);
 		text-decoration: none;
@@ -386,7 +386,7 @@
 		display: block;
 		color: var(--ink-muted);
 		font-weight: 500;
-		font-size: 11px;
+		font-size: var(--text-label);
 	}
 	.mic {
 		width: 28px;

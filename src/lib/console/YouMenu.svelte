@@ -255,8 +255,8 @@
 		display: flex;
 		align-items: center;
 		gap: 10px;
-		padding: 8px 10px 10px;
-		border-radius: 10px;
+		padding: var(--space-2) 10px 10px;
+		border-radius: var(--r-m);
 		color: var(--ink);
 	}
 	.mh .who {
@@ -271,19 +271,19 @@
 		display: flex;
 		flex-direction: column;
 		min-width: 0;
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.who small {
 		color: var(--ink-muted);
-		font-size: 11px;
+		font-size: var(--text-label);
 	}
 	.row {
 		display: flex;
 		align-items: center;
 		gap: 10px;
 		min-height: 44px;
-		padding: 4px 10px;
-		border-radius: 10px;
+		padding: var(--space-1) 10px;
+		border-radius: var(--r-m);
 		color: var(--ink);
 		font: 600 13px var(--font);
 	}
@@ -298,7 +298,7 @@
 		display: block;
 		color: var(--ink-muted);
 		font-weight: 500;
-		font-size: 11px;
+		font-size: var(--text-label);
 	}
 	.mic {
 		width: 28px;
@@ -313,7 +313,7 @@
 	select {
 		max-width: 140px;
 		height: 30px;
-		padding: 0 8px;
+		padding: 0 var(--space-2);
 		border: 0;
 		border-radius: 8px;
 		background: color-mix(in srgb, var(--ink) 7%, transparent);
@@ -323,7 +323,7 @@
 	.block {
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: var(--space-2);
 		padding: 6px 10px 10px;
 	}
 	.seg {
@@ -331,7 +331,7 @@
 		grid-template-columns: repeat(var(--n), minmax(0, 1fr));
 		flex: none;
 		padding: 3px;
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		background: color-mix(in srgb, var(--ink) 6%, transparent);
 	}
 	.row .seg {
@@ -340,7 +340,7 @@
 	.seg button {
 		height: 30px;
 		min-width: 0;
-		padding: 0 4px;
+		padding: 0 var(--space-1);
 		border: 0;
 		border-radius: 8px;
 		background: transparent;
@@ -377,7 +377,7 @@
 		background: color-mix(in srgb, var(--ink) 6%, transparent);
 	}
 	.out {
-		margin-top: 4px;
+		margin-top: var(--space-1);
 		border-top: 1px solid color-mix(in srgb, var(--ink) 7%, transparent);
 		border-radius: 0 0 10px 10px;
 	}

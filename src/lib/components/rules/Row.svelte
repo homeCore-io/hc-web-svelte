@@ -116,7 +116,7 @@
 	em {
 		font-style: normal;
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.tools {
 		display: flex;

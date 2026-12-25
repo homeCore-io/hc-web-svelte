@@ -110,41 +110,41 @@
 		flex-direction: column;
 		gap: 6px;
 		border-top: 1px solid var(--line);
-		padding-top: 12px;
+		padding-top: var(--space-3);
 	}
 	h3 {
 		margin: 0;
-		font-size: 14px;
+		font-size: var(--text-body);
 	}
 	.row {
 		display: flex;
 		align-items: center;
 		gap: 10px;
 		min-height: 48px;
-		padding: 4px 6px 4px 12px;
+		padding: var(--space-1) 6px var(--space-1) var(--space-3);
 		border-radius: 12px;
 		background: var(--surface);
 		border: 1px solid var(--card-line);
 	}
 	.name {
 		flex: 1;
-		font-size: 14px;
+		font-size: var(--text-body);
 		font-weight: 600;
 	}
 	.sub {
 		margin: 0;
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
 	.plain {
 		height: 36px;
-		padding: 0 12px;
+		padding: 0 var(--space-3);
 		border-radius: 18px;
 		border: 1px solid var(--line);
 		background: var(--surface);
 		color: var(--ink);
 		font: inherit;
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 	}
 </style>

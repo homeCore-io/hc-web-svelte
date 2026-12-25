@@ -94,7 +94,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 14px;
-		padding: 16px;
+		padding: var(--space-4);
 	}
 	header {
 		display: flex;
@@ -108,14 +108,14 @@
 	.who,
 	.note {
 		margin: 2px 0 0;
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
 	.x {
 		border: none;
 		background: none;
 		color: var(--ink-muted);
-		padding: 4px;
+		padding: var(--space-1);
 	}
 	.styles {
 		display: grid;
@@ -125,9 +125,9 @@
 	.styles button {
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
+		gap: var(--space-1);
 		padding: 10px;
-		border-radius: 16px;
+		border-radius: var(--r-l);
 		border: 2px solid var(--card-line);
 		background: var(--surface);
 		color: var(--ink);
@@ -139,12 +139,12 @@
 	}
 	.draw {
 		display: flex;
-		gap: 4px;
+		gap: var(--space-1);
 		height: 70px;
 		padding: 6px;
-		margin-bottom: 4px;
+		margin-bottom: var(--space-1);
 		box-sizing: border-box;
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		background: var(--bg);
 	}
 	.side {
@@ -180,11 +180,11 @@
 		grid-row: span 2;
 	}
 	.name {
-		font-size: 14px;
+		font-size: var(--text-body);
 		font-weight: 700;
 	}
 	.sub {
-		font-size: 12px;
+		font-size: var(--text-small);
 		color: var(--ink-muted);
 	}
 </style>

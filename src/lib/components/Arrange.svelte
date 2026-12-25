@@ -375,7 +375,7 @@
 		border: none;
 		background: none;
 		color: var(--accent);
-		font-size: 14px;
+		font-size: var(--text-body);
 		line-height: 1;
 		cursor: nwse-resize;
 		touch-action: none;
@@ -411,7 +411,7 @@
 		position: absolute;
 		inset: 4px;
 		border: 1.5px solid var(--accent);
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: var(--surface);
 		z-index: -1;
 	}

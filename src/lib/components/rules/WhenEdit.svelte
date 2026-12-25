@@ -402,12 +402,12 @@
 		background: var(--surface-2);
 		color: var(--ink);
 		font-family: var(--font-num);
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 500;
 	}
 	details summary {
 		cursor: pointer;
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 		color: var(--accent);
 	}

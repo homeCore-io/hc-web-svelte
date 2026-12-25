@@ -410,7 +410,7 @@
 		align-items: center;
 		gap: var(--space-2);
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.find {
 		flex: 1 1 220px;
@@ -483,7 +483,7 @@
 	.quiet {
 		margin: 0;
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	@media (max-width: 700px) {
 		.row > .hc-item {

@@ -23,9 +23,9 @@
 	.sub {
 		margin: 2px 0 0;
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.pad {
-		padding: 14px 16px 20px;
+		padding: 14px var(--space-4) var(--space-5);
 	}
 </style>

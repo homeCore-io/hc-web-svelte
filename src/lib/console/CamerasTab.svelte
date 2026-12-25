@@ -217,7 +217,7 @@
 	.desk {
 		display: flex;
 		align-items: flex-start;
-		gap: 20px;
+		gap: var(--space-5);
 		padding: 0 0 0 18px;
 		min-width: 0;
 	}
@@ -243,7 +243,7 @@
 	.strip {
 		display: grid;
 		grid-template-columns: repeat(4, minmax(0, 1fr));
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	/* Each snapshot with its "⋯" over its top right corner. */
 	.tw {
@@ -256,14 +256,14 @@
 		contain: size;
 		display: flex;
 		flex-direction: column;
-		gap: 12px;
+		gap: var(--space-3);
 		min-width: 0;
 		overflow: hidden;
 	}
 	.ch {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-2);
 		min-height: 22px;
 		font-size: 12.5px;
 		font-weight: 700;
@@ -304,7 +304,7 @@
 		letter-spacing: 0.06em;
 		text-transform: uppercase;
 		padding: 3px 7px;
-		border-radius: 6px;
+		border-radius: var(--r-s);
 		background: rgba(127, 184, 255, 0.16);
 		color: #a9cdff;
 	}
@@ -361,7 +361,7 @@
 	.pager {
 		flex: none;
 		display: flex;
-		gap: 4px;
+		gap: var(--space-1);
 		margin-left: auto;
 	}
 	.pager button {
@@ -402,18 +402,18 @@
 	.et small {
 		display: block;
 		margin-top: 2px;
-		font-size: 11px;
+		font-size: var(--text-label);
 		font-weight: 500;
 		color: var(--ink-muted);
 	}
 	.note {
 		margin: 0;
-		font-size: 12px;
+		font-size: var(--text-small);
 		color: var(--ink-muted);
 	}
 	.more {
 		flex: none;
-		font-size: 12px;
+		font-size: var(--text-small);
 		color: var(--ink-muted);
 	}
 	.more:hover {

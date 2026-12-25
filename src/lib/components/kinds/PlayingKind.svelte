@@ -66,8 +66,8 @@
 	.piece {
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
-		padding: 14px 16px;
+		gap: var(--space-2);
+		padding: 14px var(--space-4);
 		border: 1px solid var(--card-line);
 		border-radius: var(--radius);
 		background: var(--surface);
@@ -80,7 +80,7 @@
 	}
 	h3 {
 		margin: 0;
-		font-size: 14px;
+		font-size: var(--text-body);
 	}
 	ul {
 		list-style: none;
@@ -132,11 +132,11 @@
 		white-space: nowrap;
 	}
 	.title {
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 	}
 	.where {
-		font-size: 12px;
+		font-size: var(--text-small);
 		color: var(--ink-muted);
 	}
 	.pause {
@@ -144,7 +144,7 @@
 		width: 36px;
 		height: 36px;
 		flex: none;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		border: 1px solid var(--line);
 		background: var(--surface);
 		color: var(--ink);

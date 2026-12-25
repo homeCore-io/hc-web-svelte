@@ -195,7 +195,7 @@
 				{#if form.dirty}<p class="quiet">
 						Save or discard the form’s changes before editing the file.
 					</p>
-				{:else}<button type="button" class="ghost" onclick={editFile}>Edit the file…</button>{/if}
+				{:else}<button type="button" class="ghost" onclick={editFile}>Edit the file</button>{/if}
 			{/if}
 		</section>
 	{:else}
@@ -274,7 +274,7 @@
 <style>
 	.basic {
 		margin: 0 0 var(--space-2);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.tabs {
 		display: inline-flex;
@@ -419,7 +419,7 @@
 	.quiet {
 		margin: 0;
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.also {
 		margin: var(--space-4) 0 var(--space-1);

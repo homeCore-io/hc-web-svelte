@@ -37,18 +37,18 @@
 	.modes {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	.mode {
 		display: flex;
 		align-items: center;
 		gap: 6px;
 		height: var(--target);
-		padding: 0 14px 0 12px;
+		padding: 0 14px 0 var(--space-3);
 		border-radius: 22px;
 		border: 1px solid var(--line);
 		background: var(--surface);
-		font-size: 14px;
+		font-size: var(--text-body);
 		font-weight: 600;
 	}
 	.mode[aria-pressed='true'] {

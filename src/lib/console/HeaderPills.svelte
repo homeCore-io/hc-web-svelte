@@ -116,10 +116,10 @@
 		height: 26px;
 		padding: 0 10px;
 		border: 0;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: color-mix(in srgb, var(--ink) 10%, transparent);
 		backdrop-filter: blur(10px);
-		font-size: 12px;
+		font-size: var(--text-small);
 		color: color-mix(in srgb, var(--ink) 90%, transparent);
 		white-space: nowrap;
 	}

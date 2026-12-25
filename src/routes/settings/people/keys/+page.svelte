@@ -545,7 +545,7 @@
 		border: 1px solid var(--line);
 		background: var(--surface-2);
 		font-family: var(--font-num);
-		font-size: 13px;
+		font-size: var(--text-note);
 		overflow-wrap: anywhere;
 		user-select: all;
 	}
@@ -599,18 +599,18 @@
 	.gname {
 		flex: none;
 		width: 110px;
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 	}
 	.check {
 		display: inline-flex;
 		align-items: center;
 		gap: 6px;
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.quiet {
 		margin: 0;
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 </style>

@@ -368,11 +368,11 @@
 	.large {
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: var(--space-2);
 		min-width: 0;
 	}
 	.standard {
-		gap: 4px;
+		gap: var(--space-1);
 	}
 	.large {
 		gap: 10px;
@@ -413,7 +413,7 @@
 		flex-direction: column;
 	}
 	.name {
-		font-size: 15px;
+		font-size: var(--text-row);
 		font-weight: 600;
 		line-height: 1.25;
 		white-space: nowrap;
@@ -421,10 +421,10 @@
 		text-overflow: ellipsis;
 	}
 	.compact .name {
-		font-size: 14px;
+		font-size: var(--text-body);
 	}
 	.doing {
-		font-size: 12px;
+		font-size: var(--text-small);
 		font-weight: 600;
 		color: var(--ink-muted);
 	}
@@ -512,7 +512,7 @@
 		pointer-events: none;
 	}
 	.label {
-		font-size: 11px;
+		font-size: var(--text-label);
 		font-weight: 700;
 		letter-spacing: 0.14em;
 		color: var(--ink-muted);
@@ -528,7 +528,7 @@
 		color: var(--ink-muted);
 	}
 	.aim {
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
 	.aim.waiting {
@@ -588,17 +588,17 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		gap: 8px;
+		gap: var(--space-2);
 		flex-wrap: wrap;
-		padding-top: 4px;
+		padding-top: var(--space-1);
 	}
 	.chip {
 		height: 30px;
-		padding: 0 12px;
-		border-radius: 999px;
+		padding: 0 var(--space-3);
+		border-radius: var(--r-pill);
 		background: var(--surface-2);
 		color: var(--ink-muted);
-		font-size: 12px;
+		font-size: var(--text-small);
 		font-weight: 600;
 		display: inline-flex;
 		align-items: center;
@@ -613,13 +613,13 @@
 		position: relative;
 		z-index: 2;
 		height: 32px;
-		padding: 0 12px;
-		border-radius: 999px;
+		padding: 0 var(--space-3);
+		border-radius: var(--r-pill);
 		border: 1px solid var(--line);
 		background: var(--surface);
 		color: var(--ink);
 		font: inherit;
-		font-size: 12px;
+		font-size: var(--text-small);
 		font-weight: 600;
 		align-self: flex-start;
 	}
@@ -632,13 +632,13 @@
 	.row {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	.row .temp {
 		font-size: 30px;
 	}
 	.row .unit {
-		font-size: 14px;
+		font-size: var(--text-body);
 	}
 	.gap {
 		flex: 1;
@@ -649,7 +649,7 @@
 		text-overflow: ellipsis;
 	}
 	.compact .doing .aim {
-		font-size: 12px;
+		font-size: var(--text-small);
 		font-weight: 500;
 	}
 	.split {
@@ -662,7 +662,7 @@
 		min-width: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 12px;
+		gap: var(--space-3);
 	}
 	@container (min-width: 520px) {
 		.split {
@@ -694,11 +694,11 @@
 		min-height: 36px;
 		padding: 0 7px;
 		border: 0;
-		border-radius: 9px;
+		border-radius: var(--r-m);
 		background: transparent;
 		color: var(--ink-muted);
 		font: inherit;
-		font-size: 12px;
+		font-size: var(--text-small);
 		font-weight: 600;
 		white-space: nowrap;
 	}

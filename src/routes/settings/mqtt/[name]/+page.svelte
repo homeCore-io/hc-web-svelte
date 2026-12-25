@@ -440,7 +440,7 @@
 <style>
 	.quiet {
 		margin: 0;
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
 	.hc-notice-text .hc-small {
@@ -471,7 +471,7 @@
 		outline: none;
 		color: var(--ink);
 		font: inherit;
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.chips {
 		display: flex;
@@ -495,7 +495,7 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
 	.scroll {

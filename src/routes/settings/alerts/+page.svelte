@@ -1048,7 +1048,7 @@
 		align-items: center;
 	}
 	.key {
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 		color: var(--ink-2);
 	}
@@ -1186,7 +1186,7 @@
 	.quiet {
 		margin: 0;
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	@media (max-width: 900px) {
 		.maker {
@@ -1235,7 +1235,7 @@
 		color: var(--ink-muted);
 	}
 	.ask-body p.quiet {
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	ul.starts {
 		gap: 0;

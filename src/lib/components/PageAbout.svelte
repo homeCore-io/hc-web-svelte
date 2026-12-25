@@ -284,18 +284,18 @@
 	.box {
 		display: flex;
 		flex-direction: column;
-		gap: 20px;
-		padding: 16px 18px 22px;
+		gap: var(--space-5);
+		padding: var(--space-4) 18px 22px;
 	}
 	header {
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	h2 {
 		margin: 0;
-		font-size: 20px;
+		font-size: var(--text-section);
 	}
 	.x {
 		flex: none;
@@ -304,7 +304,7 @@
 		width: 40px;
 		height: 40px;
 		border: 1px solid var(--line);
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: var(--surface);
 		color: var(--ink-muted);
 	}
@@ -315,7 +315,7 @@
 	}
 	h3 {
 		margin: 0;
-		font-size: 11px;
+		font-size: var(--text-label);
 		font-weight: 700;
 		letter-spacing: 0.16em;
 		text-transform: uppercase;
@@ -323,28 +323,28 @@
 	}
 	p {
 		margin: 0;
-		font-size: 14px;
+		font-size: var(--text-body);
 	}
 	small {
-		font-size: 12px;
+		font-size: var(--text-small);
 		color: var(--ink-muted);
 	}
 	.field {
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 	}
 	input {
 		height: 42px;
-		padding: 0 12px;
+		padding: 0 var(--space-3);
 		border: 1px solid var(--line);
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		background: var(--surface);
 		color: var(--ink);
 		font: inherit;
-		font-size: 15px;
+		font-size: var(--text-row);
 		font-weight: 400;
 	}
 	.icons {
@@ -355,7 +355,7 @@
 	.icons button {
 		height: 44px;
 		border: 1px solid var(--card-line);
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		background: var(--surface);
 		color: var(--ink-muted);
 		display: grid;
@@ -368,7 +368,7 @@
 	.row {
 		display: flex;
 		align-items: center;
-		gap: 12px;
+		gap: var(--space-3);
 		min-height: 44px;
 	}
 	.text {
@@ -378,7 +378,7 @@
 		flex-direction: column;
 	}
 	.text b {
-		font-size: 14px;
+		font-size: var(--text-body);
 		font-weight: 600;
 	}
 	.switch {
@@ -387,7 +387,7 @@
 		width: 48px;
 		height: 28px;
 		border: none;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: var(--track-off, var(--line));
 	}
 	.switch span {
@@ -396,7 +396,7 @@
 		left: 4px;
 		width: 20px;
 		height: 20px;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: #fff;
 		transition: left 0.15s;
 	}
@@ -409,20 +409,20 @@
 	.bar {
 		display: flex;
 		justify-content: space-around;
-		gap: 4px;
+		gap: var(--space-1);
 		margin: 0;
 		padding: 10px 6px;
 		list-style: none;
-		border-radius: 16px;
+		border-radius: var(--r-l);
 		background: var(--surface);
 		border: 1px solid var(--card-line);
 	}
 	.bar li {
 		display: flex;
 		align-items: center;
-		gap: 4px;
+		gap: var(--space-1);
 		min-width: 0;
-		font-size: 12px;
+		font-size: var(--text-small);
 		font-weight: 600;
 		color: var(--ink-muted);
 		white-space: nowrap;
@@ -434,18 +434,18 @@
 	}
 	.trouble {
 		color: var(--alert);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.remove {
 		align-self: flex-start;
 		height: 44px;
-		padding: 0 16px;
+		padding: 0 var(--space-4);
 		border: 1px solid var(--alert);
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: none;
 		color: var(--alert);
 		font: inherit;
-		font-size: 14px;
+		font-size: var(--text-body);
 		font-weight: 600;
 	}
 </style>

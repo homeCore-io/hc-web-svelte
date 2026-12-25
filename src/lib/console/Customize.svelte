@@ -1077,9 +1077,9 @@
 		z-index: 10;
 		display: flex;
 		align-items: center;
-		gap: 12px;
+		gap: var(--space-3);
 		min-height: 56px;
-		padding: 8px 18px;
+		padding: var(--space-2) 18px;
 		box-sizing: border-box;
 		background: linear-gradient(
 			90deg,
@@ -1096,7 +1096,7 @@
 	}
 	.czh h1 {
 		margin: 0;
-		font-size: 14px;
+		font-size: var(--text-body);
 		font-weight: 700;
 		color: color-mix(in srgb, var(--cz) 60%, var(--ink));
 	}
@@ -1157,13 +1157,13 @@
 		min-width: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 12px;
+		gap: var(--space-3);
 		padding: 14px 18px 18px;
 	}
 	.zone {
 		position: relative;
 		padding: 30px 14px 14px;
-		border-radius: 14px;
+		border-radius: var(--radius);
 		outline: 1.5px dashed var(--cz-line);
 		outline-offset: -1px;
 	}
@@ -1172,8 +1172,8 @@
 		left: 12px;
 		top: 8px;
 		z-index: 2;
-		padding: 2px 8px;
-		border-radius: 6px;
+		padding: 2px var(--space-2);
+		border-radius: var(--r-s);
 		background: color-mix(in srgb, var(--cz) 18%, transparent);
 		color: color-mix(in srgb, var(--cz) 70%, var(--ink));
 		font-size: 10.5px;
@@ -1202,7 +1202,7 @@
 	}
 	.hc {
 		position: relative;
-		padding: 0 22px 16px;
+		padding: 0 22px var(--space-4);
 		color: #f3f4f7;
 	}
 	.title {
@@ -1216,7 +1216,7 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 6px;
-		margin-top: 8px;
+		margin-top: var(--space-2);
 	}
 	.chips:empty {
 		display: none;
@@ -1226,7 +1226,7 @@
 		display: inline-flex;
 		align-items: center;
 		padding: 0 10px;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: rgba(79, 224, 160, 0.16);
 		color: #b8f5d8;
 		font-size: 11.5px;
@@ -1237,7 +1237,7 @@
 	.row {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px;
+		gap: var(--space-2);
 		align-items: center;
 	}
 	.grip {
@@ -1303,11 +1303,11 @@
 	.fav {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-2);
 		height: 48px;
-		padding: 0 6px 0 8px;
+		padding: 0 6px 0 var(--space-2);
 		box-sizing: border-box;
-		border-radius: 14px;
+		border-radius: var(--radius);
 		background: color-mix(in srgb, var(--ink) 7%, transparent);
 		box-shadow: inset 0 0 0 1px var(--cz-line);
 		font-size: 12.5px;
@@ -1331,7 +1331,7 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-		font-size: 11px;
+		font-size: var(--text-label);
 		font-weight: 500;
 		color: var(--ink-muted);
 	}
@@ -1342,7 +1342,7 @@
 		height: 48px;
 		padding: 0 14px;
 		border: 0;
-		border-radius: 14px;
+		border-radius: var(--radius);
 		background: transparent;
 		box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--cz) 60%, transparent);
 		color: color-mix(in srgb, var(--cz) 70%, var(--ink));
@@ -1356,10 +1356,10 @@
 		align-items: center;
 		gap: 6px;
 		height: 40px;
-		padding: 0 6px 0 4px;
-		border-radius: 11px;
+		padding: 0 6px 0 var(--space-1);
+		border-radius: var(--radius-chip);
 		background: color-mix(in srgb, var(--ink) 6%, transparent);
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 	}
 	.tab.home {
@@ -1384,19 +1384,19 @@
 		cursor: pointer;
 	}
 	.tn {
-		padding: 0 4px;
+		padding: 0 var(--space-1);
 	}
 
 	/* ---- the Lights tab's columns ---- */
 	.desk {
 		align-items: flex-start;
-		gap: 12px;
+		gap: var(--space-3);
 	}
 	.col {
 		width: 230px;
 		box-sizing: border-box;
 		padding: 10px;
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		outline: 1px dashed color-mix(in srgb, var(--ink) 14%, transparent);
 		background: var(--bg);
 	}
@@ -1404,7 +1404,7 @@
 		display: flex;
 		align-items: center;
 		gap: 6px;
-		margin-bottom: 8px;
+		margin-bottom: var(--space-2);
 	}
 	.cht {
 		flex: 1;
@@ -1435,10 +1435,10 @@
 	.item {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-2);
 		height: 32px;
-		padding: 0 4px 0 10px;
-		margin-bottom: 4px;
+		padding: 0 var(--space-1) 0 10px;
+		margin-bottom: var(--space-1);
 		border-radius: 8px;
 		background: color-mix(in srgb, var(--ink) 4%, transparent);
 		font-size: 12.5px;
@@ -1462,15 +1462,15 @@
 		flex: 0 0 300px;
 		min-width: 0;
 		box-sizing: border-box;
-		padding: 6px 16px 16px;
+		padding: 6px var(--space-4) var(--space-4);
 		background: color-mix(in srgb, var(--side, var(--surface)) 82%, transparent);
 		box-shadow: inset 1px 0 0 var(--con-edge);
 	}
 	.sec {
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
-		padding: 12px 0;
+		gap: var(--space-2);
+		padding: var(--space-3) 0;
 		border-bottom: 1px solid var(--con-edge);
 	}
 	.sec.last {
@@ -1478,7 +1478,7 @@
 	}
 	.sh {
 		margin: 0;
-		font-size: 11px;
+		font-size: var(--text-label);
 		font-weight: 700;
 		letter-spacing: 0.06em;
 		color: var(--ink-muted);
@@ -1500,7 +1500,7 @@
 	.via {
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
+		gap: var(--space-1);
 	}
 	.via small {
 		font-size: 10.5px;
@@ -1513,7 +1513,7 @@
 		width: 100%;
 		min-width: 0;
 		height: 32px;
-		padding: 0 8px;
+		padding: 0 var(--space-2);
 		border: 0;
 		border-radius: 8px;
 		background: color-mix(in srgb, var(--ink) 9%, transparent);
@@ -1529,7 +1529,7 @@
 		display: grid;
 		grid-template-columns: repeat(var(--n), minmax(0, 1fr));
 		padding: 3px;
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		background: color-mix(in srgb, var(--ink) 6%, transparent);
 	}
 	.seg button {
@@ -1538,7 +1538,7 @@
 		align-items: center;
 		justify-content: center;
 		min-height: 30px;
-		padding: 2px 4px;
+		padding: 2px var(--space-1);
 		border: 0;
 		border-radius: 8px;
 		background: transparent;
@@ -1560,7 +1560,7 @@
 	.btns {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px;
+		gap: var(--space-2);
 	}
 
 	/* ---- the photo's spots ---- */
@@ -1568,7 +1568,7 @@
 		position: relative;
 		width: 100%;
 		margin: 0 auto;
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		overflow: hidden;
 		cursor: crosshair;
 		background: #0c0d12;
@@ -1606,10 +1606,10 @@
 		z-index: 1;
 		transform: translate(-50%, 18px);
 		padding: 2px 7px;
-		border-radius: 6px;
+		border-radius: var(--r-s);
 		background: rgba(0, 0, 0, 0.55);
 		color: #e9ecf2;
-		font-size: 11px;
+		font-size: var(--text-label);
 		font-weight: 600;
 		white-space: nowrap;
 		pointer-events: none;
@@ -1624,7 +1624,7 @@
 		margin: 0;
 	}
 	.pv {
-		font-size: 11px;
+		font-size: var(--text-label);
 		font-weight: 600;
 		color: var(--ink-muted);
 	}
@@ -1640,8 +1640,8 @@
 	.srow {
 		display: flex;
 		align-items: center;
-		gap: 8px;
-		padding: 6px 8px;
+		gap: var(--space-2);
+		padding: 6px var(--space-2);
 		border: 0;
 		border-radius: 9px;
 		background: transparent;
@@ -1674,7 +1674,7 @@
 	.trow {
 		display: flex;
 		align-items: center;
-		gap: 12px;
+		gap: var(--space-3);
 		font-size: 12.5px;
 	}
 	.nm {
@@ -1683,7 +1683,7 @@
 	}
 	.nm small {
 		display: block;
-		font-size: 11px;
+		font-size: var(--text-label);
 		color: var(--ink-muted);
 	}
 	.tg {
@@ -1693,7 +1693,7 @@
 		height: 26px;
 		padding: 0;
 		border: 0;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: color-mix(in srgb, var(--ink) 14%, transparent);
 		cursor: pointer;
 	}
@@ -1789,7 +1789,7 @@
 	.cands {
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
+		gap: var(--space-1);
 		min-height: 0;
 		overflow: auto;
 	}
@@ -1799,9 +1799,9 @@
 		align-items: center;
 		gap: 10px;
 		height: 44px;
-		padding: 0 12px 0 8px;
+		padding: 0 var(--space-3) 0 var(--space-2);
 		border: 0;
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		background: color-mix(in srgb, var(--ink) 4%, transparent);
 		color: var(--ink);
 		font: 600 13px var(--font);

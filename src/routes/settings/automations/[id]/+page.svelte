@@ -924,7 +924,7 @@
 		border-radius: var(--r-m);
 		border: 1px solid var(--line);
 		background: var(--surface);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.fix {
 		display: flex;
@@ -1070,7 +1070,7 @@
 		flex-wrap: wrap;
 		align-items: baseline;
 		gap: var(--space-2);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.k {
 		flex: none;
@@ -1146,7 +1146,7 @@
 	.quiet {
 		margin: 0;
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	@media (max-width: 699px) {
 		.time {

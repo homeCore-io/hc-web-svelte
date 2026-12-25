@@ -138,7 +138,7 @@
 		position: relative;
 		width: 100%;
 		height: 100%;
-		border-radius: 16px;
+		border-radius: var(--r-l);
 		overflow: hidden;
 		background: #05060a;
 		color: #e9ecf2;
@@ -163,17 +163,17 @@
 		display: grid;
 		place-items: center;
 		color: #9aa2b1;
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.what {
 		position: absolute;
 		left: 14px;
 		top: 50px;
-		padding: 2px 8px;
-		border-radius: 6px;
+		padding: 2px var(--space-2);
+		border-radius: var(--r-s);
 		background: #ffc46b;
 		color: #1a0f05;
-		font-size: 11px;
+		font-size: var(--text-label);
 		font-weight: 700;
 	}
 	.ov {
@@ -182,13 +182,13 @@
 		top: 12px;
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-2);
 		max-width: calc(100% - 200px);
 		padding: 5px 10px;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: rgba(5, 6, 10, 0.62);
 		backdrop-filter: blur(10px);
-		font-size: 12px;
+		font-size: var(--text-small);
 		font-weight: 600;
 		white-space: nowrap;
 		overflow: hidden;
@@ -196,7 +196,7 @@
 	}
 	.ov small {
 		color: #9aa2b1;
-		font-size: 12px;
+		font-size: var(--text-small);
 		font-weight: 500;
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -240,7 +240,7 @@
 		background: rgba(5, 6, 10, 0.62);
 		backdrop-filter: blur(10px);
 		color: #e9ecf2;
-		font-size: 12px;
+		font-size: var(--text-small);
 		font-weight: 600;
 		cursor: pointer;
 		display: inline-flex;
@@ -269,10 +269,10 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 12px;
-		padding: 12px 14px;
+		gap: var(--space-3);
+		padding: var(--space-3) 14px;
 		background: linear-gradient(0deg, rgba(5, 6, 10, 0.85), transparent);
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 	}
 	.snapbar small {

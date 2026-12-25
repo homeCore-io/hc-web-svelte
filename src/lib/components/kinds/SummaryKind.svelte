@@ -60,13 +60,13 @@
 		margin-right: -1px;
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(62px, 1fr));
-		gap: 14px 8px;
-		padding-top: 4px;
+		gap: 14px var(--space-2);
+		padding-top: var(--space-1);
 	}
 	.number {
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
+		gap: var(--space-1);
 		min-width: 0;
 	}
 	.label {
@@ -81,7 +81,7 @@
 	}
 	.value {
 		font-family: var(--font-num);
-		font-size: 28px;
+		font-size: var(--text-title);
 		line-height: 1;
 		font-weight: 500;
 	}
@@ -93,7 +93,7 @@
 		color: var(--ink-muted);
 	}
 	.sub {
-		font-size: 12px;
+		font-size: var(--text-small);
 		color: var(--ink-muted);
 		white-space: nowrap;
 		overflow: hidden;
@@ -102,14 +102,14 @@
 	@media (min-width: 700px) {
 		.numbers {
 			grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-			gap: 18px 20px;
+			gap: 18px var(--space-5);
 		}
 		.number {
-			padding-right: 20px;
+			padding-right: var(--space-5);
 			border-right: 1px solid var(--line);
 		}
 		.label {
-			font-size: 11px;
+			font-size: var(--text-label);
 			letter-spacing: 0.14em;
 		}
 		.value {
@@ -127,7 +127,7 @@
 			font-size: 22px;
 		}
 		.unit {
-			font-size: 20px;
+			font-size: var(--text-section);
 		}
 	}
 </style>

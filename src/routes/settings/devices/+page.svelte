@@ -490,7 +490,7 @@
 		outline: none;
 		color: var(--ink);
 		font: inherit;
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.chips {
 		display: flex;
@@ -506,7 +506,7 @@
 		align-items: center;
 		gap: var(--space-2);
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.check {
 		color: var(--ink);
@@ -517,7 +517,7 @@
 		border-radius: var(--r-m);
 		border: 1px solid var(--line);
 		background: var(--surface);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.orphans {
 		display: block;
@@ -551,7 +551,7 @@
 	.why {
 		flex: 1 1 280px;
 		min-width: 0;
-		font-size: 13px;
+		font-size: var(--text-note);
 		line-height: 20px;
 		color: var(--ink-2);
 	}
@@ -617,7 +617,7 @@
 	}
 	.quiet {
 		margin: 0;
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.lead {
 		margin: 0;
@@ -669,6 +669,6 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 </style>

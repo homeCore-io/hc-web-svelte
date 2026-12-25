@@ -105,8 +105,8 @@
 		display: flex;
 		flex-direction: column;
 		gap: 2px;
-		padding: 8px 10px;
-		font-size: 11px;
+		padding: var(--space-2) 10px;
+		font-size: var(--text-label);
 		font-weight: 700;
 		letter-spacing: 0.06em;
 		text-transform: uppercase;
@@ -122,10 +122,10 @@
 		align-items: center;
 		gap: 10px;
 		min-height: 44px;
-		padding: 4px 10px;
-		border-radius: 10px;
+		padding: var(--space-1) 10px;
+		border-radius: var(--r-m);
 		color: var(--ink);
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 		text-decoration: none;
 	}
@@ -137,7 +137,7 @@
 		display: block;
 		color: var(--ink-muted);
 		font-weight: 500;
-		font-size: 11px;
+		font-size: var(--text-label);
 	}
 	.mt {
 		flex: 1;
@@ -154,7 +154,7 @@
 		color: var(--ink-muted);
 	}
 	.all {
-		margin-top: 4px;
+		margin-top: var(--space-1);
 		border-top: 1px solid color-mix(in srgb, var(--ink) 7%, transparent);
 		border-radius: 0 0 10px 10px;
 	}

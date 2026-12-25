@@ -1,0 +1,601 @@
+{
+	"../src/lib/components/AddCard.svelte": {
+		"color": 3,
+		"size": 2
+	},
+	"../src/lib/components/AlertList.svelte": {
+		"size": 4,
+		"color": 1
+	},
+	"../src/lib/components/Avatar.svelte": {
+		"color": 1
+	},
+	"../src/lib/components/Backdrop.svelte": {
+		"color": 2
+	},
+	"../src/lib/components/BatteryList.svelte": {
+		"size": 1
+	},
+	"../src/lib/components/CardSettings.svelte": {
+		"color": 1,
+		"size": 1
+	},
+	"../src/lib/components/CompareChart.svelte": {
+		"size": 1
+	},
+	"../src/lib/components/CustomiseBar.svelte": {
+		"size": 1
+	},
+	"../src/lib/components/Details.svelte": {
+		"size": 5
+	},
+	"../src/lib/components/DetailsHost.svelte": {
+		"color": 2,
+		"size": 1
+	},
+	"../src/lib/components/DisplayRest.svelte": {
+		"color": 9
+	},
+	"../src/lib/components/DoSomething.svelte": {
+		"size": 2
+	},
+	"../src/lib/components/EditBar.svelte": {
+		"size": 1
+	},
+	"../src/lib/components/EditMenu.svelte": {
+		"size": 2,
+		"color": 1
+	},
+	"../src/lib/components/EveryRoom.svelte": {
+		"size": 2
+	},
+	"../src/lib/components/FieldBox.svelte": {
+		"color": 3,
+		"size": 4
+	},
+	"../src/lib/components/GenericDeviceCard.svelte": {
+		"color": 1,
+		"size": 4
+	},
+	"../src/lib/components/KindSettings.svelte": {
+		"color": 1,
+		"size": 2
+	},
+	"../src/lib/components/Kiosk.svelte": {
+		"size": 4
+	},
+	"../src/lib/components/LayoutMenu.svelte": {
+		"color": 1
+	},
+	"../src/lib/components/LookPicker.svelte": {
+		"size": 1,
+		"color": 7
+	},
+	"../src/lib/components/ModeChips.svelte": {
+		"size": 1
+	},
+	"../src/lib/components/NewPage.svelte": {
+		"color": 2,
+		"size": 1
+	},
+	"../src/lib/components/NewSection.svelte": {
+		"color": 1,
+		"size": 2
+	},
+	"../src/lib/components/PageAbout.svelte": {
+		"color": 2
+	},
+	"../src/lib/components/PageView.svelte": {
+		"color": 2
+	},
+	"../src/lib/components/PicturePicker.svelte": {
+		"color": 9,
+		"size": 4
+	},
+	"../src/lib/components/PinPad.svelte": {
+		"color": 1,
+		"size": 3
+	},
+	"../src/lib/components/ReplaceDevice.svelte": {
+		"size": 1
+	},
+	"../src/lib/components/RoomBox.svelte": {
+		"color": 3,
+		"size": 2
+	},
+	"../src/lib/components/RoomRow.svelte": {
+		"size": 1
+	},
+	"../src/lib/components/SceneCard.svelte": {
+		"size": 1
+	},
+	"../src/lib/components/SearchBox.svelte": {
+		"color": 1,
+		"size": 1
+	},
+	"../src/lib/components/SectionTools.svelte": {
+		"size": 1
+	},
+	"../src/lib/components/Shell.svelte": {
+		"size": 3
+	},
+	"../src/lib/components/StackSettings.svelte": {
+		"color": 2,
+		"size": 2
+	},
+	"../src/lib/components/StylePicker.svelte": {
+		"color": 1,
+		"size": 2
+	},
+	"../src/lib/components/ThermostatBody.svelte": {
+		"size": 6,
+		"color": 1
+	},
+	"../src/lib/components/Toggle.svelte": {
+		"color": 2
+	},
+	"../src/lib/components/Tools.svelte": {
+		"size": 1
+	},
+	"../src/lib/components/UnlockedBar.svelte": {
+		"size": 1
+	},
+	"../src/lib/components/admin/LocationHelp.svelte": {
+		"size": 2
+	},
+	"../src/lib/components/admin/ScenesTransfer.svelte": {
+		"size": 2
+	},
+	"../src/lib/components/admin/WhitelistHint.svelte": {
+		"size": 1
+	},
+	"../src/lib/components/form/Control.svelte": {
+		"size": 1
+	},
+	"../src/lib/components/form/ImportField.svelte": {
+		"size": 2
+	},
+	"../src/lib/components/form/OrderList.svelte": {
+		"size": 2
+	},
+	"../src/lib/components/form/PictureField.svelte": {
+		"size": 1
+	},
+	"../src/lib/components/form/SensorField.svelte": {
+		"size": 1
+	},
+	"../src/lib/components/form/SensorPicker.svelte": {
+		"color": 2,
+		"size": 8
+	},
+	"../src/lib/components/form/SourceTable.svelte": {
+		"size": 1
+	},
+	"../src/lib/components/kinds/AlertsKind.svelte": {
+		"size": 1
+	},
+	"../src/lib/components/kinds/ChartKind.svelte": {
+		"size": 1
+	},
+	"../src/lib/components/kinds/ChipsKind.svelte": {
+		"size": 1
+	},
+	"../src/lib/components/kinds/HeadingKind.svelte": {
+		"size": 1
+	},
+	"../src/lib/components/kinds/ItemList.svelte": {
+		"size": 2
+	},
+	"../src/lib/components/kinds/PictureKind.svelte": {
+		"color": 2
+	},
+	"../src/lib/components/kinds/PlayingKind.svelte": {
+		"size": 1
+	},
+	"../src/lib/components/kinds/StackKind.svelte": {
+		"size": 10,
+		"color": 2
+	},
+	"../src/lib/components/kinds/SummaryKind.svelte": {
+		"size": 5
+	},
+	"../src/lib/components/kinds/WeatherClock.svelte": {
+		"color": 7,
+		"size": 2
+	},
+	"../src/lib/components/kinds/WeatherKind.svelte": {
+		"size": 2
+	},
+	"../src/lib/components/looks/AreasEditor.svelte": {
+		"size": 7,
+		"color": 1
+	},
+	"../src/lib/components/looks/DrawingEditor.svelte": {
+		"size": 5
+	},
+	"../src/lib/components/looks/LookEditor.svelte": {
+		"size": 2,
+		"color": 1
+	},
+	"../src/lib/components/looks/LookPreview.svelte": {
+		"size": 1
+	},
+	"../src/lib/components/looks/MadeDrawing.svelte": {
+		"size": 2
+	},
+	"../src/lib/components/looks/PluginRest.svelte": {
+		"color": 1
+	},
+	"../src/lib/components/pick/DateField.svelte": {
+		"size": 3,
+		"font": 1
+	},
+	"../src/lib/components/pick/Popover.svelte": {
+		"color": 1,
+		"font": 1
+	},
+	"../src/lib/components/pick/TimeField.svelte": {
+		"size": 4,
+		"font": 1
+	},
+	"../src/lib/components/plugins/ActionRun.svelte": {
+		"size": 4
+	},
+	"../src/lib/components/plugins/PluginSettings.svelte": {
+		"size": 7
+	},
+	"../src/lib/components/plugins/PublisherRefused.svelte": {
+		"size": 2
+	},
+	"../src/lib/components/rooms/RoomSheet.svelte": {
+		"size": 2,
+		"color": 1
+	},
+	"../src/lib/components/rules/FieldInput.svelte": {
+		"size": 2
+	},
+	"../src/lib/components/rules/KindPicker.svelte": {
+		"size": 1
+	},
+	"../src/lib/components/rules/ModeCriteria.svelte": {
+		"size": 1
+	},
+	"../src/lib/components/rules/PerMode.svelte": {
+		"size": 1
+	},
+	"../src/lib/components/rules/Row.svelte": {
+		"size": 3
+	},
+	"../src/lib/components/rules/RuleEditor.svelte": {
+		"size": 6
+	},
+	"../src/lib/components/rules/StepEdit.svelte": {
+		"size": 3
+	},
+	"../src/lib/components/rules/Words.svelte": {
+		"size": 1
+	},
+	"../src/lib/console/AudioBar.svelte": {
+		"color": 17,
+		"size": 8
+	},
+	"../src/lib/console/CamControls.svelte": {
+		"size": 2,
+		"color": 14
+	},
+	"../src/lib/console/CamerasTab.svelte": {
+		"size": 8,
+		"color": 4
+	},
+	"../src/lib/console/CamerasWall.svelte": {
+		"size": 9,
+		"color": 8
+	},
+	"../src/lib/console/ClimateTab.svelte": {
+		"color": 9,
+		"size": 1
+	},
+	"../src/lib/console/Col.svelte": {
+		"size": 3,
+		"color": 11
+	},
+	"../src/lib/console/ConsoleHome.svelte": {
+		"color": 29,
+		"size": 14
+	},
+	"../src/lib/console/ConsoleRoom.svelte": {
+		"color": 9,
+		"size": 7
+	},
+	"../src/lib/console/ConsoleShell.svelte": {
+		"size": 6,
+		"color": 4
+	},
+	"../src/lib/console/Customize.svelte": {
+		"color": 30,
+		"size": 28
+	},
+	"../src/lib/console/DoorsTab.svelte": {
+		"size": 4,
+		"color": 36
+	},
+	"../src/lib/console/EvClimate.svelte": {
+		"size": 4,
+		"color": 3
+	},
+	"../src/lib/console/EvHead.svelte": {
+		"size": 4,
+		"color": 2
+	},
+	"../src/lib/console/EvLights.svelte": {
+		"color": 8,
+		"size": 3
+	},
+	"../src/lib/console/EvMedia.svelte": {
+		"color": 4
+	},
+	"../src/lib/console/EvSecurity.svelte": {
+		"size": 2,
+		"color": 1
+	},
+	"../src/lib/console/EvWater.svelte": {
+		"color": 8,
+		"size": 1
+	},
+	"../src/lib/console/EventShot.svelte": {
+		"color": 2,
+		"size": 1
+	},
+	"../src/lib/console/Everywhere.svelte": {
+		"size": 3,
+		"color": 12
+	},
+	"../src/lib/console/EverywhereStatus.svelte": {
+		"size": 1,
+		"color": 6
+	},
+	"../src/lib/console/Fader.svelte": {
+		"color": 23,
+		"size": 8
+	},
+	"../src/lib/console/HeaderPills.svelte": {
+		"color": 7
+	},
+	"../src/lib/console/HomePills.svelte": {
+		"color": 5
+	},
+	"../src/lib/console/HomeScenes.svelte": {
+		"size": 3,
+		"color": 1
+	},
+	"../src/lib/console/HomeScenesEdit.svelte": {
+		"size": 5
+	},
+	"../src/lib/console/HouseMenu.svelte": {
+		"size": 1
+	},
+	"../src/lib/console/Keypad.svelte": {
+		"color": 15,
+		"size": 3
+	},
+	"../src/lib/console/Level.svelte": {
+		"size": 2,
+		"color": 1
+	},
+	"../src/lib/console/LightsTab.svelte": {
+		"size": 7,
+		"color": 6
+	},
+	"../src/lib/console/Live.svelte": {
+		"color": 1
+	},
+	"../src/lib/console/MediaTab.svelte": {
+		"size": 24,
+		"color": 37
+	},
+	"../src/lib/console/Moved.svelte": {
+		"size": 2
+	},
+	"../src/lib/console/Place.svelte": {
+		"size": 1
+	},
+	"../src/lib/console/Placer.svelte": {
+		"color": 4,
+		"size": 5
+	},
+	"../src/lib/console/RoomPhoto.svelte": {
+		"color": 3
+	},
+	"../src/lib/console/Row.svelte": {
+		"color": 6,
+		"size": 1
+	},
+	"../src/lib/console/SensorsTab.svelte": {
+		"size": 12,
+		"color": 8
+	},
+	"../src/lib/console/Switch.svelte": {
+		"color": 20,
+		"size": 2
+	},
+	"../src/lib/console/SwitchTile.svelte": {
+		"color": 6,
+		"size": 1
+	},
+	"../src/lib/console/Thermo.svelte": {
+		"color": 17,
+		"size": 5
+	},
+	"../src/lib/console/ThermoMini.svelte": {
+		"color": 10,
+		"size": 2
+	},
+	"../src/lib/console/Thumb.svelte": {
+		"size": 5,
+		"color": 14
+	},
+	"../src/lib/console/TimerTile.svelte": {
+		"color": 1,
+		"size": 1
+	},
+	"../src/lib/console/Viewer.svelte": {
+		"color": 20,
+		"size": 1
+	},
+	"../src/lib/console/WaterTab.svelte": {
+		"color": 23,
+		"size": 1
+	},
+	"../src/lib/console/WeatherBand.svelte": {
+		"size": 14,
+		"color": 1
+	},
+	"../src/lib/console/YouMenu.svelte": {
+		"size": 3
+	},
+	"../src/lib/console/phone/CamPhone.svelte": {
+		"color": 1,
+		"size": 2
+	},
+	"../src/lib/console/phone/LampSheet.svelte": {
+		"size": 6,
+		"color": 9
+	},
+	"../src/lib/console/phone/PhoneEverywhere.svelte": {
+		"size": 1
+	},
+	"../src/lib/console/phone/PhoneHome.svelte": {
+		"color": 12
+	},
+	"../src/lib/console/phone/PhoneLights.svelte": {
+		"size": 2,
+		"color": 6
+	},
+	"../src/lib/console/phone/PhoneRoom.svelte": {
+		"color": 6,
+		"size": 4
+	},
+	"../src/lib/console/phone/PhoneRooms.svelte": {
+		"color": 6
+	},
+	"../src/lib/console/phone/PhoneShell.svelte": {
+		"size": 3,
+		"color": 1
+	},
+	"../src/lib/console/phone/RoomTile.svelte": {
+		"size": 1,
+		"color": 11
+	},
+	"../src/lib/console/phone/Sheet.svelte": {
+		"color": 2,
+		"size": 3
+	},
+	"../src/lib/lit/LitArt.svelte": {
+		"color": 10,
+		"size": 2
+	},
+	"../src/lib/lit/LitChip.svelte": {
+		"size": 3
+	},
+	"../src/lib/lit/LitDoor.svelte": {
+		"size": 5,
+		"color": 1
+	},
+	"../src/lib/lit/LitLamp.svelte": {
+		"size": 1,
+		"color": 1
+	},
+	"../src/lib/lit/LitReading.svelte": {
+		"size": 2
+	},
+	"../src/lib/lit/LitRest.svelte": {
+		"color": 9,
+		"size": 3
+	},
+	"../src/lib/lit/LitRow.svelte": {
+		"color": 1
+	},
+	"../src/lib/lit/LitScene.svelte": {
+		"color": 4
+	},
+	"../src/lib/lit/LitSwitch.svelte": {
+		"size": 2,
+		"color": 2
+	},
+	"../src/lib/lit/LitWatch.svelte": {
+		"size": 1,
+		"color": 1
+	},
+	"../src/lib/lit/NeedsKind.svelte": {
+		"size": 1
+	},
+	"../src/lib/lit/RoomHeadKind.svelte": {
+		"color": 3,
+		"size": 4
+	},
+	"../src/lib/parts.css": {
+		"size": 1,
+		"color": 1
+	},
+	"../src/lib/pluginUi/AskButton.svelte": {
+		"size": 4,
+		"color": 2
+	},
+	"../src/lib/pluginUi/kit.css": {
+		"size": 3,
+		"font": 2,
+		"color": 3
+	},
+	"../src/routes/alerts/+page.svelte": {
+		"size": 2
+	},
+	"../src/routes/ask/+page.svelte": {
+		"size": 1
+	},
+	"../src/routes/display/+page.svelte": {
+		"size": 3
+	},
+	"../src/routes/login/+page.svelte": {
+		"size": 2
+	},
+	"../src/routes/me/+page.svelte": {
+		"size": 4
+	},
+	"../src/routes/me/picture/+page.svelte": {
+		"color": 1,
+		"size": 2
+	},
+	"../src/routes/settings/alerts/+page.svelte": {
+		"size": 2
+	},
+	"../src/routes/settings/audit/+page.svelte": {
+		"size": 1
+	},
+	"../src/routes/settings/configuration/+page.svelte": {
+		"size": 1
+	},
+	"../src/routes/settings/data/+page.svelte": {
+		"size": 1
+	},
+	"../src/routes/settings/events/+page.svelte": {
+		"size": 1
+	},
+	"../src/routes/settings/logs/+page.svelte": {
+		"size": 1
+	},
+	"../src/routes/settings/plugins/[id]/+page.svelte": {
+		"size": 2
+	},
+	"../src/routes/settings/plugins/add/+page.svelte": {
+		"size": 2
+	},
+	"../src/routes/settings/plugins/runtimes/+page.svelte": {
+		"size": 3
+	},
+	"../src/routes/settings/scenes/+page.svelte": {
+		"size": 4
+	},
+	"../src/routes/settings/system/diagnostics/+page.svelte": {
+		"size": 2
+	}
+}

@@ -374,7 +374,7 @@
 	.tbtn {
 		flex: none;
 		height: 30px;
-		padding: 0 12px;
+		padding: 0 var(--space-3);
 		border: 0;
 		border-radius: 9px;
 		background: color-mix(in srgb, var(--ink) 9%, transparent);
@@ -422,7 +422,7 @@
 		color: #b4471c;
 	}
 	.big small {
-		font-size: 12px;
+		font-size: var(--text-small);
 		color: var(--ink-muted);
 	}
 	.doorv,

@@ -237,7 +237,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 14px;
-		padding: 16px 18px 20px;
+		padding: var(--space-4) 18px var(--space-5);
 	}
 	header {
 		display: flex;
@@ -246,7 +246,7 @@
 	}
 	h2 {
 		margin: 0;
-		font-size: 20px;
+		font-size: var(--text-section);
 	}
 	.x {
 		display: grid;
@@ -254,7 +254,7 @@
 		width: 40px;
 		height: 40px;
 		border: 1px solid var(--line);
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: var(--surface);
 		color: var(--ink-muted);
 	}
@@ -271,7 +271,7 @@
 	.grid {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-		gap: 8px;
+		gap: var(--space-2);
 		align-content: start;
 		max-height: 60vh;
 		overflow: auto;
@@ -296,7 +296,7 @@
 		border-style: dashed;
 		color: var(--accent);
 		font-weight: 600;
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.tile img {
 		width: 100%;
@@ -313,10 +313,10 @@
 		left: 0;
 		right: 0;
 		bottom: 0;
-		padding: 14px 8px 5px;
+		padding: 14px var(--space-2) 5px;
 		background: linear-gradient(transparent, rgba(0, 0, 0, 0.75));
 		color: #fff;
-		font-size: 11.5px;
+		font-size: var(--text-small);
 		text-align: left;
 		white-space: nowrap;
 		overflow: hidden;
@@ -343,8 +343,8 @@
 		flex-direction: column;
 		align-items: center;
 		justify-content: center;
-		gap: 8px;
-		font-size: 12px;
+		gap: var(--space-2);
+		font-size: var(--text-small);
 		color: var(--ink-muted);
 	}
 	.bar {
@@ -362,12 +362,12 @@
 	.side {
 		display: flex;
 		flex-direction: column;
-		gap: 12px;
+		gap: var(--space-3);
 	}
 	.look {
 		position: relative;
 		height: 150px;
-		border-radius: 14px;
+		border-radius: var(--radius);
 		overflow: hidden;
 		background: var(--surface-2);
 	}
@@ -394,25 +394,25 @@
 		top: 12px;
 		z-index: 1;
 		color: #fff;
-		font-size: 20px;
+		font-size: var(--text-section);
 		font-weight: 700;
 	}
 	.spot {
 		display: flex;
-		gap: 12px;
+		gap: var(--space-3);
 		align-items: center;
 	}
 	.dots {
 		display: grid;
 		grid-template-columns: repeat(3, 22px);
-		gap: 4px;
+		gap: var(--space-1);
 		flex: none;
 	}
 	.dots button {
 		width: 22px;
 		height: 22px;
 		padding: 0;
-		border-radius: 6px;
+		border-radius: var(--r-s);
 		/* Its edge must read as a control (3:1 or more): --line is too faint for that. */
 		border: 1.5px solid var(--ink-muted);
 		background: var(--surface);
@@ -429,7 +429,7 @@
 	.quiet {
 		margin: 0;
 		color: var(--ink-muted);
-		font-size: 12.5px;
+		font-size: var(--text-small);
 		line-height: 1.4;
 	}
 	.none {
@@ -437,28 +437,28 @@
 	}
 	.note {
 		margin: 0;
-		padding: 10px 12px;
+		padding: 10px var(--space-3);
 		border-radius: 12px;
 		border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
 		background: color-mix(in srgb, var(--accent) 12%, transparent);
-		font-size: 12.5px;
+		font-size: var(--text-small);
 		line-height: 1.45;
 	}
 	.problem {
 		margin: 0;
 		color: var(--alert);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.acts {
 		display: flex;
-		gap: 8px;
+		gap: var(--space-2);
 		margin-top: auto;
 	}
 	.use {
 		flex: 1;
 		height: 42px;
 		border: none;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: var(--accent);
 		color: var(--accent-ink, #1a1406);
 		font-weight: 700;
@@ -468,8 +468,8 @@
 	}
 	.plain {
 		height: 42px;
-		padding: 0 16px;
-		border-radius: 999px;
+		padding: 0 var(--space-4);
+		border-radius: var(--r-pill);
 		border: 1px solid var(--line);
 		background: var(--surface);
 		color: var(--ink);

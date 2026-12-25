@@ -256,7 +256,7 @@
 		align-items: center;
 		min-height: 38px;
 		border: 1px solid var(--line);
-		border-radius: 9px;
+		border-radius: var(--r-m);
 		background: var(--surface);
 		color: var(--ink);
 		padding: 0 2px 0 10px;
@@ -322,9 +322,9 @@
 	}
 	.week span {
 		text-align: center;
-		font-size: 12px;
+		font-size: var(--text-small);
 		color: var(--ink-muted);
-		padding: 2px 0 4px;
+		padding: 2px 0 var(--space-1);
 	}
 	.grid button {
 		height: 34px;
@@ -335,7 +335,7 @@
 		cursor: pointer;
 		font-family: var(--font-num, ui-monospace, monospace);
 		font-variant-numeric: tabular-nums;
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.grid button.out {
 		color: var(--ink-muted);
@@ -359,16 +359,16 @@
 	}
 	.foot {
 		display: flex;
-		gap: 4px;
-		margin-top: 8px;
-		padding-top: 8px;
+		gap: var(--space-1);
+		margin-top: var(--space-2);
+		padding-top: var(--space-2);
 		border-top: 1px solid var(--line);
 	}
 	.link {
 		border: 0;
 		background: none;
 		color: var(--accent);
-		padding: 6px 8px;
+		padding: 6px var(--space-2);
 		border-radius: 7px;
 		cursor: pointer;
 		font-weight: 600;

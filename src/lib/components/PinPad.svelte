@@ -96,7 +96,7 @@
 		flex-direction: column;
 		align-items: center;
 		gap: 14px;
-		padding: 24px;
+		padding: var(--space-6);
 	}
 	.title {
 		margin: 0;
@@ -105,7 +105,7 @@
 	}
 	.dots {
 		display: flex;
-		gap: 12px;
+		gap: var(--space-3);
 		margin: 0;
 		min-height: 16px;
 	}
@@ -122,7 +122,7 @@
 	.keys {
 		display: grid;
 		grid-template-columns: repeat(3, 76px);
-		gap: 12px;
+		gap: var(--space-3);
 	}
 	.keys button {
 		height: 76px;
@@ -138,7 +138,7 @@
 	}
 	.keys .go {
 		font-family: var(--font);
-		font-size: 15px;
+		font-size: var(--text-row);
 		background: var(--accent);
 		border-color: var(--accent);
 		color: var(--accent-ink);
@@ -153,7 +153,7 @@
 	}
 	.note {
 		margin: 0;
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
 </style>

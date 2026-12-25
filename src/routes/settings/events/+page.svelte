@@ -300,7 +300,7 @@
 		align-items: center;
 		gap: var(--space-2);
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.check {
 		color: var(--ink);
@@ -340,7 +340,7 @@
 	.quiet {
 		margin: 0;
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	@media (max-width: 700px) {
 		.room {

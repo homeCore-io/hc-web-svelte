@@ -405,7 +405,7 @@
 		flex: 1 1 130px;
 		min-width: 0;
 		font-family: var(--font-num);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.ver .hc-state {
 		font-family: var(--font);
@@ -438,7 +438,7 @@
 	.quiet {
 		margin: 0;
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	@media (max-width: 760px) {
 		.row {

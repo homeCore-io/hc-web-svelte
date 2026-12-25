@@ -373,7 +373,7 @@
 		align-items: center;
 		gap: var(--space-2);
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.module,
 	.find {
@@ -416,7 +416,7 @@
 		min-width: 0;
 		padding-top: 5px;
 		font-family: var(--font-num);
-		font-size: 13px;
+		font-size: var(--text-note);
 		line-height: 20px;
 		overflow-wrap: anywhere;
 		white-space: pre-wrap;
@@ -462,7 +462,7 @@
 	.quiet {
 		margin: 0;
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	@media (max-width: 700px) {
 		.src {

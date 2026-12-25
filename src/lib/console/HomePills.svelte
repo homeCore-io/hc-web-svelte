@@ -57,10 +57,10 @@
 		gap: 7px;
 		height: 26px;
 		padding: 0 11px 0 9px;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: rgba(255, 196, 107, 0.16);
 		color: #ffd9a0;
-		font-size: 12px;
+		font-size: var(--text-small);
 		font-weight: 600;
 		text-decoration: none;
 		white-space: nowrap;

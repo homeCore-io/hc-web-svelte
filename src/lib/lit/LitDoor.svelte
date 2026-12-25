@@ -117,7 +117,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 10px;
-		padding: 12px;
+		padding: var(--space-3);
 		border-radius: var(--feel-card-radius);
 		background: var(--surface);
 		border: 1px solid var(--line);
@@ -197,7 +197,7 @@
 	.row {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	.words {
 		flex: 1;
@@ -216,11 +216,11 @@
 	.pill {
 		height: 36px;
 		padding: 0 14px;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		border: 1px solid var(--line);
 		background: var(--surface-2);
 		color: var(--ink);
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 	}
 	.pill.go {
@@ -231,9 +231,9 @@
 	}
 	@media (max-width: 599px) {
 		.door {
-			gap: 8px;
+			gap: var(--space-2);
 			padding: 10px;
-			border-radius: 16px;
+			border-radius: var(--r-l);
 		}
 		.pic {
 			height: 56px;
@@ -248,7 +248,7 @@
 			align-items: stretch;
 		}
 		b {
-			font-size: 13px;
+			font-size: var(--text-note);
 		}
 	}
 </style>

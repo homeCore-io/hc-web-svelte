@@ -364,7 +364,7 @@
 <style>
 	.quiet {
 		margin: 0;
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
 	.who {

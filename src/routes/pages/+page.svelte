@@ -63,7 +63,7 @@
 	}
 	.lead {
 		margin: 0;
-		font-size: 14px;
+		font-size: var(--text-body);
 		color: var(--ink-muted);
 	}
 	.grid {
@@ -75,11 +75,11 @@
 	.new {
 		display: flex;
 		align-items: center;
-		gap: 12px;
+		gap: var(--space-3);
 		min-height: 64px;
-		padding: 12px 14px;
+		padding: var(--space-3) 14px;
 		box-sizing: border-box;
-		border-radius: 14px;
+		border-radius: var(--radius);
 		text-decoration: none;
 	}
 	.tile {
@@ -92,7 +92,7 @@
 		flex: none;
 		width: 36px;
 		height: 36px;
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		background: var(--surface-2);
 		color: var(--ink-muted);
 		display: grid;
@@ -104,14 +104,14 @@
 		min-width: 0;
 	}
 	b {
-		font-size: 15px;
+		font-size: var(--text-row);
 		font-weight: 600;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
 	small {
-		font-size: 12px;
+		font-size: var(--text-small);
 		color: var(--ink-muted);
 	}
 	.new {
@@ -119,7 +119,7 @@
 		background: none;
 		color: var(--accent);
 		font: inherit;
-		font-size: 14px;
+		font-size: var(--text-body);
 		font-weight: 700;
 	}
 </style>

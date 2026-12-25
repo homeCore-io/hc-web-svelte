@@ -87,8 +87,8 @@
 	.box {
 		display: flex;
 		flex-direction: column;
-		gap: 12px;
-		padding: 16px;
+		gap: var(--space-3);
+		padding: var(--space-4);
 	}
 	header {
 		display: flex;
@@ -103,11 +103,11 @@
 		border: none;
 		background: none;
 		color: var(--ink-muted);
-		padding: 4px;
+		padding: var(--space-1);
 	}
 	.quiet {
 		margin: 0;
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
 </style>

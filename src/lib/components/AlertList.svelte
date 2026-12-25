@@ -317,7 +317,7 @@
 						{/if}
 					{/if}
 					{#if canDo}
-						<button type="button" class="do" onclick={() => doSomething(a)}>Do something…</button>
+						<button type="button" class="do" onclick={() => doSomething(a)}>Do something</button>
 					{/if}
 					{#if a.action && canSee}
 						<button type="button" class="go" onclick={() => press(a)}>{a.action.label}</button>
@@ -435,9 +435,9 @@
 	li > a {
 		display: flex;
 		align-items: center;
-		gap: 12px;
+		gap: var(--space-3);
 		min-height: 60px;
-		padding: 8px 14px 8px 10px;
+		padding: var(--space-2) 14px var(--space-2) 10px;
 		border-radius: var(--radius);
 		text-decoration: none;
 		color: var(--ink);
@@ -450,7 +450,7 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 6px;
-		padding: 8px 10px;
+		padding: var(--space-2) 10px;
 		border-top: 1px solid var(--card-line);
 	}
 	.acts > :first-child:not(.starts) {
@@ -473,7 +473,7 @@
 		display: flex;
 		flex-direction: column;
 		min-width: 220px;
-		padding: 4px;
+		padding: var(--space-1);
 		border-radius: 12px;
 		background: var(--surface);
 		border: 1px solid var(--line);
@@ -522,11 +522,11 @@
 		display: inline;
 		margin-right: auto;
 		min-height: 0;
-		padding: 0 0 0 4px;
+		padding: 0 0 0 var(--space-1);
 		border: none;
 		border-radius: 0;
 		background: none;
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--accent);
 	}
 	.acts .del {
@@ -540,13 +540,13 @@
 	.acts button,
 	.ignore button {
 		height: 30px;
-		padding: 0 12px;
+		padding: 0 var(--space-3);
 		border-radius: 15px;
 		border: 1px solid var(--line);
 		background: var(--surface);
 		color: var(--ink);
 		font: inherit;
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 	}
 	.ignore .go {
@@ -567,11 +567,11 @@
 		border: none;
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
+		gap: var(--space-1);
 	}
 	.ignore legend {
 		font-weight: 600;
-		margin-bottom: 4px;
+		margin-bottom: var(--space-1);
 	}
 	.ignore .span {
 		display: flex;
@@ -580,7 +580,7 @@
 	}
 	.ignore select {
 		height: 34px;
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		border: 1px solid var(--line);
 		background: var(--bg);
 		color: var(--ink);
@@ -592,7 +592,7 @@
 	}
 	.quiet {
 		margin: 0;
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
 	.note {
@@ -608,7 +608,7 @@
 		width: 36px;
 		height: 36px;
 		flex: none;
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		display: flex;
 		align-items: center;
 		justify-content: center;
@@ -645,12 +645,12 @@
 	}
 	.where,
 	.since {
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
 	.since {
 		font-variant-numeric: tabular-nums;
-		font-size: 12px;
+		font-size: var(--text-small);
 		flex: none;
 	}
 </style>

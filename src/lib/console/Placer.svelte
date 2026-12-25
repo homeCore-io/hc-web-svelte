@@ -180,9 +180,9 @@
 		max-width: calc(100vw - 16px);
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: var(--space-2);
 		padding: 14px;
-		border-radius: 14px;
+		border-radius: var(--radius);
 		background: var(--surface);
 		box-shadow:
 			0 30px 60px -20px rgba(0, 0, 0, 0.9),
@@ -207,7 +207,7 @@
 	}
 	select {
 		height: 34px;
-		padding: 0 8px;
+		padding: 0 var(--space-2);
 		border: 0;
 		border-radius: 9px;
 		background: color-mix(in srgb, var(--ink) 8%, transparent);
@@ -252,12 +252,12 @@
 		align-items: flex-end;
 		gap: 10px;
 		margin-top: 2px;
-		padding-top: 8px;
+		padding-top: var(--space-2);
 		border-top: 1px solid var(--con-edge);
 	}
 	.note {
 		margin: 0;
-		font-size: 11px;
+		font-size: var(--text-label);
 		line-height: 1.4;
 		color: var(--ink-muted);
 	}

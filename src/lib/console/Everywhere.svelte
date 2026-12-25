@@ -73,7 +73,7 @@
 		min-width: 0;
 	}
 	.pad {
-		padding: 24px 28px;
+		padding: var(--space-6) 28px;
 	}
 	.quiet {
 		margin: 0;
@@ -96,7 +96,7 @@
 		display: flex;
 		align-items: baseline;
 		gap: 10px;
-		font-size: 11px;
+		font-size: var(--text-label);
 		font-weight: 700;
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
@@ -133,7 +133,7 @@
 		text-decoration: underline;
 	}
 	:where(.ev) :global(.evname b) {
-		font-size: 14px;
+		font-size: var(--text-body);
 		font-weight: 600;
 		white-space: nowrap;
 		overflow: hidden;
@@ -148,7 +148,7 @@
 	}
 	:where(.ev) :global(.quiet) {
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 
 	/* A device's state as a pill: green when fine, red when not, blue when wet. */
@@ -159,7 +159,7 @@
 		height: 28px;
 		padding: 0 11px;
 		border: 0;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: color-mix(in srgb, var(--ink) 10%, transparent);
 		color: color-mix(in srgb, var(--ink) 90%, transparent);
 		font: 600 12px var(--font);
@@ -195,14 +195,14 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 6px;
-		padding: 8px 0;
+		padding: var(--space-2) 0;
 	}
 
 	/* What needs attention, first: a pill with the thing to do about it. */
 	:where(.ev) :global(.issues) {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px;
+		gap: var(--space-2);
 		padding: 0 0 14px;
 	}
 	:where(.ev) :global(.ipill) {
@@ -234,7 +234,7 @@
 		place-items: center;
 		background: var(--alert);
 		color: var(--alert-ink);
-		font-size: 12px;
+		font-size: var(--text-small);
 	}
 	:where(.ev) :global(.ipill.wet) {
 		background: rgba(58, 140, 255, 0.16);
@@ -282,7 +282,7 @@
 		height: 34px;
 		padding: 0 14px;
 		border: 0;
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		background: color-mix(in srgb, var(--ink) 9%, transparent);
 		color: var(--ink);
 		font: 600 12.5px var(--font);
@@ -325,7 +325,7 @@
 		}
 	}
 	.ev.phone :global(.evhead) {
-		padding: 10px 16px 14px;
+		padding: 10px var(--space-4) 14px;
 	}
 	.ev.phone :global(.evhead .glow) {
 		height: 200px;
@@ -357,8 +357,8 @@
 	.ev.phone :global(.hbtn),
 	.ev.phone :global(.wideact) {
 		min-height: 48px;
-		border-radius: 14px;
-		font-size: 14px;
+		border-radius: var(--radius);
+		font-size: var(--text-body);
 	}
 	.ev.phone :global(.wideact) {
 		width: 100%;
@@ -373,11 +373,11 @@
 	}
 	:where(.ev.phone) :global(.evlist) {
 		overflow: visible;
-		padding: 0 16px 20px;
+		padding: 0 var(--space-4) var(--space-5);
 	}
 	:where(.ev.phone) :global(.evrow) {
 		flex-wrap: wrap;
-		gap: 6px 12px;
+		gap: 6px var(--space-3);
 		padding: 10px 0;
 	}
 	:where(.ev.phone) :global(.evname) {
@@ -415,10 +415,10 @@
 
 	@media (max-width: 1100px) {
 		:where(.ev) :global(.evlist) {
-			padding: 0 16px 16px;
+			padding: 0 var(--space-4) var(--space-4);
 		}
 		.pad {
-			padding: 18px 16px;
+			padding: 18px var(--space-4);
 		}
 	}
 	/* A shorter window: slimmer rows, so a dozen rooms fit without scrolling. */

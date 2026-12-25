@@ -167,7 +167,7 @@
 		border-radius: var(--r-m);
 		border: 1px solid var(--line);
 		background: var(--surface);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.pad {
 		margin: 0;

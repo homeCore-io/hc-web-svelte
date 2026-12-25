@@ -39,7 +39,7 @@
 	p {
 		margin: 0;
 		color: var(--ink-muted);
-		font-size: 14px;
+		font-size: var(--text-body);
 	}
 	.title:has(p) h2 {
 		font-size: clamp(20px, 40cqh, 48px);

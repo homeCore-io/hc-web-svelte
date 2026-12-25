@@ -67,8 +67,8 @@
 		display: flex;
 		align-items: center;
 		gap: 14px;
-		padding: 12px 12px 12px 16px;
-		border-radius: 16px;
+		padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+		border-radius: var(--r-l);
 		border: 1px solid color-mix(in srgb, var(--alert) 45%, transparent);
 		background: color-mix(in srgb, var(--alert) 10%, var(--surface));
 	}
@@ -84,9 +84,9 @@
 	}
 	.go {
 		height: 40px;
-		padding: 0 20px;
+		padding: 0 var(--space-5);
 		border: none;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: var(--accent);
 		color: var(--accent-ink);
 		font-weight: 700;
@@ -94,6 +94,6 @@
 	.quiet {
 		margin: 0;
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 </style>

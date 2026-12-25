@@ -90,11 +90,11 @@
 		flex: 1 1 180px;
 		display: flex;
 		flex-direction: column;
-		font-size: 13px;
+		font-size: var(--text-note);
 		min-width: 0;
 	}
 	strong {
-		font-size: 15px;
+		font-size: var(--text-row);
 	}
 	.actions {
 		display: flex;
@@ -115,8 +115,8 @@
 		}
 		.bar {
 			flex-wrap: nowrap;
-			gap: 8px;
-			padding: 6px 6px 6px 12px;
+			gap: var(--space-2);
+			padding: 6px 6px 6px var(--space-3);
 		}
 		.text {
 			flex: 1 1 auto;
@@ -132,7 +132,7 @@
 		}
 		.actions {
 			flex-wrap: nowrap;
-			gap: 4px;
+			gap: var(--space-1);
 		}
 		.actions :global(.symbol) {
 			display: block;
@@ -148,7 +148,7 @@
 			height: 40px;
 		}
 		.sheet {
-			padding: 8px 12px;
+			padding: var(--space-2) var(--space-3);
 		}
 		.sheet .text {
 			flex-direction: row;
@@ -163,7 +163,7 @@
 		height: 44px;
 		padding: 0 14px;
 		border-radius: 20px;
-		font-size: 14px;
+		font-size: var(--text-body);
 		font-weight: 600;
 		flex: none;
 	}
@@ -183,6 +183,6 @@
 	.trouble {
 		margin: 0;
 		color: var(--alert);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 </style>

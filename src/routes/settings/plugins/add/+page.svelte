@@ -695,7 +695,7 @@
 		outline: none;
 		color: var(--ink);
 		font: inherit;
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.chips {
 		display: flex;
@@ -710,7 +710,7 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.raw {
 		margin-top: 6px;
@@ -735,7 +735,7 @@
 	}
 	.mono {
 		font-family: var(--font-num);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.choose {
 		display: flex;
@@ -761,7 +761,7 @@
 	}
 	.radio em {
 		font-style: normal;
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
 	/* The version already installed: installing it again is the quiet choice. */
@@ -776,7 +776,7 @@
 	.quiet {
 		margin: 0;
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.quiet a {
 		color: var(--accent);
@@ -784,7 +784,7 @@
 	.another {
 		margin: 0;
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 		line-height: 1.45;
 	}
 </style>

@@ -337,7 +337,7 @@
 		background: var(--surface);
 		color: var(--ink);
 		font: inherit;
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 	}
 	.days button[aria-pressed='true'] {

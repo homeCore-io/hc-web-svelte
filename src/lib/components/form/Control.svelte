@@ -631,7 +631,7 @@
 	.unit,
 	.default {
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.default {
 		padding: 2px 8px;
@@ -654,7 +654,7 @@
 		color: var(--ink);
 		font: inherit;
 		font-weight: 600;
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.small:disabled {
 		opacity: 0.5;
@@ -707,7 +707,7 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 		font-family: var(--font-num);
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
 	.icons {
@@ -726,7 +726,7 @@
 		align-items: center;
 		justify-content: center;
 		font: inherit;
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 	}
 	.icons button.word {
@@ -752,7 +752,7 @@
 		background: transparent;
 		color: var(--ink-2);
 		font: inherit;
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 	}
 	.segmented button[aria-checked='true'] {
@@ -776,7 +776,7 @@
 		border: 1px solid var(--line);
 		background: var(--surface-2);
 		font-family: var(--font-num);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.chip button {
 		display: flex;
@@ -804,7 +804,7 @@
 	.problem {
 		flex-basis: 100%;
 		color: var(--state-bad-ink);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.table {
 		display: flex;
@@ -833,7 +833,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 4px;
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
 	.cell.wide {

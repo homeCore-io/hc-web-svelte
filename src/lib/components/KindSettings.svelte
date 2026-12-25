@@ -116,8 +116,8 @@
 	.box {
 		display: flex;
 		flex-direction: column;
-		gap: 16px;
-		padding: 16px;
+		gap: var(--space-4);
+		padding: var(--space-4);
 	}
 	header {
 		display: flex;
@@ -130,18 +130,18 @@
 	}
 	.who {
 		margin: 2px 0 0;
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
 	.x {
 		border: none;
 		background: none;
 		color: var(--ink-muted);
-		padding: 4px;
+		padding: var(--space-1);
 	}
 	.over {
 		margin: 0 0 6px;
-		font-size: 11px;
+		font-size: var(--text-label);
 		font-weight: 700;
 		letter-spacing: 0.14em;
 		text-transform: uppercase;
@@ -154,24 +154,24 @@
 	}
 	h3 {
 		margin: 0;
-		font-size: 14px;
+		font-size: var(--text-body);
 	}
 	.actions {
 		position: sticky;
 		z-index: 3;
 		bottom: -16px;
 		display: flex;
-		gap: 8px;
-		padding: 12px 0 0;
+		gap: var(--space-2);
+		padding: var(--space-3) 0 0;
 		background: var(--sheet);
 	}
 	.actions button {
 		height: 42px;
-		padding: 0 16px;
+		padding: 0 var(--space-4);
 		border-radius: 21px;
 		font: inherit;
 		font-weight: 700;
-		font-size: 14px;
+		font-size: var(--text-body);
 	}
 	.plain {
 		border: 1px solid var(--line);

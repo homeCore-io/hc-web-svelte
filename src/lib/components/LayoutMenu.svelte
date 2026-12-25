@@ -131,11 +131,11 @@
 	.new-section {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-2);
 		height: 44px;
-		padding: 0 16px;
+		padding: 0 var(--space-4);
 		border: 1px dashed var(--accent);
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: none;
 		color: var(--accent);
 		font-weight: 700;
@@ -151,9 +151,9 @@
 		display: flex;
 		flex-direction: column;
 		gap: 2px;
-		padding: 8px;
+		padding: var(--space-2);
 		border: 1px solid var(--line);
-		border-radius: 14px;
+		border-radius: var(--radius);
 		background: var(--sheet);
 		box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
 	}
@@ -161,9 +161,9 @@
 		display: flex;
 		flex-direction: column;
 		gap: 2px;
-		padding: 10px 12px;
+		padding: 10px var(--space-3);
 		border: none;
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		background: none;
 		color: var(--ink);
 		text-align: left;
@@ -174,34 +174,34 @@
 	}
 	.item span {
 		color: var(--ink-muted);
-		font-size: 12.5px;
+		font-size: var(--text-small);
 	}
 	fieldset {
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
-		margin: 4px 0 0;
-		padding: 10px 12px;
+		margin: var(--space-1) 0 0;
+		padding: 10px var(--space-3);
 		border: none;
 		border-top: 1px solid var(--line);
 	}
 	legend {
 		padding: 0;
-		font-size: 12px;
+		font-size: var(--text-small);
 		font-weight: 700;
 		color: var(--ink-muted);
 	}
 	label {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-2);
 		min-height: 32px;
 	}
 	.go {
-		margin-top: 4px;
+		margin-top: var(--space-1);
 		height: 40px;
 		border: none;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: var(--accent);
 		color: var(--accent-ink);
 		font-weight: 700;
@@ -211,9 +211,9 @@
 	}
 	.room {
 		height: 36px;
-		padding: 0 12px;
+		padding: 0 var(--space-3);
 		border: 1px solid var(--line);
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		background: var(--surface);
 		color: var(--ink);
 		text-align: left;

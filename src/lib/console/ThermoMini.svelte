@@ -186,7 +186,7 @@
 		opacity: 0.7;
 	}
 	.in small {
-		font-size: 11px;
+		font-size: var(--text-label);
 		color: var(--ink-muted);
 	}
 	.step {
@@ -214,7 +214,7 @@
 	}
 	.nm {
 		max-width: 100%;
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 		color: var(--ink);
 		text-align: center;
@@ -229,7 +229,7 @@
 	.where {
 		max-width: 100%;
 		margin-top: -4px;
-		font-size: 11px;
+		font-size: var(--text-label);
 		color: var(--ink-muted);
 		overflow: hidden;
 		text-overflow: ellipsis;

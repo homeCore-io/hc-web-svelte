@@ -165,12 +165,12 @@
 	.every {
 		align-self: flex-start;
 		min-height: 44px;
-		padding: 0 4px;
+		padding: 0 var(--space-1);
 		border: none;
 		background: none;
 		color: var(--accent);
 		font: inherit;
-		font-size: 14px;
+		font-size: var(--text-body);
 		font-weight: 600;
 	}
 </style>

@@ -507,7 +507,7 @@
 		border-radius: var(--r-m);
 		border: 1px dashed var(--line-strong);
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.drop.over {
 		border-color: var(--accent);
@@ -585,7 +585,7 @@
 	}
 	.name {
 		padding: 0 2px;
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -637,11 +637,11 @@
 		border: 1px solid var(--line-strong);
 		background: var(--surface);
 		box-shadow: var(--shadow);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.plain {
 		margin: 0;
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 </style>

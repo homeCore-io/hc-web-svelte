@@ -971,7 +971,7 @@
 		outline: none;
 		color: var(--ink);
 		font: inherit;
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.chips {
 		display: flex;
@@ -1050,7 +1050,7 @@
 		display: flex;
 		align-items: center;
 		gap: 6px;
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
 	.under.by.wait {
@@ -1116,13 +1116,13 @@
 		gap: var(--space-2);
 	}
 	.problem {
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--state-bad-ink);
 	}
 	.quiet {
 		margin: 0;
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.note {
 		display: flex;
@@ -1134,7 +1134,7 @@
 		border-radius: var(--r-m);
 		border: 1px solid var(--line);
 		background: var(--surface);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.failures ul {
 		margin: var(--space-2) 0;

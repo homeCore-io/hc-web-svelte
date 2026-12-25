@@ -443,7 +443,7 @@
 <style>
 	.quiet {
 		margin: 0;
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
 	.hc-notice-text .hc-small,
@@ -461,7 +461,7 @@
 	}
 	.mono {
 		font-family: var(--font-num);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.work {
 		display: flex;
@@ -488,7 +488,7 @@
 		text-align: right;
 		user-select: none;
 		font-family: var(--font-num);
-		font-size: 13px;
+		font-size: var(--text-note);
 		line-height: 20px;
 	}
 	.editor textarea {
@@ -501,7 +501,7 @@
 		background: transparent;
 		color: var(--ink);
 		font-family: var(--font-num);
-		font-size: 13px;
+		font-size: var(--text-note);
 		line-height: 20px;
 		white-space: pre;
 		overflow-x: auto;

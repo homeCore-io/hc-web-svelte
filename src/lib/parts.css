@@ -53,7 +53,7 @@
 	background: var(--surface-2);
 	color: var(--ink);
 	font: inherit;
-	font-size: 13px;
+	font-size: var(--text-note);
 	line-height: 20px;
 	font-weight: 600;
 	white-space: nowrap;
@@ -355,7 +355,7 @@
 	background: transparent;
 	color: var(--ink);
 	font: inherit;
-	font-size: 13px;
+	font-size: var(--text-note);
 	font-weight: 600;
 	white-space: nowrap;
 	cursor: pointer;
@@ -534,7 +534,7 @@
 .hc-page-head-facts {
 	margin: var(--space-1) 0 0;
 	overflow-wrap: anywhere;
-	font-size: 13px;
+	font-size: var(--text-note);
 	line-height: 18px;
 	color: var(--ink-muted);
 }
@@ -652,7 +652,7 @@
 	background: none;
 	color: var(--ink-2);
 	font: inherit;
-	font-size: 13px;
+	font-size: var(--text-note);
 	font-weight: 600;
 	white-space: nowrap;
 	cursor: pointer;
@@ -698,7 +698,7 @@
 	min-width: 96px;
 	padding: 0 var(--space-2);
 	text-align: center;
-	font-size: 13px;
+	font-size: var(--text-note);
 	font-weight: 600;
 	font-variant-numeric: tabular-nums;
 }

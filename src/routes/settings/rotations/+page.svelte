@@ -224,7 +224,7 @@
 	.plain {
 		margin: 0;
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	@media (max-width: 700px) {
 		.state {

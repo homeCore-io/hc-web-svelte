@@ -66,7 +66,7 @@
 		align-items: flex-start;
 		gap: calc(2px + 3px * var(--k, 1));
 		padding: calc(8px + 4px * var(--k, 1)) 12px;
-		border-radius: 14px;
+		border-radius: var(--radius);
 		background: var(--con-raise, color-mix(in srgb, var(--ink) 7%, transparent));
 		box-shadow: inset 0 0 0 1px var(--con-edge);
 	}
@@ -107,7 +107,7 @@
 	}
 	.nm small {
 		display: block;
-		font-size: 11px;
+		font-size: var(--text-label);
 		color: var(--ink-muted);
 	}
 	.nm small.bad {
@@ -121,7 +121,7 @@
 	}
 	.tb {
 		height: 26px;
-		padding: 0 12px;
+		padding: 0 var(--space-3);
 		border: 0;
 		border-radius: 8px;
 		background: color-mix(in srgb, var(--ink) 12%, transparent);

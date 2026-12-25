@@ -701,7 +701,7 @@
 	.quiet {
 		margin: 0;
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.mono {
 		font-family: var(--font-num);
@@ -779,7 +779,7 @@
 	}
 	.way code {
 		font-family: var(--font-num);
-		font-size: 13px;
+		font-size: var(--text-note);
 		overflow-wrap: anywhere;
 	}
 	.toggle {
@@ -919,7 +919,7 @@
 	}
 	.py-ver {
 		width: 120px;
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.note {
 		margin: 0;

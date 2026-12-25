@@ -356,7 +356,7 @@
 		display: flex;
 		align-items: center;
 		gap: 10px;
-		padding: 12px 12px 8px 14px;
+		padding: var(--space-3) var(--space-3) var(--space-2) 14px;
 	}
 	.mark {
 		width: 32px;
@@ -364,7 +364,7 @@
 		flex: none;
 		display: grid;
 		place-items: center;
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		background: var(--surface-2);
 		color: var(--ink-muted);
 	}
@@ -380,13 +380,13 @@
 	}
 	h3 {
 		margin: 0;
-		font-size: 15px;
+		font-size: var(--text-row);
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
 	.sum {
-		font-size: 12px;
+		font-size: var(--text-small);
 		color: var(--ink-muted);
 	}
 	.lit .sum {
@@ -398,15 +398,15 @@
 	}
 	.empty {
 		flex: 1;
-		margin: 0 12px 12px;
-		padding: 12px;
+		margin: 0 var(--space-3) var(--space-3);
+		padding: var(--space-3);
 		display: grid;
 		place-items: center;
 		text-align: center;
 		border: 1px dashed var(--line);
 		border-radius: 12px;
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.body {
 		flex: 1;
@@ -420,7 +420,7 @@
 	}
 	.list .body,
 	.folded .body {
-		gap: 0 8px;
+		gap: 0 var(--space-2);
 		padding: 0 6px 6px;
 	}
 	button {
@@ -435,19 +435,19 @@
 		height: 28px;
 		padding: 0 10px;
 		border: 1px solid var(--line);
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: var(--surface-2);
-		font-size: 12px;
+		font-size: var(--text-small);
 	}
 
 	/* List: a name and its control on each line. */
 	.line {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-2);
 		min-height: 44px;
-		padding: 0 6px 0 8px;
-		border-radius: 10px;
+		padding: 0 6px 0 var(--space-2);
+		border-radius: var(--r-m);
 	}
 	.line.busy {
 		background: color-mix(in srgb, var(--accent) 8%, transparent);
@@ -458,7 +458,7 @@
 		display: flex;
 		align-items: baseline;
 		justify-content: space-between;
-		gap: 8px;
+		gap: var(--space-2);
 		border: none;
 		background: none;
 		padding: 0;
@@ -498,7 +498,7 @@
 		position: relative;
 		width: 40px;
 		height: 24px;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: var(--track-off);
 		transition: background var(--quick);
 	}
@@ -508,7 +508,7 @@
 		left: 3px;
 		width: 18px;
 		height: 18px;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: #fff;
 		transition: transform var(--quick);
 	}
@@ -523,13 +523,13 @@
 	.pill {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-2);
 		min-height: 36px;
-		padding: 0 12px;
+		padding: 0 var(--space-3);
 		border: 1px solid var(--line);
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: var(--bg);
-		font-size: 13px;
+		font-size: var(--text-note);
 		text-align: left;
 	}
 	.pill .pname {
@@ -546,7 +546,7 @@
 		flex: none;
 		width: 8px;
 		height: 8px;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: var(--track-off);
 	}
 	.busy .dot,
@@ -579,7 +579,7 @@
 		align-items: center;
 		justify-content: center;
 		gap: 5px;
-		padding: 6px 4px;
+		padding: 6px var(--space-1);
 		border: 1px solid var(--line);
 		border-radius: 12px;
 		background: var(--bg);
@@ -596,7 +596,7 @@
 		font-weight: 600;
 	}
 	.tstate {
-		font-size: 12px;
+		font-size: var(--text-small);
 		color: var(--ink-muted);
 	}
 	.tile.alert .tstate {
@@ -607,7 +607,7 @@
 		width: 18px;
 		height: 30px;
 		border: 1px solid var(--line);
-		border-radius: 6px;
+		border-radius: var(--r-s);
 		background: var(--surface-2);
 	}
 	.paddle > span {
@@ -629,11 +629,11 @@
 
 	/* Keypad: engraved buttons on a plate, a light beside each. */
 	.keypad .body {
-		margin: 0 12px 12px;
-		padding: 8px;
+		margin: 0 var(--space-3) var(--space-3);
+		padding: var(--space-2);
 		gap: 6px;
 		border: 1px solid var(--line);
-		border-radius: 14px;
+		border-radius: var(--radius);
 		background: var(--surface-2);
 	}
 	.key {
@@ -650,7 +650,7 @@
 	.kname {
 		flex: 1;
 		text-align: left;
-		font-size: 11px;
+		font-size: var(--text-label);
 		font-weight: 600;
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
@@ -668,7 +668,7 @@
 		margin: 0 10px 10px;
 		min-height: 34px;
 		border: 1px dashed var(--line);
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		background: none;
 		color: var(--ink-muted);
 		font-size: 12.5px;

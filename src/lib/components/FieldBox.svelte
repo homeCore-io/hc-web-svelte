@@ -102,8 +102,8 @@
 		flex-direction: column;
 		justify-content: space-between;
 		gap: 6px;
-		padding: 11px 12px;
-		border-radius: 14px;
+		padding: 11px var(--space-3);
+		border-radius: var(--radius);
 		border: 1px solid var(--card-line);
 		background:
 			radial-gradient(
@@ -124,7 +124,7 @@
 	.cover {
 		position: absolute;
 		inset: 0;
-		border-radius: 14px;
+		border-radius: var(--radius);
 		z-index: 1;
 	}
 	.top {
@@ -134,7 +134,7 @@
 		gap: 6px;
 	}
 	.name {
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 		line-height: 1.2;
 		min-width: 0;
@@ -145,11 +145,11 @@
 		line-clamp: 2;
 	}
 	.big .name {
-		font-size: 15px;
+		font-size: var(--text-row);
 	}
 	.marks {
 		display: flex;
-		gap: 4px;
+		gap: var(--space-1);
 		flex: none;
 	}
 	.mark {
@@ -181,7 +181,7 @@
 		display: flex;
 		align-items: flex-end;
 		justify-content: space-between;
-		gap: 8px;
+		gap: var(--space-2);
 		min-width: 0;
 	}
 	.says {
@@ -198,7 +198,7 @@
 	}
 	.line {
 		font-family: var(--font-num);
-		font-size: 12px;
+		font-size: var(--text-small);
 		color: var(--ink-muted);
 		white-space: nowrap;
 		overflow: hidden;
@@ -208,7 +208,7 @@
 		color: var(--lit-ink);
 	}
 	.note {
-		font-size: 12px;
+		font-size: var(--text-small);
 		color: var(--ink-muted);
 		white-space: nowrap;
 		overflow: hidden;
@@ -226,11 +226,11 @@
 		flex: none;
 		height: 28px;
 		padding: 0 11px;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		border: 1px solid var(--line);
 		background: var(--surface);
 		color: var(--ink);
-		font-size: 12px;
+		font-size: var(--text-small);
 		font-weight: 600;
 	}
 	/* A 44px target around the 28px button. */
@@ -244,14 +244,14 @@
 		.box {
 			padding: 9px 10px;
 			border-radius: 13px;
-			gap: 4px;
+			gap: var(--space-1);
 		}
 		.name {
-			font-size: 12px;
+			font-size: var(--text-small);
 			line-height: 1.15;
 		}
 		.big .name {
-			font-size: 14px;
+			font-size: var(--text-body);
 		}
 		.foot {
 			align-items: baseline;
@@ -261,13 +261,13 @@
 			align-items: baseline;
 			justify-content: space-between;
 			width: 100%;
-			gap: 4px;
+			gap: var(--space-1);
 		}
 		.num {
 			font-size: 22px;
 		}
 		.line {
-			font-size: 11px;
+			font-size: var(--text-label);
 		}
 		.wide,
 		.note,

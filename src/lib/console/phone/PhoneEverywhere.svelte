@@ -30,10 +30,10 @@
 <style>
 	.seg {
 		display: flex;
-		gap: 4px;
-		margin-top: 12px;
-		padding: 4px;
-		border-radius: 14px;
+		gap: var(--space-1);
+		margin-top: var(--space-3);
+		padding: var(--space-1);
+		border-radius: var(--radius);
 		background: color-mix(in srgb, var(--ink) 5%, transparent);
 	}
 	.seg a {
@@ -43,7 +43,7 @@
 		display: grid;
 		place-items: center;
 		padding: 0 2px;
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		color: var(--ink-muted);
 		font-size: 12.5px;
 		font-weight: 600;

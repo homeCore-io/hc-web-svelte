@@ -64,7 +64,7 @@
 		min-width: 0;
 	}
 	.summary {
-		font-size: 13px;
+		font-size: var(--text-note);
 		opacity: 0.8;
 		overflow: hidden;
 		text-overflow: ellipsis;

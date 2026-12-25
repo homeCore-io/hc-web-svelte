@@ -573,7 +573,7 @@
 		border-radius: var(--r-s);
 		background: var(--surface-2);
 		font-family: var(--font-num);
-		font-size: 13px;
+		font-size: var(--text-note);
 		overflow-wrap: anywhere;
 	}
 	.token {
@@ -664,6 +664,6 @@
 	}
 	.quiet {
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 </style>

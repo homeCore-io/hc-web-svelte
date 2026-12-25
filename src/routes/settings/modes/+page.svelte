@@ -531,7 +531,7 @@
 	}
 	.sub {
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.head {
 		flex-wrap: wrap;
@@ -567,13 +567,13 @@
 	}
 	.kinds :global(.hc-choice > span:not(.sub)) {
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.gap {
 		padding: var(--space-2) var(--space-3);
 		border-radius: var(--r-m);
 		background: var(--surface-2);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.edge {
 		display: flex;
@@ -586,13 +586,13 @@
 	.t {
 		flex: none;
 		width: 76px;
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 		color: var(--ink-2);
 	}
 	.at {
 		margin-left: auto;
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
 	.at strong {

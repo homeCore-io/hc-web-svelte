@@ -66,11 +66,11 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 12px;
+		gap: var(--space-3);
 		padding: calc(env(safe-area-inset-top) + 8px) var(--space-4) 8px;
 		background: var(--ink);
 		color: var(--bg);
-		font-size: 14px;
+		font-size: var(--text-body);
 	}
 	button {
 		height: 36px;

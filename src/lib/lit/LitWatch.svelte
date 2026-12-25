@@ -23,9 +23,9 @@
 	.line {
 		display: flex;
 		align-items: center;
-		gap: 12px;
+		gap: var(--space-3);
 		width: 100%;
-		padding: 11px 16px;
+		padding: 11px var(--space-4);
 		border: none;
 		background: var(--surface);
 		color: var(--ink);
@@ -33,7 +33,7 @@
 	}
 	.name {
 		flex: 1;
-		font-size: 14px;
+		font-size: var(--text-body);
 	}
 	small {
 		color: var(--ink-muted);
@@ -42,7 +42,7 @@
 	.dot {
 		width: 10px;
 		height: 10px;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: #6fd39a;
 	}
 	.dot.on {

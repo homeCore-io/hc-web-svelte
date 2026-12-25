@@ -160,7 +160,7 @@
 	}
 	.help {
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 		line-height: 1.45;
 	}
 	code {
@@ -179,7 +179,7 @@
 	}
 	.problem {
 		color: var(--state-bad-ink);
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 	}
 	.note {
@@ -198,7 +198,7 @@
 		margin: 0;
 		padding-top: var(--space-2);
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.label-text {
 		font-weight: 600;

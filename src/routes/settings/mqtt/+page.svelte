@@ -395,7 +395,7 @@
 <style>
 	.quiet {
 		margin: 0;
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
 	.warnings {
@@ -435,7 +435,7 @@
 	}
 	.file {
 		font-family: var(--font-num);
-		font-size: 13px;
+		font-size: var(--text-note);
 		overflow-wrap: anywhere;
 	}
 	.error {
@@ -444,7 +444,7 @@
 	}
 	.topic {
 		font-family: var(--font-num);
-		font-size: 13px;
+		font-size: var(--text-note);
 		overflow-wrap: anywhere;
 	}
 	.muted {

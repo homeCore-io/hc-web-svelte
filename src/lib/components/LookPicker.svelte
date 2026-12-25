@@ -72,7 +72,7 @@
 		gap: 3px;
 		width: 100%;
 		height: 34px;
-		padding: 4px;
+		padding: var(--space-1);
 		box-sizing: border-box;
 		border-radius: var(--r-s);
 		background: var(--bg);

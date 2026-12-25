@@ -125,10 +125,10 @@
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
-		gap: 12px;
-		padding: 8px 0;
+		gap: var(--space-3);
+		padding: var(--space-2) 0;
 		border-bottom: 1px solid var(--line);
-		font-size: 14px;
+		font-size: var(--text-body);
 	}
 	dl div:last-child {
 		border-bottom: none;
@@ -151,7 +151,7 @@
 	}
 	code {
 		font-family: var(--font-num);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	a {
 		color: var(--accent);

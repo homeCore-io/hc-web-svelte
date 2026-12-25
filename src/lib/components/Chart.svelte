@@ -225,7 +225,7 @@
 	.head {
 		display: flex;
 		justify-content: space-between;
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 		font-weight: 600;
 	}
@@ -236,7 +236,7 @@
 		width: 100%;
 		height: 72px;
 		display: block;
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		background: var(--surface-2);
 	}
 	path {
@@ -250,14 +250,14 @@
 	}
 	.placeholder {
 		height: 72px;
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		background: var(--surface-2);
 	}
 	.axis {
 		display: flex;
 		justify-content: space-between;
-		gap: 8px;
-		font-size: 11px;
+		gap: var(--space-2);
+		font-size: var(--text-label);
 		color: var(--ink-muted);
 		white-space: nowrap;
 	}
@@ -267,7 +267,7 @@
 	}
 	.quiet {
 		margin: 0;
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
 </style>

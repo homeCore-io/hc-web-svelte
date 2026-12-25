@@ -96,13 +96,13 @@
 		background: var(--surface);
 		color: var(--ink);
 		border: 1px solid var(--line);
-		border-radius: 14px;
+		border-radius: var(--radius);
 		box-shadow:
 			0 12px 32px rgb(0 0 0 / 0.22),
 			0 2px 6px rgb(0 0 0 / 0.12);
 		padding: 10px;
 		font-family: var(--font, system-ui, sans-serif);
-		font-size: 14px;
+		font-size: var(--text-body);
 		animation: in var(--quick, 150ms) ease-out;
 	}
 	.pop.above {

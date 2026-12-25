@@ -45,7 +45,7 @@
 		display: block;
 		width: 46px;
 		height: 28px;
-		border-radius: 14px;
+		border-radius: var(--radius);
 		background: var(--track-off);
 		transition: background var(--quick);
 	}
@@ -58,7 +58,7 @@
 		left: 3px;
 		width: 22px;
 		height: 22px;
-		border-radius: 11px;
+		border-radius: var(--radius-chip);
 		background: #fff;
 		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
 		transition: left var(--quick);

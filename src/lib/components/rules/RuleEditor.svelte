@@ -602,18 +602,18 @@
 	}
 	.mono {
 		font-family: var(--font-num) !important;
-		font-size: 13px !important;
+		font-size: var(--text-note) !important;
 	}
 	.state {
 		flex: 1;
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.at-label {
 		display: flex;
 		align-items: center;
 		gap: 6px;
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
 	@media (max-width: 499px) {
@@ -726,7 +726,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
 	em.bad {
@@ -744,7 +744,7 @@
 		border: 1px solid var(--line);
 		background: var(--surface-2);
 		color: var(--state-bad-ink);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.mark.good {
 		color: var(--state-good-ink);

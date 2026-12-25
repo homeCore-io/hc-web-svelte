@@ -61,10 +61,10 @@
 		position: relative;
 		display: flex;
 		align-items: center;
-		gap: 12px;
+		gap: var(--space-3);
 		min-height: 64px;
 		box-sizing: border-box;
-		padding: 10px 10px 10px 12px;
+		padding: 10px 10px 10px var(--space-3);
 		border-radius: var(--radius);
 		background: var(--surface);
 		border: 1px solid var(--card-line);
@@ -103,11 +103,11 @@
 		gap: 2px;
 	}
 	.name {
-		font-size: 15px;
+		font-size: var(--text-row);
 		font-weight: 600;
 	}
 	.summary {
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -121,11 +121,11 @@
 		position: relative;
 		z-index: 2;
 		height: 36px;
-		padding: 0 12px;
+		padding: 0 var(--space-3);
 		border-radius: 18px;
 		border: 1px solid var(--line);
 		background: var(--surface-2);
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 		flex: none;
 	}

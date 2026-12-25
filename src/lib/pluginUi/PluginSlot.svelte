@@ -154,7 +154,7 @@
 		border-radius: 10px;
 		background: var(--lit-bg);
 		color: var(--lit-ink);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.updated button {
 		padding: 0;
@@ -166,7 +166,7 @@
 	}
 	.quiet {
 		margin: 0;
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
 </style>

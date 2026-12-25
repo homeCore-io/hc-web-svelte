@@ -133,10 +133,10 @@
 		{#if view.kind === 'photo'}
 			<h2>Photo</h2>
 			<div class="btns">
-				<button type="button" class="btn" onclick={() => (choosingPhoto = true)}
+				<button type="button" class="hc-btn go" onclick={() => (choosingPhoto = true)}
 					>{photo ? 'Choose another photo…' : 'Choose a photo…'}</button
 				>
-				{#if photo}<button type="button" class="btn ghost" onclick={() => setPhoto(undefined)}
+				{#if photo}<button type="button" class="hc-btn quiet" onclick={() => setPhoto(undefined)}
 						>No photo</button
 					>{/if}
 			</div>
@@ -146,7 +146,7 @@
 				<h2><label for="initials">Initials</label></h2>
 				<input
 					id="initials"
-					class="in"
+					class="hc-input in"
 					value={initials}
 					maxlength="2"
 					autocomplete="off"
@@ -252,16 +252,16 @@
 		grid-area: opts;
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 12px;
+		gap: var(--space-3);
 	}
 	.opt {
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		gap: 8px;
-		padding: 16px 12px;
+		gap: var(--space-2);
+		padding: var(--space-4) var(--space-3);
 		border: 0;
-		border-radius: 14px;
+		border-radius: var(--radius);
 		background: color-mix(in srgb, var(--ink) 4%, transparent);
 		box-shadow: inset 0 0 0 1px var(--line);
 		color: var(--ink);
@@ -274,11 +274,11 @@
 		box-shadow: inset 0 0 0 2px var(--accent);
 	}
 	.opt b {
-		font-size: 14px;
+		font-size: var(--text-body);
 	}
 	.opt small {
 		color: var(--ink-muted);
-		font-size: 12px;
+		font-size: var(--text-small);
 		line-height: 1.4;
 	}
 	.face {
@@ -304,53 +304,32 @@
 	}
 	.card {
 		grid-area: card;
-		padding: 16px;
-		border-radius: 14px;
+		padding: var(--space-4);
+		border-radius: var(--radius);
 		background: color-mix(in srgb, var(--ink) 4%, transparent);
 		box-shadow: inset 0 0 0 1px var(--line);
 	}
 	.card h2 {
-		margin: 0 0 8px;
-		font-size: 13px;
+		margin: 0 0 var(--space-2);
+		font-size: var(--text-note);
 		font-weight: 700;
 	}
 	.card h2.next {
 		margin-top: 14px;
 	}
 	.note {
-		margin: 8px 0 0;
+		margin: var(--space-2) 0 0;
 		color: var(--ink-muted);
-		font-size: 12px;
+		font-size: var(--text-small);
 	}
 	.btns {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px;
-	}
-	.btn {
-		height: 34px;
-		padding: 0 14px;
-		border: 0;
-		border-radius: 9px;
-		background: var(--accent);
-		color: var(--accent-ink, #fff);
-		font: 600 13px var(--font);
-		cursor: pointer;
-	}
-	.btn.ghost {
-		background: color-mix(in srgb, var(--ink) 8%, transparent);
-		color: var(--ink);
+		gap: var(--space-2);
 	}
 	.in {
 		width: 90px;
-		height: 34px;
-		box-sizing: border-box;
-		padding: 0 10px;
-		border: 1px solid var(--line);
-		border-radius: 9px;
-		background: var(--surface);
-		color: var(--ink);
-		font: 600 15px var(--font);
+		font-weight: 600;
 		text-transform: uppercase;
 	}
 	.icons {
@@ -364,7 +343,7 @@
 		place-items: center;
 		padding: 0;
 		border: 1px solid var(--line);
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		background: transparent;
 		color: var(--ink-muted);
 		cursor: pointer;
@@ -400,14 +379,14 @@
 		grid-area: where;
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	.k {
 		width: 84px;
 		flex: none;
 		margin: 0;
 		color: var(--ink-muted);
-		font-size: 11px;
+		font-size: var(--text-label);
 		font-weight: 600;
 		letter-spacing: 0.05em;
 	}
@@ -419,17 +398,17 @@
 		align-items: center;
 		gap: 10px;
 		min-height: 44px;
-		padding: 6px 12px;
+		padding: 6px var(--space-3);
 		box-sizing: border-box;
 		border-radius: 12px;
 		background: color-mix(in srgb, var(--ink) 4%, transparent);
 		box-shadow: inset 0 0 0 1px var(--line);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.wrow small {
 		display: block;
 		color: var(--ink-muted);
-		font-size: 11.5px;
+		font-size: var(--text-small);
 	}
 	.grow {
 		flex: 1;

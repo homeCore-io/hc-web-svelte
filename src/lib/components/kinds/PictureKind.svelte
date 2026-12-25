@@ -50,17 +50,17 @@
 		left: 0;
 		right: 0;
 		bottom: 0;
-		padding: 18px 12px 8px;
+		padding: 18px var(--space-3) var(--space-2);
 		background: linear-gradient(transparent, rgba(0, 0, 0, 0.6));
 		color: #fff;
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 	}
 	.quiet {
 		margin: auto;
-		padding: 12px;
+		padding: var(--space-3);
 		color: var(--ink-muted);
 		text-align: center;
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 </style>

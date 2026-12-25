@@ -148,7 +148,7 @@
 		height: 30px;
 		padding: 0;
 		border: 0;
-		border-radius: 6px;
+		border-radius: var(--r-s);
 		overflow: hidden;
 		background: color-mix(in srgb, var(--ink) 7%, transparent);
 		box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6);
@@ -159,7 +159,7 @@
 		left: 0;
 		right: 0;
 		bottom: 0;
-		border-radius: 6px;
+		border-radius: var(--r-s);
 		background: linear-gradient(0deg, #ff9a3d, #ffe2a8);
 		transition: height var(--quick, 0.15s);
 	}
@@ -194,8 +194,8 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 7px;
-		padding: 0 12px 0 11px;
-		border-radius: 999px;
+		padding: 0 var(--space-3) 0 11px;
+		border-radius: var(--r-pill);
 		box-shadow: none;
 		color: var(--ink-muted);
 		font: 600 12.5px var(--font);

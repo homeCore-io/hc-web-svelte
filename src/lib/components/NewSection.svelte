@@ -128,8 +128,8 @@
 	.box {
 		display: flex;
 		flex-direction: column;
-		gap: 16px;
-		padding: 16px 18px 20px;
+		gap: var(--space-4);
+		padding: var(--space-4) 18px var(--space-5);
 	}
 	header {
 		display: flex;
@@ -138,7 +138,7 @@
 	}
 	h2 {
 		margin: 0;
-		font-size: 20px;
+		font-size: var(--text-section);
 	}
 	.x {
 		display: grid;
@@ -146,7 +146,7 @@
 		width: 40px;
 		height: 40px;
 		border: 1px solid var(--line);
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: var(--surface);
 		color: var(--ink-muted);
 	}
@@ -154,19 +154,19 @@
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 	}
 	input,
 	select {
 		height: 42px;
-		padding: 0 12px;
+		padding: 0 var(--space-3);
 		border: 1px solid var(--line);
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		background: var(--surface);
 		color: var(--ink);
 		font: inherit;
-		font-size: 15px;
+		font-size: var(--text-row);
 		font-weight: 400;
 	}
 	fieldset {
@@ -176,23 +176,23 @@
 	}
 	legend {
 		padding: 0;
-		margin-bottom: 8px;
-		font-size: 13px;
+		margin-bottom: var(--space-2);
+		font-size: var(--text-note);
 		font-weight: 600;
 	}
 	.layouts {
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	.layout {
 		display: flex;
 		flex-direction: column;
 		align-items: flex-start;
-		gap: 4px;
+		gap: var(--space-1);
 		padding: 10px;
 		border: 2px solid var(--card-line);
-		border-radius: 14px;
+		border-radius: var(--radius);
 		background: var(--surface);
 		color: var(--ink);
 		text-align: left;
@@ -211,7 +211,7 @@
 		box-sizing: border-box;
 		border-radius: 8px;
 		background: var(--bg);
-		margin-bottom: 4px;
+		margin-bottom: var(--space-1);
 	}
 	.mini span {
 		border-radius: 3px;
@@ -219,17 +219,17 @@
 	}
 	small {
 		color: var(--ink-muted);
-		font-size: 12px;
+		font-size: var(--text-small);
 	}
 	.who {
 		margin: 0;
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
 	.make {
 		height: 44px;
 		border: none;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: var(--accent);
 		color: var(--accent-ink);
 		font-weight: 700;

@@ -800,7 +800,7 @@
 		outline: none;
 		color: var(--ink);
 		font: inherit;
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.room {
 		margin-top: var(--space-2);
@@ -865,7 +865,7 @@
 		gap: var(--space-2);
 		flex: 1 1 240px;
 		min-width: 0;
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
 	.range input {
@@ -910,7 +910,7 @@
 		color: var(--ink);
 	}
 	.blabel {
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
 	.how,
@@ -923,7 +923,7 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-2);
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
 	.steps {
@@ -965,6 +965,6 @@
 	.plain {
 		margin: 0;
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 </style>

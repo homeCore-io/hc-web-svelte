@@ -271,7 +271,7 @@
 	}
 	h4 {
 		margin: 0 0 4px;
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 700;
 	}
 	h4 span {
@@ -288,7 +288,7 @@
 	.sub {
 		margin: 0;
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 		line-height: 1.45;
 	}
 	.part {
@@ -316,7 +316,7 @@
 		margin: 0;
 		padding-left: 18px;
 		color: var(--state-bad-ink);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.add {
 		align-self: flex-start;

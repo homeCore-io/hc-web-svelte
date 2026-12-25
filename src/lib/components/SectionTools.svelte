@@ -214,12 +214,12 @@
 		min-width: 34px;
 		height: 34px;
 		border: none;
-		border-radius: 9px;
+		border-radius: var(--r-m);
 		background: none;
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 700;
 		color: var(--ink);
 	}
@@ -235,11 +235,11 @@
 		height: 34px;
 		border: none;
 		background: none;
-		padding: 0 8px;
+		padding: 0 var(--space-2);
 		outline: none;
 	}
 	.text {
-		padding: 0 12px;
+		padding: 0 var(--space-3);
 		background: var(--accent);
 		color: var(--accent-ink);
 	}
@@ -247,15 +247,15 @@
 		height: 34px;
 		padding: 0 6px;
 		border: none;
-		border-radius: 9px;
+		border-radius: var(--r-m);
 		background: none;
 		color: var(--ink);
 		font: inherit;
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 	}
 	.text.add {
-		gap: 4px;
+		gap: var(--space-1);
 		margin-left: 2px;
 	}
 	.text.plain {

@@ -285,7 +285,7 @@
 	}
 	.quiet {
 		margin: 0;
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.matrix tr.mine :is(td, th) {
 		background: var(--nav-on);

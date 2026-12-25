@@ -272,7 +272,7 @@
 	.fanrow {
 		display: flex;
 		align-items: center;
-		gap: 12px;
+		gap: var(--space-3);
 		padding: 6px 0;
 		border-top: 1px solid var(--con-edge);
 	}

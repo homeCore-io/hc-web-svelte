@@ -794,7 +794,7 @@
 		align-items: center;
 		gap: var(--space-2);
 		min-width: 64px;
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 		color: var(--ink-2);
 	}
@@ -841,7 +841,7 @@
 	.plain {
 		margin: 0;
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	@media (max-width: 700px) {
 		.pace {

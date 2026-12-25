@@ -509,7 +509,7 @@
 		outline: none;
 		color: var(--ink);
 		font: inherit;
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.chips {
 		display: flex;
@@ -525,7 +525,7 @@
 		align-items: center;
 		gap: var(--space-2);
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	select {
 		height: var(--control);
@@ -559,7 +559,7 @@
 		border-radius: var(--r-m);
 		border: 1px solid var(--line);
 		background: var(--surface);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.grow {
 		flex: 1;
@@ -570,7 +570,7 @@
 	}
 	.quiet {
 		margin: 0;
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.quiet .clear {
 		margin-left: 6px;
@@ -780,7 +780,7 @@
 	}
 	.sub {
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;

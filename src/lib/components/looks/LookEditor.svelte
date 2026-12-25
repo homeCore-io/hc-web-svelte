@@ -919,7 +919,7 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
 	.off {
@@ -984,7 +984,7 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-2) var(--space-4);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.drawing-options label {
 		display: inline-flex;
@@ -1017,7 +1017,7 @@
 		background: var(--bg);
 		color: var(--ink);
 		text-align: left;
-		font-size: 13px;
+		font-size: var(--text-note);
 		min-width: 0;
 		overflow: hidden;
 	}
@@ -1042,7 +1042,7 @@
 		gap: 6px;
 	}
 	legend {
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 		color: var(--ink-2);
 		margin-bottom: 6px;
@@ -1084,7 +1084,7 @@
 	}
 	.slim {
 		height: var(--control-s);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.count {
 		width: 64px;

@@ -331,13 +331,13 @@
 		--con-edge-strong: color-mix(in srgb, var(--ink) 9%, transparent);
 		display: flex;
 		flex-direction: column;
-		padding-bottom: 20px;
+		padding-bottom: var(--space-5);
 	}
 	.proom.docked {
 		padding-bottom: 88px;
 	}
 	.pad {
-		padding: 16px;
+		padding: var(--space-4);
 	}
 	.quiet {
 		color: var(--ink-muted);
@@ -417,20 +417,20 @@
 
 	/* ---- Room on, Room off; favorites ---- */
 	.trouble {
-		margin: 10px 16px 0;
+		margin: 10px var(--space-4) 0;
 		color: var(--alert);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.pair {
 		display: flex;
-		gap: 8px;
-		padding: 12px 16px 0;
+		gap: var(--space-2);
+		padding: var(--space-3) var(--space-4) 0;
 	}
 	.pair button {
 		flex: 1;
 		height: 46px;
 		border: 0;
-		border-radius: 14px;
+		border-radius: var(--radius);
 		background: color-mix(in srgb, var(--ink) 7%, transparent);
 		color: var(--ink);
 		font: 700 14px var(--font);
@@ -440,8 +440,8 @@
 	}
 	.favs {
 		display: flex;
-		gap: 8px;
-		padding: 12px 16px 0;
+		gap: var(--space-2);
+		padding: var(--space-3) var(--space-4) 0;
 		overflow-x: auto;
 		scrollbar-width: none;
 	}
@@ -455,9 +455,9 @@
 		display: flex;
 		align-items: center;
 		gap: 9px;
-		padding: 0 12px 0 9px;
+		padding: 0 var(--space-3) 0 9px;
 		border: 0;
-		border-radius: 14px;
+		border-radius: var(--radius);
 		background: color-mix(in srgb, var(--ink) 5%, transparent);
 		color: var(--ink);
 		font: 600 13px var(--font);
@@ -485,7 +485,7 @@
 	}
 	.ft small {
 		color: var(--ink-muted);
-		font-size: 11px;
+		font-size: var(--text-label);
 		font-weight: 500;
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -495,7 +495,7 @@
 	.subs {
 		display: flex;
 		gap: 6px;
-		padding: 14px 16px 2px;
+		padding: 14px var(--space-4) 2px;
 		overflow-x: auto;
 		scrollbar-width: none;
 		scroll-padding: 0 16px;
@@ -511,7 +511,7 @@
 		gap: 6px;
 		padding: 0 14px;
 		border: 0;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: color-mix(in srgb, var(--ink) 6%, transparent);
 		color: color-mix(in srgb, var(--ink) 80%, transparent);
 		font: 600 13.5px var(--font);
@@ -527,7 +527,7 @@
 	}
 	.panel {
 		min-width: 0;
-		padding: 16px 16px 0;
+		padding: var(--space-4) var(--space-4) 0;
 	}
 
 	.also {
@@ -540,14 +540,14 @@
 		flex-direction: column;
 		align-items: flex-start;
 		gap: 10px;
-		margin: 16px;
+		margin: var(--space-4);
 		padding: 18px;
 		border-radius: 18px;
 		background: color-mix(in srgb, var(--ink) 5%, transparent);
 	}
 	.big-note p {
 		margin: 0;
-		font-size: 14px;
+		font-size: var(--text-body);
 		line-height: 1.45;
 	}
 	.big-note a {
@@ -562,19 +562,19 @@
 	.menu {
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
+		gap: var(--space-1);
 		margin: 0 -8px;
 	}
 	.row {
 		display: flex;
 		align-items: center;
-		gap: 12px;
+		gap: var(--space-3);
 		min-height: 52px;
-		padding: 6px 8px;
+		padding: 6px var(--space-2);
 		border-radius: 12px;
 		color: var(--ink);
 		text-decoration: none;
-		font-size: 14px;
+		font-size: var(--text-body);
 	}
 	.row span {
 		display: flex;
@@ -582,7 +582,7 @@
 	}
 	.row small {
 		color: var(--ink-muted);
-		font-size: 12px;
+		font-size: var(--text-small);
 		line-height: 1.35;
 	}
 	.row.note {

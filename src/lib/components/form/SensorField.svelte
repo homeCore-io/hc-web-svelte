@@ -151,7 +151,7 @@
 		background: none;
 		color: var(--accent);
 		font: inherit;
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 	}
 </style>

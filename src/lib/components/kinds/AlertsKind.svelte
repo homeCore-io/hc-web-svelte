@@ -115,12 +115,12 @@
 		display: flex;
 		align-items: center;
 		gap: 10px;
-		padding: 10px 12px;
-		border-radius: 14px;
+		padding: 10px var(--space-3);
+		border-radius: var(--radius);
 		background: var(--alert-bg);
 		border: 1px solid var(--alert-line);
 		color: var(--ink);
-		font-size: 13px;
+		font-size: var(--text-note);
 		text-decoration: none;
 	}
 	.brief > :global(svg) {
@@ -153,7 +153,7 @@
 		gap: 10px;
 		min-height: 36px;
 		color: var(--ink);
-		font-size: 13px;
+		font-size: var(--text-note);
 		text-decoration: none;
 	}
 	.side a:hover .text {

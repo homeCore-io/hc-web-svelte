@@ -477,7 +477,7 @@
 		background: none;
 		color: var(--ink);
 		font: inherit;
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.sections {
 		list-style: none;
@@ -511,7 +511,7 @@
 	.quiet {
 		margin: 0;
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 		line-height: 1.5;
 	}
 	/* On a phone a long line wraps rather than scroll sideways. */
@@ -575,7 +575,7 @@
 		min-width: 0;
 	}
 	.summary {
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 		overflow: hidden;
 		text-overflow: ellipsis;

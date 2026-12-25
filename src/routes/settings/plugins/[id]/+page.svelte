@@ -1224,7 +1224,7 @@
 		flex: 1;
 		min-width: 0;
 		font-family: var(--font-num);
-		font-size: 13px;
+		font-size: var(--text-note);
 		line-height: 20px;
 		overflow-wrap: anywhere;
 		white-space: pre-wrap;

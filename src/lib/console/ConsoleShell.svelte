@@ -476,7 +476,7 @@
 		box-sizing: border-box;
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-2);
 		min-width: 0;
 		padding: 0 14px;
 		background: var(--con-bar);
@@ -505,8 +505,8 @@
 		display: flex;
 		align-items: center;
 		gap: 9px;
-		margin-right: 12px;
-		font-size: 15px;
+		margin-right: var(--space-3);
+		font-size: var(--text-row);
 		font-weight: 800;
 		letter-spacing: -0.01em;
 		text-decoration: none;
@@ -534,8 +534,8 @@
 		margin: 0 auto;
 		display: flex;
 		align-items: center;
-		gap: 8px;
-		padding: 0 12px;
+		gap: var(--space-2);
+		padding: 0 var(--space-3);
 		overflow: hidden;
 		white-space: nowrap;
 		border: 0;
@@ -613,14 +613,14 @@
 		display: flex;
 		flex-direction: column;
 		gap: 2px;
-		padding: 12px 10px;
+		padding: var(--space-3) 10px;
 		background: var(--con-side);
 		box-shadow: inset -1px 0 0 var(--con-edge);
 	}
 	.sh {
 		margin: 0;
-		padding: 12px 10px 6px;
-		font-size: 11px;
+		padding: var(--space-3) 10px 6px;
+		font-size: var(--text-label);
 		font-weight: 700;
 		letter-spacing: 0.06em;
 		text-transform: uppercase;
@@ -688,7 +688,7 @@
 		border: 0;
 		outline: 0;
 		background: none;
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.status.bad {
 		margin-left: auto;
@@ -698,7 +698,7 @@
 	.none {
 		margin: 0;
 		padding: var(--space-3) 10px;
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
 	.seeing {
@@ -767,7 +767,7 @@
 		display: block;
 		width: 26px;
 		height: 1px;
-		margin: 4px 0;
+		margin: var(--space-1) 0;
 		background: var(--con-edge);
 	}
 
@@ -798,12 +798,12 @@
 		gap: 2px;
 		margin-left: -4px;
 		color: var(--ink-muted);
-		font-size: 14px;
+		font-size: var(--text-body);
 		font-weight: 600;
 		text-decoration: none;
 	}
 	.kicker {
-		font-size: 11px;
+		font-size: var(--text-label);
 		font-weight: 700;
 		letter-spacing: 0.14em;
 		text-transform: uppercase;
@@ -811,7 +811,7 @@
 	}
 	h1 {
 		margin: 0;
-		font-size: 28px;
+		font-size: var(--text-title);
 		font-weight: 800;
 		letter-spacing: -0.02em;
 	}
@@ -821,7 +821,7 @@
 	}
 	.trouble {
 		margin: 0 0 var(--space-3);
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--alert);
 	}
 	/* A page that draws its own header (a room) runs edge to edge. */
@@ -858,8 +858,8 @@
 		max-height: calc(100dvh - 70px);
 		overflow-y: auto;
 		box-sizing: border-box;
-		padding: 8px;
-		border-radius: 16px;
+		padding: var(--space-2);
+		border-radius: var(--r-l);
 		background: color-mix(in srgb, var(--surface) 97%, transparent);
 		backdrop-filter: blur(20px);
 		box-shadow:
@@ -885,13 +885,13 @@
 			display: none;
 		}
 		.brand {
-			margin-right: 4px;
+			margin-right: var(--space-1);
 		}
 		.src {
 			flex-basis: 56px;
 			align-items: center;
 			gap: 6px;
-			padding: 12px 0;
+			padding: var(--space-3) 0;
 		}
 		.si {
 			position: relative;
@@ -910,11 +910,11 @@
 			display: block;
 			width: 26px;
 			height: 1px;
-			margin: 4px 0;
+			margin: var(--space-1) 0;
 			background: var(--con-edge);
 		}
 		.head {
-			padding: 14px 16px 8px;
+			padding: 14px var(--space-4) var(--space-2);
 		}
 		main {
 			padding: var(--space-2) 16px 24px;
@@ -922,7 +922,7 @@
 	}
 	@media (max-width: 420px) {
 		.tb {
-			padding: 0 8px;
+			padding: 0 var(--space-2);
 			gap: 6px;
 		}
 		.find .words {

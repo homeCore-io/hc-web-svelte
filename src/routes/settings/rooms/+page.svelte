@@ -599,7 +599,7 @@
 	.merge ul {
 		margin: 0;
 		padding-left: 18px;
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-2);
 	}
 	.buttons {

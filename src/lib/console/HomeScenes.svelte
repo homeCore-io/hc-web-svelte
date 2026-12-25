@@ -119,7 +119,7 @@
 		padding: 0;
 		color: var(--accent);
 		font: inherit;
-		font-size: 12px;
+		font-size: var(--text-small);
 		font-weight: 600;
 		letter-spacing: 0;
 		text-transform: none;
@@ -130,9 +130,9 @@
 		flex: none;
 		display: inline-flex;
 		align-items: center;
-		gap: 4px;
+		gap: var(--space-1);
 		height: 36px;
-		padding: 0 12px;
+		padding: 0 var(--space-3);
 		border-radius: 12px;
 		box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 14%, transparent);
 		color: var(--ink-muted);
@@ -152,9 +152,9 @@
 		align-items: center;
 		gap: 10px;
 		height: 48px;
-		padding: 0 14px 0 8px;
+		padding: 0 14px 0 var(--space-2);
 		border: 0;
-		border-radius: 14px;
+		border-radius: var(--radius);
 		background: color-mix(in srgb, var(--ink) 6%, transparent);
 		color: var(--ink);
 		font-size: 12.5px;
@@ -173,7 +173,7 @@
 		flex: none;
 		width: 32px;
 		height: 32px;
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		display: grid;
 		place-items: center;
 		background: color-mix(in srgb, var(--ink) 8%, transparent);
@@ -188,7 +188,7 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-		font-size: 11px;
+		font-size: var(--text-label);
 		font-weight: 500;
 		color: var(--ink-muted);
 	}
@@ -214,33 +214,33 @@
 		display: flex;
 		flex-direction: column;
 		align-items: stretch;
-		gap: 8px;
-		padding: 14px 16px 0;
+		gap: var(--space-2);
+		padding: 14px var(--space-4) 0;
 	}
 	.phone .lbl {
 		flex-direction: row;
 		align-items: baseline;
 		justify-content: space-between;
 		padding: 0;
-		font-size: 11px;
+		font-size: var(--text-label);
 	}
 	.phone .edit {
-		font-size: 13px;
+		font-size: var(--text-note);
 		min-height: 32px;
-		padding: 0 4px;
+		padding: 0 var(--space-1);
 	}
 	.phone .btns {
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	.phone .sc {
 		height: auto;
 		min-height: 60px;
-		padding: 8px 12px;
-		border-radius: 16px;
+		padding: var(--space-2) var(--space-3);
+		border-radius: var(--r-l);
 		background: color-mix(in srgb, var(--ink) 5%, transparent);
-		font-size: 13px;
+		font-size: var(--text-note);
 		min-width: 0;
 	}
 	.phone .sc.lit {

@@ -681,7 +681,7 @@
 	}
 	.mono {
 		font-family: var(--font-num);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 	.t {
 		color: var(--ink-muted);
@@ -718,6 +718,6 @@
 	.quiet {
 		margin: 0;
 		color: var(--ink-muted);
-		font-size: 13px;
+		font-size: var(--text-note);
 	}
 </style>

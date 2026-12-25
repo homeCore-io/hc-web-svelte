@@ -351,22 +351,22 @@
 		align-items: flex-start;
 		justify-content: space-between;
 		gap: 10px;
-		padding: 14px 14px 8px 18px;
+		padding: 14px 14px var(--space-2) 18px;
 	}
 	h2 {
 		margin: 0;
-		font-size: 20px;
+		font-size: var(--text-section);
 	}
 	.who {
 		margin: 2px 0 0;
-		font-size: 12.5px;
+		font-size: var(--text-small);
 		color: var(--ink-muted);
 	}
 	.done {
 		height: 36px;
-		padding: 0 16px;
+		padding: 0 var(--space-4);
 		border: none;
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: var(--accent);
 		color: var(--accent-ink);
 		font: inherit;
@@ -378,13 +378,13 @@
 		overflow-y: auto;
 		display: flex;
 		flex-direction: column;
-		gap: 16px;
-		padding: 6px 18px 24px;
+		gap: var(--space-4);
+		padding: 6px 18px var(--space-6);
 	}
 	.text,
 	legend,
 	h3 {
-		font-size: 12px;
+		font-size: var(--text-small);
 		font-weight: 700;
 		letter-spacing: 0.1em;
 		text-transform: uppercase;
@@ -397,13 +397,13 @@
 	}
 	input {
 		height: 40px;
-		padding: 0 12px;
+		padding: 0 var(--space-3);
 		border: 1px solid var(--line);
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		background: var(--surface);
 		color: var(--ink);
 		font: inherit;
-		font-size: 14px;
+		font-size: var(--text-body);
 		letter-spacing: normal;
 		text-transform: none;
 	}
@@ -425,13 +425,13 @@
 	}
 	.pills button {
 		min-height: 34px;
-		padding: 0 12px;
+		padding: 0 var(--space-3);
 		border: 1px solid var(--line);
-		border-radius: 999px;
+		border-radius: var(--r-pill);
 		background: var(--surface);
 		color: var(--ink);
 		font: inherit;
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 	}
 	.pills button[aria-pressed='true'] {
@@ -442,7 +442,7 @@
 	section {
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	h3,
 	h4 {
@@ -450,12 +450,12 @@
 	}
 	h4 {
 		margin-top: 6px;
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
 	.quiet {
 		margin: 0;
-		font-size: 13px;
+		font-size: var(--text-note);
 		color: var(--ink-muted);
 	}
 	ol,
@@ -472,8 +472,8 @@
 	.chosen li {
 		display: flex;
 		align-items: center;
-		gap: 4px;
-		padding: 4px 6px 4px 12px;
+		gap: var(--space-1);
+		padding: var(--space-1) 6px var(--space-1) var(--space-3);
 		border-bottom: 1px solid var(--line);
 	}
 	.chosen li:last-child {
@@ -502,14 +502,14 @@
 		flex-direction: column;
 	}
 	.n {
-		font-size: 13.5px;
+		font-size: var(--text-body);
 		font-weight: 600;
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
 	.w {
-		font-size: 11.5px;
+		font-size: var(--text-small);
 		color: var(--ink-muted);
 	}
 	.w.moves {
@@ -521,9 +521,9 @@
 		display: flex;
 		align-items: center;
 		gap: 10px;
-		padding: 6px 8px;
+		padding: 6px var(--space-2);
 		border: none;
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		background: none;
 		color: var(--ink);
 		font: inherit;
@@ -539,8 +539,8 @@
 		display: grid;
 		place-items: center;
 		border: 1.5px solid var(--line);
-		border-radius: 5px;
-		font-size: 13px;
+		border-radius: var(--r-s);
+		font-size: var(--text-note);
 		font-weight: 800;
 		color: var(--accent-ink);
 	}
@@ -550,7 +550,7 @@
 	}
 	.what {
 		flex: none;
-		font-size: 11.5px;
+		font-size: var(--text-small);
 		color: var(--ink-muted);
 	}
 </style>

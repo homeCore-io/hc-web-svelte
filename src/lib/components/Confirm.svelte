@@ -61,14 +61,14 @@
 				</label>
 			{/if}
 			<div class="buttons">
-				<button type="button" class="stay" onclick={() => asking.answer(false)}
+				<button type="button" class="hc-btn large" onclick={() => asking.answer(false)}
 					>{q.stay ?? 'Cancel'}</button
 				>
 				<!-- svelte-ignore a11y_autofocus -->
 				<button
 					type="submit"
-					class="go"
-					class:danger={q.danger}
+					class="hc-btn go large"
+					class:sure={q.danger}
 					disabled={!ready}
 					autofocus={q.typed === undefined && !q.danger}>{q.go}</button
 				>
@@ -99,7 +99,7 @@
 	}
 	h2 {
 		margin: 0;
-		font-size: 20px;
+		font-size: var(--text-section);
 		line-height: 1.3;
 	}
 	p,
@@ -111,16 +111,16 @@
 		padding-left: 1.2em;
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
+		gap: var(--space-1);
 	}
 	.list {
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
+		gap: var(--space-1);
 	}
 	h3 {
 		margin: 0;
-		font-size: 14px;
+		font-size: var(--text-body);
 		font-weight: 700;
 	}
 	/* A long list scrolls in its own box, so the buttons stay in view. */
@@ -129,10 +129,10 @@
 		overflow-y: auto;
 		padding: 6px 10px 6px 1.6em;
 		border: 1px solid var(--line);
-		border-radius: 10px;
+		border-radius: var(--r-m);
 		background: var(--bg);
 		gap: 2px;
-		font-size: 14px;
+		font-size: var(--text-body);
 	}
 	.typed {
 		display: flex;
@@ -144,8 +144,8 @@
 	}
 	input {
 		height: 44px;
-		padding: 0 12px;
-		border-radius: 10px;
+		padding: 0 var(--space-3);
+		border-radius: var(--r-m);
 		border: 1px solid var(--line);
 		background: var(--bg);
 		color: var(--ink);
@@ -157,28 +157,10 @@
 		gap: var(--space-2);
 		margin-top: var(--space-1);
 	}
-	button {
-		height: var(--target);
-		padding: 0 18px;
-		border-radius: 22px;
-		font: inherit;
-		font-weight: 700;
-	}
-	.stay {
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-	}
-	.go {
-		border: none;
-		background: var(--accent);
-		color: var(--accent-ink);
-	}
-	.go.danger {
-		background: var(--alert);
+	/* A destructive yes is filled red: it is the one button to think about. */
+	.hc-btn.go.sure {
+		border-color: var(--state-bad);
+		background: var(--state-bad);
 		color: var(--alert-ink);
-	}
-	.go:disabled {
-		opacity: 0.4;
 	}
 </style>

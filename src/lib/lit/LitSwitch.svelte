@@ -42,9 +42,9 @@
 		align-items: center;
 		gap: 6px;
 		width: 100%;
-		padding: 10px 6px 8px;
+		padding: 10px 6px var(--space-2);
 		box-sizing: border-box;
-		border-radius: 14px;
+		border-radius: var(--radius);
 		border: 1px solid var(--line);
 		background: var(--surface);
 		color: var(--ink);
@@ -82,13 +82,13 @@
 		box-shadow: 0 0 12px rgba(255, 155, 92, 0.7);
 	}
 	.name {
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 600;
 		text-align: center;
 		line-height: 1.2;
 	}
 	.sub {
-		font-size: 11px;
+		font-size: var(--text-label);
 		color: var(--ink-muted);
 	}
 	.sub.note {
@@ -98,7 +98,7 @@
 	@media (max-width: 599px) {
 		.rocker {
 			gap: 6px;
-			padding: 10px 4px 8px;
+			padding: 10px var(--space-1) var(--space-2);
 		}
 		.plate {
 			width: 28px;
@@ -108,7 +108,7 @@
 			height: 20px;
 		}
 		.name {
-			font-size: 12px;
+			font-size: var(--text-small);
 		}
 	}
 </style>

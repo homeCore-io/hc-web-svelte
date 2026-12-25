@@ -84,7 +84,7 @@
 		background: none;
 		color: var(--ink);
 		font: inherit;
-		font-size: 13px;
+		font-size: var(--text-note);
 		font-weight: 500;
 		text-align: left;
 		overflow: hidden;
@@ -103,7 +103,7 @@
 	}
 	small {
 		display: block;
-		font-size: 11px;
+		font-size: var(--text-label);
 		color: var(--ink-muted);
 		overflow: hidden;
 		text-overflow: ellipsis;

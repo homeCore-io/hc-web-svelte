@@ -63,6 +63,12 @@
 .hc-btn:hover:not(:disabled) {
 	border-color: var(--ink-3);
 }
+/* A button that stays down (a toggle): pressed reads as on. */
+.hc-btn[aria-pressed='true'] {
+	border-color: var(--state-on);
+	background: color-mix(in srgb, var(--state-on) 16%, var(--surface));
+	color: var(--ink);
+}
 .hc-btn.go {
 	background: var(--accent);
 	border-color: var(--accent);

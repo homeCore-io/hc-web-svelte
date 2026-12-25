@@ -139,8 +139,11 @@
 		const a = document.createElement('a');
 		a.href = url;
 		a.download = `homecore-events-${new Date().toISOString().slice(0, 10)}.csv`;
+		document.body.append(a);
 		a.click();
-		URL.revokeObjectURL(url);
+		a.remove();
+		// Safari starts a download a moment after the click: a link revoked now saves nothing.
+		setTimeout(() => URL.revokeObjectURL(url), 10_000);
 	}
 	const tally = $derived.by(() => {
 		const n: Record<string, number> = { '': inRoom.length };

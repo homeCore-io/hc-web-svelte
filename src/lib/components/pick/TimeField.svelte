@@ -387,4 +387,12 @@
 		font-weight: 600;
 		cursor: pointer;
 	}
+
+	/* In a plugin screen this field is its own shadow root, out of reach of the
+	   app's rule: under 16 px, iOS zooms the page when the field is tapped. */
+	@media (pointer: coarse) {
+		input {
+			font-size: max(16px, 1em);
+		}
+	}
 </style>

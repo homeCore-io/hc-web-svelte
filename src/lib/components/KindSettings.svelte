@@ -103,7 +103,7 @@
 <style>
 	dialog {
 		width: min(480px, calc(100vw - 32px));
-		max-height: calc(100vh - 64px);
+		max-height: calc(100dvh - 64px);
 		padding: 0;
 		border: none;
 		border-radius: var(--radius);

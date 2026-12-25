@@ -40,7 +40,8 @@ const waiting = new Map<
 function start(): Worker {
 	const url = URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' }));
 	const w = new Worker(url);
-	URL.revokeObjectURL(url);
+	// Not at once: WebKit may not have fetched the script yet.
+	setTimeout(() => URL.revokeObjectURL(url), 10_000);
 	w.onmessage = (e: MessageEvent<{ id: number } & Drawn>) => {
 		const job = waiting.get(e.data.id);
 		if (!job) return;

@@ -186,7 +186,7 @@
 <style>
 	dialog {
 		width: min(640px, calc(100vw - 32px));
-		max-height: calc(100vh - 64px);
+		max-height: calc(100dvh - 64px);
 		padding: 0;
 		border: 1px solid var(--line);
 		border-radius: var(--r-l);
@@ -194,7 +194,7 @@
 		color: var(--ink);
 	}
 	dialog::backdrop {
-		background: var(--scrim);
+		background: var(--scrim, rgb(0 0 0 / 0.45));
 	}
 	.box {
 		display: flex;

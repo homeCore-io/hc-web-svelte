@@ -671,6 +671,10 @@
 	.bp.wide {
 		flex-basis: 520px;
 	}
+	/* A column gives way to its panel, so tiles wrap inside it and never poke out. */
+	.bp:not(.lights) :global(.col) {
+		flex-shrink: 1;
+	}
 	.bh {
 		margin: 0 0 var(--space-3);
 		padding: 0 var(--space-5);

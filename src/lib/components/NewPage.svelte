@@ -169,7 +169,7 @@
 		box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
 	}
 	dialog::backdrop {
-		background: var(--scrim);
+		background: var(--scrim, rgb(0 0 0 / 0.45));
 	}
 	.box {
 		display: flex;

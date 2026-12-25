@@ -60,7 +60,7 @@
 		animation: in-side 0.22s ease-out;
 	}
 	.sheet::backdrop {
-		background: var(--scrim);
+		background: var(--scrim, rgb(0 0 0 / 0.45));
 	}
 	.box {
 		height: 100%;

@@ -126,7 +126,7 @@
 		box-shadow: var(--shadow);
 	}
 	dialog::backdrop {
-		background: var(--scrim);
+		background: var(--scrim, rgb(0 0 0 / 0.45));
 	}
 	@media (max-width: 599px) {
 		dialog {

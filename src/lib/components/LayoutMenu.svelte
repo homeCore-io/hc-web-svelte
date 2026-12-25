@@ -82,7 +82,7 @@
 				aria-pressed={doing === 'copy'}
 				onclick={() => (doing = doing === 'copy' ? null : 'copy')}
 			>
-				<b>Copy this layout to other rooms…</b>
+				<b>Copy this layout to other rooms</b>
 				<span
 					>Its headings, widgets and stacks go to the same places there; each room’s own things fill
 					in under them.</span
@@ -93,7 +93,7 @@
 				aria-pressed={doing === 'from'}
 				onclick={() => (doing = doing === 'from' ? null : 'from')}
 			>
-				<b>Start from another room’s layout…</b>
+				<b>Start from another room’s layout</b>
 				<span>The same the other way: this room takes the one you pick.</span>
 			</button>
 			{#if doing === 'copy'}

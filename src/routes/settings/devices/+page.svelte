@@ -42,6 +42,15 @@
 	const rows = $derived(rowsOf(devices.byId, rooms.list, clock.now));
 	const shape = $derived({ plugin, scenes, query });
 	const shown = $derived(shownRows(rows, { ...shape, filter }));
+	// A long house is drawn a hundred at a time; choosing and Export still take all that match.
+	const PAGE = 100;
+	let limit = $state(PAGE);
+	const drawn = $derived(shown.slice(0, limit));
+	$effect(() => {
+		void filter;
+		void shape;
+		limit = PAGE;
+	});
 	const tally = $derived(counts(rows, shape));
 	const byPlugin = $derived(plugins(rows, scenes));
 	const sceneCount = $derived(rows.filter((r) => r.scene).length);
@@ -395,7 +404,7 @@
 						</tr>
 					</thead>
 					<tbody>
-						{#each shown as r (r.id)}
+						{#each drawn as r (r.id)}
 							<tr class:on={picked[r.id]}>
 								<td class="cb"
 									><input
@@ -435,7 +444,7 @@
 			</div>
 		{:else}
 			<ul class="hc-panel hc-list phone">
-				{#each shown as r (r.id)}
+				{#each drawn as r (r.id)}
 					<li>
 						<a class="hc-item" href={`/settings/devices/${encodeURIComponent(r.id)}`}>
 							<span class="hc-item-icon" aria-hidden="true"><Icon name={r.icon} size={17} /></span>
@@ -450,16 +459,40 @@
 							</span>
 							<ChevronRight size={18} aria-hidden="true" />
 						</a>
+						{#if !r.room && roomNames.length > 0}
+							<select
+								class="hc-select setroom"
+								aria-label={`Set a room for ${r.name}`}
+								value=""
+								onchange={(e) => setRoom(r.id, e.currentTarget.value)}
+							>
+								<option value="">Set room</option>
+								{#each roomNames as room (room.id)}<option value={room.id}>{room.name}</option
+									>{/each}
+							</select>
+						{/if}
 					</li>
 				{/each}
 			</ul>
 		{/if}
 		{#if shown.length > 0}
-			<p class="quiet">
-				{shown.length} of {tally.all} shown{scenes || sceneCount === 0
-					? ''
-					: `, not counting ${sceneCount} plugin scenes`}.
-			</p>
+			<div class="paging">
+				<p class="quiet">
+					1 to {drawn.length} of {shown.length}{shown.length === tally.all
+						? ''
+						: ` shown, ${tally.all} in all`}{scenes || sceneCount === 0
+						? ''
+						: `, not counting ${sceneCount} plugin scenes`}
+				</p>
+				{#if drawn.length < shown.length}
+					<button type="button" class="hc-btn small" onclick={() => (limit += PAGE)}
+						>Show {Math.min(PAGE, shown.length - drawn.length)} more</button
+					>
+					<button type="button" class="hc-btn small quiet" onclick={() => (limit = shown.length)}
+						>Show all</button
+					>
+				{/if}
+			</div>
 		{/if}
 
 		{#if shownRemoved.length}
@@ -689,6 +722,17 @@
 	.lead {
 		margin: 0;
 		padding: var(--space-3) var(--space-4) 0;
+	}
+	.paging {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2) var(--space-3);
+	}
+	.phone li > .setroom {
+		width: auto;
+		margin: 0 var(--space-4) var(--space-3) calc(var(--space-4) + 44px);
+		max-width: min(200px, calc(100% - var(--space-4) * 2 - 44px));
 	}
 	.phone li + li {
 		border-top: 1px solid var(--card-line);

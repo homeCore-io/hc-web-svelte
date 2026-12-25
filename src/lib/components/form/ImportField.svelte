@@ -89,7 +89,7 @@
 		aria-label={field.label ?? 'Import'}></textarea>
 	<div class="acts">
 		<button type="button" disabled={busy || text.trim() === '' || !pluginId} onclick={read}
-			>{busy ? 'Reading…' : 'Read it'}</button
+			>{busy ? 'Reading' : 'Read it'}</button
 		>
 		{#if note}<span class="note" class:bad={!note.ok} role="status">{note.text}</span>{/if}
 	</div>

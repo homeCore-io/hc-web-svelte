@@ -224,7 +224,7 @@ describe('numbers with no range, and RGB colours (WLED)', () => {
 			attributes: {
 				on: { kind: 'bool', writable: true },
 				effect_id: { kind: 'integer', writable: true, min: 0, step: 1, display_name: 'Effect' },
-				color: { kind: 'color_rgb', writable: true, display_name: 'Colour' }
+				color: { kind: 'color_rgb', writable: true, display_name: 'Color' }
 			}
 		}
 	} as unknown as CoreDevice;

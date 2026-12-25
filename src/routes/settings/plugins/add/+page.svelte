@@ -131,9 +131,13 @@
 	onMount(async () => void (publishers = await loadPublishers()));
 
 	const chosenId = $derived(page.url.searchParams.get('id'));
-	const chosen = $derived(
-		registry?.find((p) => p.id === chosenId) ?? (wide.current ? shown[0] : undefined)
-	);
+	const chosen = $derived(registry?.find((p) => p.id === chosenId));
+	/** The newest version a plugin has, for its card. */
+	const newest = (p: { versions: { version: string }[] }) =>
+		p.versions
+			.map((v) => v.version)
+			.sort(compareVersions)
+			.pop();
 	const versions = $derived(
 		chosen
 			? chosen.versions
@@ -380,230 +384,284 @@
 				>
 			{/if}
 		</div>
-		<div class="split" class:one={!wide.current}>
-			{#if wide.current || !chosen}
-				<ul class="list">
-					{#each shown as p (p.id)}
-						{@const mine = have.find((h) => h.plugin_id === p.id)}
-						<li>
-							<button
-								type="button"
-								class="hc-pick"
-								aria-current={chosen?.id === p.id ? 'page' : undefined}
-								onclick={() => pick(p.id)}
-							>
+		{#if !chosen}
+			<!-- Nothing chosen: the catalog as cards. Choosing one opens it beside the list. -->
+			<ul class="grid">
+				{#each shown as p (p.id)}
+					{@const mine = have.find((h) => h.plugin_id === p.id)}
+					<li>
+						<button type="button" class="hc-panel tile" onclick={() => pick(p.id)}>
+							<span class="top">
 								<span class="hc-item-icon" aria-hidden="true"><Plug size={16} /></span>
-								<span class="text">
-									<strong>{p.name}</strong>
-									<span class="hc-small">{p.description || 'No description in the registry.'}</span>
-									{#if mine}<span class="hc-state good"
-											>{installedText(mine, publishers[p.id]?.publisher)}</span
-										>{:else if runtimeKind(p)}<span class="hc-small"
-											>Runs in a {runtimeKind(p)} runtime</span
-										>{/if}
-								</span>
-							</button>
-						</li>
-					{:else}
-						<li class="hc-empty">
-							<strong
-								>{query.trim()
-									? 'No plugin matches'
-									: hidden
-										? 'Everything here is installed'
-										: 'Nothing here yet'}</strong
+								<strong>{p.name}</strong>
+							</span>
+							<span class="hc-small line">{p.description || 'No description in the registry.'}</span
 							>
-							{#if query.trim()}
-								<button type="button" class="hc-btn small" onclick={() => (query = '')}
-									>Show them all</button
-								>
-							{:else if hidden}
-								<button type="button" class="hc-btn small" onclick={toggleInstalled}
-									>Show installed</button
-								>
-							{/if}
-						</li>
-					{/each}
-				</ul>
-			{/if}
-			{#if chosen}
-				<section class="hc-panel">
-					<div class="hc-panel-head">
-						<div class="who">
-							<h2 class="hc-section-title">{chosen.name}</h2>
-							<p class="hc-small">{chosen.description || 'No description in the registry.'}</p>
-						</div>
-						<span class="hc-state tag" class:good={!!installed} class:off={!installed}
-							>{installed ? 'Installed' : 'Not installed'}</span
-						>
-					</div>
-					<div class="hc-panel-body card">
-						<dl class="hc-kv">
-							<dt>Id</dt>
-							<dd class="mono">{chosen.id}</dd>
-							{#if chosen.category}<dt>Kind</dt>
-								<dd>{chosen.category}</dd>{/if}
-							<dt>Size</dt>
-							<dd>{sizeOf(chosen, version) ?? 'Not said'}</dd>
-						</dl>
-						<label class="hc-field">
-							<span class="hc-label">Version</span>
-							<select class="hc-select" bind:value={version}
-								>{#each versions as v, i (v)}<option value={v}
-										>{v}{i === 0 ? ' · the latest' : ''}{needs(v)
-											? ` · needs homeCore ${needs(v)}`
-											: ''}</option
-									>{/each}</select
-							>
-						</label>
-						{#if need.state === 'here'}
-							<p class="quiet">
-								Downloads it from the homeCore-io releases, checks its signature and checksum, and
-								starts it. It does nothing until you give it its settings.
-							</p>
-						{:else}
-							<section class="needs {need.state}" aria-label="What it needs">
-								<strong>Needs a {kindName(need.kind)} runtime</strong>
-								{#if need.state === 'none'}
-									<span
-										>It runs in a container you set up yourself, and you don't have one yet. <a
-											href="/settings/plugins/runtimes">Add a runtime</a
-										>, start its container and paste its key, then install this.</span
-									>
-								{:else if need.state === 'waiting'}
-									<span
-										>{need.added.map((r) => r.name).join(', ')}
-										{need.added.length === 1 ? "hasn't" : "haven't"} connected yet. Paste its key into
-										the runtime's page, then install this.
-										<a href="/settings/plugins/runtimes">Plugin runtimes</a></span
-									>
-								{:else if need.state === 'full'}
-									<span
-										>{need.full.map((r) => `${r.name} holds ${r.max_plugins}`).join(', ')}, as many
-										plugins as you set it to. Raise the limit in
-										<a href="/settings/plugins/runtimes">Plugin runtimes</a>, or add another
-										runtime.</span
-									>
-								{:else if need.state === 'mismatch'}
-									<span
-										>This version is built for {need.want}, and your {kindName(need.kind)} runtimes run
-										on
-										{need.have}.</span
-									>
-								{:else}
-									<span
-										>{need.on.length === 1
-											? `It goes to ${need.on[0]?.name}, which installs it offline and starts it.`
-											: `${need.on.length} runtimes can run it; you choose which.`} homeCore checks its
-										signature first. It does nothing until you give it its settings.</span
-									>
-									{#each need.on.filter((r) => r.outdated) as old (old.runtime_id)}
-										<span class="old"
-											>{old.name} is version {old.host_version}, and homeCore expects {old.min_host_version}
-											or later. Update it first: pull the newer image and restart its container.</span
-										>
-									{/each}
-								{/if}
-							</section>
-						{/if}
-						{#if installed}
-							<p class="quiet">
-								<strong
-									>{versionOf(installed)
-										? `Installed: ${versionOf(installed)}.`
-										: 'Installed, but its version isn’t known.'}</strong
-								>
-								{#if publishers[installed.plugin_id]}From {publisherOf(
-										publishers[installed.plugin_id]!
-									)}.{/if}
-								{#if !isInstalledVersion(version, installed)}Installing {version} replaces it and keeps
-									its settings.{/if}
-							</p>
-						{/if}
-						{#if copies.length}
-							<p class="quiet">
-								Also installed:
-								{#each copies as c, i (c.plugin_id)}{#if i},
-									{/if}<a href={`/settings/plugins/${encodeURIComponent(c.plugin_id)}`}
-										>{nameOf(c, chosen)}</a
-									>{/each}.
-							</p>
-						{/if}
-						{#if choices.length}
-							<fieldset class="choose">
-								<legend>More than one runtime can run it. Which one?</legend>
-								{#each choices as c (c)}
-									{@const rt = runtimes.find((x) => x.runtime_id === c)}
-									<label class="radio"
-										><input type="radio" name="runtime" value={c} bind:group={runOn} />
-										<span
-											><strong>{runtimeName(rt, c)}</strong>{#if rt?.kind}<em
-													>{[rt.kind, rt.arch].filter(Boolean).join(' · ')}</em
-												>{/if}</span
-										></label
-									>
-								{/each}
-							</fieldset>
-						{/if}
-						{#if tooNew}
-							<p class="quiet">
-								<strong>{version} needs homeCore {tooNew} or later; this is {core.version}.</strong> Choose
-								an earlier version, or update homeCore first.
-							</p>
-						{/if}
-						<button
-							type="button"
-							class="hc-btn"
-							class:go={!(isInstalledVersion(version, installed) && !choices.length)}
-							disabled={busy || waiting || !version || !!tooNew || blocked}
-							onclick={() => go()}
-						>
-							{busy
-								? 'Installing'
-								: waiting
-									? `Waiting for ${placed?.on}`
-									: choices.length
-										? `Run it on ${runtimeName(
-												runtimes.find((x) => x.runtime_id === runOn),
-												runOn
-											)}`
-										: installLabel(chosen.name, version, installed)}
+							<span class="foot">
+								<span class="hc-small hc-num">{newest(p) ?? ''}</span>
+								{#if runtimeKind(p)}<span class="hc-small">{runtimeKind(p)} runtime</span>{/if}
+								<span class="grow"></span>
+								{#if mine}<span class="hc-state tag good">Installed</span>{:else}<span
+										class="hc-btn small go">Install</span
+									>{/if}
+							</span>
 						</button>
-						{#if canAddAnother}
-							<p class="another">
+					</li>
+				{:else}
+					<li class="hc-empty">
+						<strong
+							>{query.trim()
+								? 'No plugin matches'
+								: hidden
+									? 'Everything here is installed'
+									: 'Nothing here yet'}</strong
+						>
+						{#if query.trim()}
+							<button type="button" class="hc-btn small" onclick={() => (query = '')}
+								>Show them all</button
+							>
+						{:else if hidden}
+							<button type="button" class="hc-btn small" onclick={toggleInstalled}
+								>Show installed</button
+							>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+		{:else}
+			<p class="backrow">
+				<a class="hc-btn small quiet" href="?">All plugins</a>
+			</p>
+			<div class="split" class:one={!wide.current}>
+				{#if wide.current || !chosen}
+					<ul class="list">
+						{#each shown as p (p.id)}
+							{@const mine = have.find((h) => h.plugin_id === p.id)}
+							<li>
 								<button
 									type="button"
-									class="hc-btn small"
-									disabled={busy || waiting || !version || !!tooNew || blocked}
-									onclick={() => go(false, { newInstance: true })}>Add another {chosen.name}</button
+									class="hc-pick"
+									aria-current={chosen?.id === p.id ? 'page' : undefined}
+									onclick={() => pick(p.id)}
 								>
-								For a second hub or network: a plugin of its own, with its own settings, devices and name.
-							</p>
-						{/if}
-						{#if refused}
-							<PublisherRefused
-								conflict={refused}
-								name={chosen.name}
-								{busy}
-								onreplace={() => go(true)}
-								onbeside={canCopy ? () => go(false, { newInstance: true }) : undefined}
-								ondismiss={() => (refused = null)}
-							/>
-						{/if}
-						{#if placed}
-							<p class="note" role="status">
-								{placed.name} is going to <strong>{placed.on}</strong>, which {placed.now
-									? 'is installing and starting it now'
-									: 'installs and starts it the next time it checks in, usually within a minute'}.
-								This page opens it once it’s running;
-								<a href="/settings/plugins/runtimes">Plugin runtimes</a> shows what each one runs.
-							</p>
-						{/if}
-						{#if note}<p class="note" role="status">{note}</p>{/if}
-					</div>
-				</section>
-			{/if}
-		</div>
+									<span class="hc-item-icon" aria-hidden="true"><Plug size={16} /></span>
+									<span class="text">
+										<strong>{p.name}</strong>
+										<span class="hc-small"
+											>{p.description || 'No description in the registry.'}</span
+										>
+										{#if mine}<span class="hc-state good"
+												>{installedText(mine, publishers[p.id]?.publisher)}</span
+											>{:else if runtimeKind(p)}<span class="hc-small"
+												>Runs in a {runtimeKind(p)} runtime</span
+											>{/if}
+									</span>
+								</button>
+							</li>
+						{:else}
+							<li class="hc-empty">
+								<strong
+									>{query.trim()
+										? 'No plugin matches'
+										: hidden
+											? 'Everything here is installed'
+											: 'Nothing here yet'}</strong
+								>
+								{#if query.trim()}
+									<button type="button" class="hc-btn small" onclick={() => (query = '')}
+										>Show them all</button
+									>
+								{:else if hidden}
+									<button type="button" class="hc-btn small" onclick={toggleInstalled}
+										>Show installed</button
+									>
+								{/if}
+							</li>
+						{/each}
+					</ul>
+				{/if}
+				{#if chosen}
+					<section class="hc-panel">
+						<div class="hc-panel-head">
+							<div class="who">
+								<h2 class="hc-section-title">{chosen.name}</h2>
+								<p class="hc-small">{chosen.description || 'No description in the registry.'}</p>
+							</div>
+							<span class="hc-state tag" class:good={!!installed} class:off={!installed}
+								>{installed ? 'Installed' : 'Not installed'}</span
+							>
+						</div>
+						<div class="hc-panel-body card">
+							<dl class="hc-kv">
+								<dt>Id</dt>
+								<dd class="mono">{chosen.id}</dd>
+								{#if chosen.category}<dt>Kind</dt>
+									<dd>{chosen.category}</dd>{/if}
+								<dt>Size</dt>
+								<dd>{sizeOf(chosen, version) ?? 'Not said'}</dd>
+							</dl>
+							<label class="hc-field">
+								<span class="hc-label">Version</span>
+								<select class="hc-select" bind:value={version}
+									>{#each versions as v, i (v)}<option value={v}
+											>{v}{i === 0 ? ' · the latest' : ''}{needs(v)
+												? ` · needs homeCore ${needs(v)}`
+												: ''}</option
+										>{/each}</select
+								>
+							</label>
+							{#if need.state === 'here'}
+								<p class="quiet">
+									Downloads it from the homeCore-io releases, checks its signature and checksum, and
+									starts it. It does nothing until you give it its settings.
+								</p>
+							{:else}
+								<section class="needs {need.state}" aria-label="What it needs">
+									<strong>Needs a {kindName(need.kind)} runtime</strong>
+									{#if need.state === 'none'}
+										<span
+											>It runs in a container you set up yourself, and you don't have one yet. <a
+												href="/settings/plugins/runtimes">Add a runtime</a
+											>, start its container and paste its key, then install this.</span
+										>
+									{:else if need.state === 'waiting'}
+										<span
+											>{need.added.map((r) => r.name).join(', ')}
+											{need.added.length === 1 ? "hasn't" : "haven't"} connected yet. Paste its key into
+											the runtime's page, then install this.
+											<a href="/settings/plugins/runtimes">Plugin runtimes</a></span
+										>
+									{:else if need.state === 'full'}
+										<span
+											>{need.full.map((r) => `${r.name} holds ${r.max_plugins}`).join(', ')}, as
+											many plugins as you set it to. Raise the limit in
+											<a href="/settings/plugins/runtimes">Plugin runtimes</a>, or add another
+											runtime.</span
+										>
+									{:else if need.state === 'mismatch'}
+										<span
+											>This version is built for {need.want}, and your {kindName(need.kind)} runtimes
+											run on
+											{need.have}.</span
+										>
+									{:else}
+										<span
+											>{need.on.length === 1
+												? `It goes to ${need.on[0]?.name}, which installs it offline and starts it.`
+												: `${need.on.length} runtimes can run it; you choose which.`} homeCore checks
+											its signature first. It does nothing until you give it its settings.</span
+										>
+										{#each need.on.filter((r) => r.outdated) as old (old.runtime_id)}
+											<span class="old"
+												>{old.name} is version {old.host_version}, and homeCore expects {old.min_host_version}
+												or later. Update it first: pull the newer image and restart its container.</span
+											>
+										{/each}
+									{/if}
+								</section>
+							{/if}
+							{#if installed}
+								<p class="quiet">
+									<strong
+										>{versionOf(installed)
+											? `Installed: ${versionOf(installed)}.`
+											: 'Installed, but its version isn’t known.'}</strong
+									>
+									{#if publishers[installed.plugin_id]}From {publisherOf(
+											publishers[installed.plugin_id]!
+										)}.{/if}
+									{#if !isInstalledVersion(version, installed)}Installing {version} replaces it and keeps
+										its settings.{/if}
+								</p>
+							{/if}
+							{#if copies.length}
+								<p class="quiet">
+									Also installed:
+									{#each copies as c, i (c.plugin_id)}{#if i},
+										{/if}<a href={`/settings/plugins/${encodeURIComponent(c.plugin_id)}`}
+											>{nameOf(c, chosen)}</a
+										>{/each}.
+								</p>
+							{/if}
+							{#if choices.length}
+								<fieldset class="choose">
+									<legend>More than one runtime can run it. Which one?</legend>
+									{#each choices as c (c)}
+										{@const rt = runtimes.find((x) => x.runtime_id === c)}
+										<label class="radio"
+											><input type="radio" name="runtime" value={c} bind:group={runOn} />
+											<span
+												><strong>{runtimeName(rt, c)}</strong>{#if rt?.kind}<em
+														>{[rt.kind, rt.arch].filter(Boolean).join(' · ')}</em
+													>{/if}</span
+											></label
+										>
+									{/each}
+								</fieldset>
+							{/if}
+							{#if tooNew}
+								<p class="quiet">
+									<strong
+										>{version} needs homeCore {tooNew} or later; this is {core.version}.</strong
+									> Choose an earlier version, or update homeCore first.
+								</p>
+							{/if}
+							<button
+								type="button"
+								class="hc-btn"
+								class:go={!(isInstalledVersion(version, installed) && !choices.length)}
+								disabled={busy || waiting || !version || !!tooNew || blocked}
+								onclick={() => go()}
+							>
+								{busy
+									? 'Installing'
+									: waiting
+										? `Waiting for ${placed?.on}`
+										: choices.length
+											? `Run it on ${runtimeName(
+													runtimes.find((x) => x.runtime_id === runOn),
+													runOn
+												)}`
+											: installLabel(chosen.name, version, installed)}
+							</button>
+							{#if canAddAnother}
+								<p class="another">
+									<button
+										type="button"
+										class="hc-btn small"
+										disabled={busy || waiting || !version || !!tooNew || blocked}
+										onclick={() => go(false, { newInstance: true })}
+										>Add another {chosen.name}</button
+									>
+									For a second hub or network: a plugin of its own, with its own settings, devices and
+									name.
+								</p>
+							{/if}
+							{#if refused}
+								<PublisherRefused
+									conflict={refused}
+									name={chosen.name}
+									{busy}
+									onreplace={() => go(true)}
+									onbeside={canCopy ? () => go(false, { newInstance: true }) : undefined}
+									ondismiss={() => (refused = null)}
+								/>
+							{/if}
+							{#if placed}
+								<p class="note" role="status">
+									{placed.name} is going to <strong>{placed.on}</strong>, which {placed.now
+										? 'is installing and starting it now'
+										: 'installs and starts it the next time it checks in, usually within a minute'}.
+									This page opens it once it’s running;
+									<a href="/settings/plugins/runtimes">Plugin runtimes</a> shows what each one runs.
+								</p>
+							{/if}
+							{#if note}<p class="note" role="status">{note}</p>{/if}
+						</div>
+					</section>
+				{/if}
+			</div>
+		{/if}
 	{/if}
 </SettingsPage>
 
@@ -629,6 +687,64 @@
 	.needs a {
 		color: inherit;
 		font-weight: 700;
+	}
+	.grid {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+		gap: var(--space-4);
+	}
+	.grid > .hc-empty {
+		grid-column: 1 / -1;
+	}
+	.tile {
+		width: 100%;
+		height: 100%;
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
+		padding: var(--space-4);
+		color: var(--ink);
+		font: inherit;
+		text-align: left;
+		cursor: pointer;
+	}
+	.tile:hover {
+		border-color: var(--line-strong);
+	}
+	.tile:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+	}
+	.tile .top {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		min-width: 0;
+		font-size: var(--text-row);
+	}
+	.tile .line {
+		flex: 1;
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
+	}
+	.tile .foot {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: var(--space-2) var(--space-3);
+		margin-top: var(--space-1);
+	}
+	.tile .grow {
+		flex: 1;
+	}
+	.backrow {
+		margin: 0;
 	}
 	.split {
 		display: grid;

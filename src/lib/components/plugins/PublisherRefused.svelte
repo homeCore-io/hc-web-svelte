@@ -42,66 +42,44 @@
 	}
 </script>
 
-<div class="refused" role="alert">
-	<p><strong>Not installed: it’s from another publisher.</strong> {conflictText(conflict, name)}</p>
-	<p class="help">
-		<a href={`${DOCS}/plugins/overview#who-published-it`} target="_blank" rel="noreferrer"
-			>About publishers</a
-		>
-	</p>
-	<div class="buttons">
-		{#if onbeside}
-			<button type="button" disabled={busy} onclick={onbeside}>Install beside it</button>
-		{/if}
-		<button type="button" class="danger" disabled={busy} onclick={replace}
-			>Replace publisher…</button
-		>
-		<button type="button" disabled={busy} onclick={ondismiss}>Keep it as it is</button>
+<div class="hc-notice bad refused" role="alert">
+	<div class="hc-notice-text">
+		<p>
+			<strong>Not installed: it’s from another publisher.</strong>
+			{conflictText(conflict, name)}
+		</p>
+		<p class="hc-small">
+			<a href={`${DOCS}/plugins/overview#who-published-it`} target="_blank" rel="noreferrer"
+				>About publishers</a
+			>
+		</p>
+		<div class="buttons">
+			{#if onbeside}
+				<button type="button" class="hc-btn small" disabled={busy} onclick={onbeside}
+					>Install beside it</button
+				>
+			{/if}
+			<button type="button" class="hc-btn danger small" disabled={busy} onclick={replace}
+				>Replace publisher</button
+			>
+			<button type="button" class="hc-btn small" disabled={busy} onclick={ondismiss}
+				>Keep it as it is</button
+			>
+		</div>
 	</div>
 </div>
 
 <style>
-	.refused {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-2);
-		padding: 12px 14px;
-		border-radius: 12px;
-		background: var(--alert-bg);
-		border: 1px solid var(--alert-line);
-		color: var(--ink);
-	}
 	p {
 		margin: 0;
-		line-height: 1.45;
 	}
-	strong {
-		color: var(--alert);
-	}
-	.help {
-		font-size: var(--text-note);
-	}
-	.help a {
+	a {
 		color: var(--accent);
 	}
 	.buttons {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 6px;
-	}
-	button {
-		height: 36px;
-		padding: 0 14px;
-		border-radius: 18px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
-		font-size: 14px;
-		font-weight: 600;
-	}
-	.danger {
-		border-color: var(--alert);
-		color: var(--alert);
+		gap: var(--space-2);
+		margin-top: var(--space-2);
 	}
 </style>

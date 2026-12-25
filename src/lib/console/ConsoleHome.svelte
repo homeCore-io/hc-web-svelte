@@ -95,7 +95,7 @@
 </script>
 
 {#if !devices.loaded}
-	<p class="quiet">Loading the house…</p>
+	<p class="quiet">Loading the house</p>
 {:else}
 	<div class="chome">
 		<section class="homehead">

@@ -121,11 +121,11 @@
 </script>
 
 {#if !devices.loaded || !household.loaded}
-	<p class="quiet pad">Loading the house…</p>
+	<p class="quiet pad">Loading the house</p>
 {:else if room === undefined}
 	<p class="quiet pad">This room isn't in the house any more.</p>
 {:else if customizing}
-	{#if Customize}<Customize {id} />{:else}<p class="quiet pad">Opening Customize…</p>{/if}
+	{#if Customize}<Customize {id} />{:else}<p class="quiet pad">Opening Customize</p>{/if}
 {:else}
 	<div class="croom">
 		<section class="hero" aria-label={room.name}>

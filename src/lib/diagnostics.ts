@@ -187,23 +187,74 @@ export function remediationText(r: Remediation, now = Date.now()): string {
 	}
 }
 
-/** A plugin's diagnostics as facts: each key in words, nested values brief. */
-export function diagnosticFacts(d: Record<string, unknown> | undefined): Fact[] {
+/** "last_good_refresh" → "Last good refresh". */
+const inWords = (k: string) => k.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+
+const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
+const isObject = (v: unknown): v is Record<string, unknown> =>
+	typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** One value in words: no value, yes or no, a time as a moment, a list by commas. */
+function sayValue(v: unknown, now: number): string {
+	if (v === null || v === undefined || v === '') return 'None';
+	if (typeof v === 'boolean') return v ? 'Yes' : 'No';
+	if (typeof v === 'string')
+		return ISO_TIME.test(v) && Number.isFinite(Date.parse(v)) ? momentOf(v, now) : v;
+	if (Array.isArray(v)) return v.length ? v.map((x) => sayValue(x, now)).join(', ') : 'None';
+	if (isObject(v)) {
+		const parts = Object.entries(v).map(
+			([k, x]) => `${inWords(k).toLowerCase()} ${sayValue(x, now)}`
+		);
+		return parts.length ? parts.join(', ') : 'None';
+	}
+	return String(v);
+}
+
+/** An object's keys as facts, one level of nesting told as "Outer, inner". */
+function factsOf(o: Record<string, unknown>, now: number, lead = ''): Fact[] {
+	return Object.entries(o).flatMap(([k, v]) => {
+		const label = lead ? `${lead}, ${inWords(k).toLowerCase()}` : inWords(k);
+		return isObject(v) && !lead && Object.keys(v).length
+			? factsOf(v, now, label)
+			: [{ label, value: sayValue(v, now) }];
+	});
+}
+
+/** A plugin's diagnostics as facts: each key in words, nothing as raw JSON. */
+export function diagnosticFacts(d: Record<string, unknown> | undefined, now = Date.now()): Fact[] {
+	return d ? factsOf(d, now) : [];
+}
+
+export interface FactGroup {
+	/** Empty for the plain facts at the top. */
+	title: string;
+	facts: Fact[];
+}
+
+/**
+ * A plugin's diagnostics in groups: its plain values first, then one group for
+ * each thing it tells of by name (a bridge, a hub), headed "Bridges: 001788…"
+ * when the key holds several.
+ */
+export function diagnosticGroups(
+	d: Record<string, unknown> | undefined,
+	now = Date.now()
+): FactGroup[] {
 	if (!d) return [];
-	const say = (v: unknown): string =>
-		v === null || v === undefined
-			? '—'
-			: typeof v === 'boolean'
-				? v
-					? 'yes'
-					: 'no'
-				: typeof v === 'object'
-					? JSON.stringify(v)
-					: String(v);
-	return Object.entries(d).map(([k, v]) => ({
-		label: k.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()),
-		value: say(v)
-	}));
+	const plain: Record<string, unknown> = {};
+	const groups: FactGroup[] = [];
+	for (const [k, v] of Object.entries(d)) {
+		const each = isObject(v) ? Object.entries(v) : [];
+		if (each.length && each.every(([, x]) => isObject(x)))
+			for (const [name, x] of each)
+				groups.push({
+					title: `${inWords(k)}: ${name}`,
+					facts: factsOf(x as Record<string, unknown>, now)
+				});
+		else plain[k] = v;
+	}
+	const top = factsOf(plain, now);
+	return top.length ? [{ title: '', facts: top }, ...groups] : groups;
 }
 
 /** The address without its port: "10.0.0.5:51234" → "10.0.0.5", "[::1]:80" → "::1". */
@@ -364,6 +415,39 @@ export function anyTrouble(d: Diagnostics): boolean {
 		d.commands.unconfirmed.length + d.commands.failed.length > 0 ||
 		d.rule_steps.length > 0
 	);
+}
+
+/** How many things in it are worth a look: the figure beside Diagnostics on System. */
+export function troubleCount(d: Diagnostics): number {
+	return (
+		d.plugins.filter((p) => p.health && p.health.state !== 'ok').length +
+		d.broker.knocked_off.length +
+		d.silent_devices.reduce((n, s) => n + s.devices.length, 0) +
+		d.commands.unconfirmed.length +
+		d.commands.failed.length +
+		d.rule_steps.length
+	);
+}
+
+const KEPT = 'hc.diag.count';
+/** The last count this browser saw, if it is under `fresh` old: so System needn't gather it again. */
+export function keptTrouble(now = Date.now(), fresh = 5 * 60_000): number | undefined {
+	try {
+		const k = JSON.parse(sessionStorage.getItem(KEPT) ?? 'null') as {
+			n: number;
+			at: number;
+		} | null;
+		return k && now - k.at < fresh ? k.n : undefined;
+	} catch {
+		return undefined;
+	}
+}
+export function keepTrouble(n: number, now = Date.now()): void {
+	try {
+		sessionStorage.setItem(KEPT, JSON.stringify({ n, at: now }));
+	} catch {
+		// Private browsing: the count is gathered again next visit.
+	}
 }
 
 /** Unconfirmed and failed commands together, grouped by plugin, newest first. */

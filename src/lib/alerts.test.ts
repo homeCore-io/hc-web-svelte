@@ -8,6 +8,7 @@ import {
 	byDevice,
 	describeIgnore,
 	describeRule,
+	tryWords,
 	devicesFor,
 	ignoreFor,
 	levelChoices,
@@ -115,6 +116,11 @@ describe('writing a time rule', () => {
 		);
 		expect(describeRule({ after: '22:00' }, 'Open')).toBe(`Open after ${hhmmOf('22:00')}`);
 		expect(describeRule({ for_minutes: 30 }, 'Unlocked')).toBe('Unlocked for 30 min');
+		// Only while a mode is on, or off (homeCore 0.3.18).
+		expect(describeRule({ for_minutes: 5, mode_on: false }, 'Open', 'Away')).toBe(
+			'Open for 5 min while Away is off'
+		);
+		expect(describeRule({ for_minutes: 5 }, 'Open')).toBe('Open for 5 min');
 	});
 });
 
@@ -329,5 +335,37 @@ describe('alerts that aren’t about a device’s state', () => {
 				() => undefined
 			)
 		).toBe('Plugin refused on Rogue');
+	});
+});
+
+describe('trying a rule against the house as it is (homeCore 0.3.18)', () => {
+	const name = (id: string) => id;
+	it('says which devices would raise it', () => {
+		expect(
+			tryWords(
+				[
+					{ device_id: 'a', outcome: 'raises', name: 'Door A' },
+					{ device_id: 'b', outcome: 'raises' },
+					{ device_id: 'c', outcome: 'no' }
+				],
+				name
+			)
+		).toBe('It would raise an alert now for Door A and b');
+	});
+	it('says how long is left, or what rules it out', () => {
+		expect(tryWords([{ device_id: 'a', outcome: 'waiting', minutes_left: 4 }], name)).toBe(
+			'Not yet: a would raise it in 4 min if nothing changes'
+		);
+		expect(tryWords([{ device_id: 'a', outcome: 'outside', why: 'mode' }], name)).toBe(
+			'Not now: a is in that state, but the mode rules it out'
+		);
+	});
+	it('says so when nothing matches or the devices are gone', () => {
+		expect(tryWords([{ device_id: 'a', outcome: 'missing' }], name)).toBe(
+			'Its devices are not in the house'
+		);
+		expect(tryWords([{ device_id: 'a', outcome: 'no' }], name)).toBe(
+			'Nothing would be raised now: no device is in that state'
+		);
 	});
 });

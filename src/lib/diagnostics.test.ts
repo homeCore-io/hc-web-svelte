@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import {
 	anyTrouble,
+	troubleCount,
 	commandText,
 	commandsByPlugin,
 	connectionText,
@@ -9,6 +10,7 @@ import {
 	denyQuestion,
 	denyText,
 	diagnosticFacts,
+	diagnosticGroups,
 	durationLabel,
 	extraCopies,
 	hostOf,
@@ -121,19 +123,50 @@ describe('a plugin’s running copy', () => {
 		expect(extraCopies({ copies: two, together: [one.instance_id, 'b'] })).toHaveLength(2);
 	});
 
-	test('its diagnostics as key and value', () => {
+	test('its diagnostics as key and value, never raw JSON', () => {
+		const now = Date.parse('2026-12-05T10:05:00Z');
 		expect(diagnosticFacts(undefined)).toEqual([]);
-		expect(
-			diagnosticFacts({
+		const facts = diagnosticFacts(
+			{
 				last_good_refresh: '2026-12-05T10:00:00Z',
 				event_stream_up: false,
-				bridges: { b1: 'ok' }
-			})
-		).toEqual([
-			{ label: 'Last good refresh', value: '2026-12-05T10:00:00Z' },
-			{ label: 'Event stream up', value: 'no' },
-			{ label: 'Bridges', value: '{"b1":"ok"}' }
+				last_error: null,
+				bridges: { b1: 'ok' },
+				hosts: []
+			},
+			now
+		);
+		expect(facts.map((f) => f.label)).toEqual([
+			'Last good refresh',
+			'Event stream up',
+			'Last error',
+			'Bridges, b1',
+			'Hosts'
 		]);
+		expect(facts[1]!.value).toBe('No');
+		expect(facts[2]!.value).toBe('None');
+		expect(facts[3]!.value).toBe('ok');
+		expect(facts[4]!.value).toBe('None');
+		expect(facts.some((f) => /[{}"]/.test(f.value))).toBe(false);
+		expect(facts[0]!.value).not.toContain('T10:00');
+	});
+
+	test('its diagnostics in groups, one for each named thing', () => {
+		const groups = diagnosticGroups({
+			version: 3,
+			bridges: {
+				'001788': { event_stream: 'up', host: '10.0.0.2', last_error: null, reachable: true }
+			}
+		});
+		expect(groups.map((g) => g.title)).toEqual(['', 'Bridges: 001788']);
+		expect(groups[0]!.facts).toEqual([{ label: 'Version', value: '3' }]);
+		expect(groups[1]!.facts).toEqual([
+			{ label: 'Event stream', value: 'up' },
+			{ label: 'Host', value: '10.0.0.2' },
+			{ label: 'Last error', value: 'None' },
+			{ label: 'Reachable', value: 'Yes' }
+		]);
+		expect(diagnosticGroups(undefined)).toEqual([]);
 	});
 });
 
@@ -296,6 +329,10 @@ describe('the diagnostics page', () => {
 
 	test('nothing to look at, until something is', () => {
 		expect(anyTrouble(empty)).toBe(false);
+		expect(troubleCount(empty)).toBe(0);
+		expect(
+			troubleCount({ ...empty, broker: { ...empty.broker, knocked_off: BROKER.knocked_off } })
+		).toBe(BROKER.knocked_off.length);
 		expect(anyTrouble({ ...empty, summary: ['Hue is being knocked off'] })).toBe(true);
 		expect(
 			anyTrouble({ ...empty, broker: { ...empty.broker, knocked_off: BROKER.knocked_off } })

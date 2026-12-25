@@ -68,9 +68,9 @@
 	<button type="button" class="choose" onclick={() => (picking = true)}>
 		{ids.length > 0
 			? one
-				? 'Choose another sensor…'
-				: 'Choose other sensors…'
-			: 'Choose any sensor in the house…'}
+				? 'Choose another sensor'
+				: 'Choose other sensors'
+			: 'Choose any sensor in the house'}
 	</button>
 </div>
 {#if picking}

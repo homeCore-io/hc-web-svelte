@@ -142,6 +142,55 @@ export function fieldsOf(l: Pick<LogLine, 'fields'>): string[] {
 		.map(([k, v]) => `${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`);
 }
 
+/**
+ * A line's message without what the log's own columns already say: a plugin's
+ * line read back from its output starts with its time, level and module
+ * ("2026-12-25T13:35:19.58Z  INFO hc_hue::api: Connected…"), which the row
+ * shows beside it.
+ */
+export function plainMessage(message: string): string {
+	const m =
+		/^\s*\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:[.,]\d+)?(?:Z|[+-]\d{2}:?\d{2})?\s+(?:TRACE|DEBUG|INFO|WARN|WARNING|ERROR)\s+(?:[A-Za-z_][\w-]*(?:::[\w-]+)*:\s+)?/.exec(
+			message
+		);
+	return m ? message.slice(m[0].length) : message;
+}
+
+/** What a line says, for telling a repeat: its words without the `key=value` tail. */
+const said = (message: string) =>
+	plainMessage(message)
+		.replace(/(?:\s+[\w.]+=(?:"[^"]*"|\S+))+\s*$/, '')
+		.trim();
+
+/**
+ * Log lines with each message plain, and each said once: a plugin's line can
+ * arrive twice, once as it logged it and once read back from its output, within
+ * the same second (not always side by side). The first place is kept; of the
+ * two, the copy whose fields came apart from its words.
+ */
+export function tidyLog<T extends Pick<LogLine, 'timestamp' | 'level' | 'message'>>(
+	lines: T[]
+): T[] {
+	const out: T[] = [];
+	const seen = new Map<string, number>();
+	for (const l of lines) {
+		const key = `${l.timestamp.slice(0, 19)} ${l.level.toLowerCase()} ${said(l.message)}`;
+		const at = seen.get(key);
+		if (at === undefined) {
+			seen.set(key, out.length);
+			out.push(l);
+		} else if (
+			plainMessage(l.message) === l.message &&
+			plainMessage(out[at]!.message) !== out[at]!.message
+		)
+			out[at] = l;
+	}
+	return out.map((l) => {
+		const message = plainMessage(l.message);
+		return message === l.message ? l : { ...l, message };
+	});
+}
+
 /** Whether a line is at `min` or worse. */
 export function atLeast(level: string, min: string): boolean {
 	const order = ['error', 'warn', 'info', 'debug', 'trace'];
@@ -158,10 +207,22 @@ export interface EventRow {
 	kind: EventKind;
 	/** Words, with names to show strong. */
 	words: { t: string; strong?: boolean }[];
+	/** A device's changed readings, each on its own: what it is, its value, which way it moved. */
+	readings?: EventReading[];
+	/** Who changed it, when someone did: "by Exhaust On at Close". */
+	by?: string;
 	room?: string;
 	/** How many this row stands for, when folded. */
 	count?: number;
 	href?: string;
+}
+
+export interface EventReading {
+	/** What it is, or nothing for a state said in a word ("on", "open"). */
+	label?: string;
+	value: string;
+	/** Which way a number moved from the value before, when the event carries one. */
+	dir: 'up' | 'down' | 'none';
 }
 
 export interface EventHouse {
@@ -186,13 +247,30 @@ export function eventRow(e: Json, house: EventHouse): EventRow | undefined {
 		case 'device_state_changed': {
 			const schema = house.schema(e.device_id) ?? { attributes: {} };
 			const changed: string[] = e.changed ?? [];
-			const said = changed
-				.map((a) => {
+			const readings = changed
+				.map((a): EventReading | undefined => {
 					const v = reading(e.current ?? {}, schema as Schema, a);
 					if (v === undefined) return undefined;
-					return typeof e.current?.[a] === 'boolean' ? v.toLowerCase() : `${label(a)} ${v}`;
+					const now = e.current?.[a];
+					const was = e.previous?.[a];
+					const dir =
+						typeof now === 'number' && typeof was === 'number' && now !== was
+							? now > was
+								? 'up'
+								: 'down'
+							: 'none';
+					return typeof now === 'boolean'
+						? { value: v.toLowerCase(), dir }
+						: { label: label(a), value: v, dir };
 				})
-				.filter((x): x is string => !!x);
+				.filter((x): x is EventReading => !!x);
+			const said = readings.map((r) => (r.label ? `${r.label} ${r.value}` : r.value));
+			// On the page a label drops the unit its value already carries
+			// ("Distance m 2 m"), and an address of a picture is not a reading.
+			for (const r of readings)
+				if (r.label)
+					r.label = r.label.replace(/ (m|s|ms|secs?|pct|c|f|w|v|a|kwh|lux|db|dbm|b)$/i, '');
+			const drawn = readings.filter((r) => !/^https?:\/\//.test(r.value));
 			if (!said.length) return undefined;
 			const who = byWhom(e.change as Change | undefined);
 			return {
@@ -204,6 +282,8 @@ export function eventRow(e: Json, house: EventHouse): EventRow | undefined {
 					p(`: ${said.join(', ')}`),
 					...(who ? [p(` · ${who}`)] : [])
 				],
+				readings: drawn,
+				...(who ? { by: who } : {}),
 				href: `/settings/devices/${encodeURIComponent(e.device_id)}`
 			};
 		}

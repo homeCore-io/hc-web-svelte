@@ -26,7 +26,7 @@
 		<p class="quiet">
 			{core.older('0.1.76')
 				? 'This homeCore doesn’t report alerts yet. It needs v0.1.76 or later.'
-				: 'Loading…'}
+				: 'Loading'}
 		</p>
 	{:else if alerts.list.length === 0}
 		<p class="calm">Nothing needs attention.</p>

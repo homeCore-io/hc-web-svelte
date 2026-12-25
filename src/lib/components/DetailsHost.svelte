@@ -84,11 +84,11 @@
 			{#if device && Details}
 				<Details {device} onclose={close} />
 			{:else if device}
-				<p class="gone">Loading…</p>
+				<p class="gone">Loading</p>
 			{:else if devices.loaded}
 				<p class="gone">That device isn't in the house any more.</p>
 			{:else}
-				<p class="gone">Loading…</p>
+				<p class="gone">Loading</p>
 			{/if}
 		</div>
 	{/if}

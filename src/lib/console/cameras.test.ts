@@ -373,10 +373,10 @@ describe('paging the events', () => {
 
 describe('counts while they load', () => {
 	it('never says 0 cameras or 0 events before they are read', () => {
-		expect(camerasWord(0, false)).toBe('Loading cameras…');
+		expect(camerasWord(0, false)).toBe('Loading cameras');
 		expect(camerasWord(6, true)).toBe('6 cameras');
 		expect(camerasWord(1, true)).toBe('1 camera');
-		expect(eventsWord(0, true)).toBe('Reading…');
+		expect(eventsWord(0, true)).toBe('Reading');
 		expect(eventsWord(3, true)).toBe('3 events so far');
 		expect(eventsWord(0, false)).toBe('0 events');
 		expect(eventsWord(1, false)).toBe('1 event');

@@ -42,7 +42,7 @@
 {#if shown}
 	<span class="edit-menu">
 		<button
-			class="icon"
+			class="hc-btn quiet icon"
 			aria-label="Edit this page"
 			title="Edit this page"
 			aria-haspopup={shared ? 'menu' : undefined}
@@ -69,17 +69,6 @@
 <style>
 	.edit-menu {
 		position: relative;
-	}
-	.icon {
-		width: var(--target);
-		height: var(--target);
-		border: none;
-		background: none;
-		border-radius: 50%;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		color: var(--ink);
 	}
 	.menu {
 		position: absolute;

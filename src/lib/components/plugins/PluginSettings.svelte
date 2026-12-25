@@ -147,10 +147,12 @@
 	}
 </script>
 
-{#if trouble}<p class="trouble" role="alert">{trouble}</p>{/if}
+{#if trouble}
+	<div class="hc-notice bad" role="alert"><span class="hc-notice-text">{trouble}</span></div>
+{/if}
 {#if saved}
-	<div class="saved" role="status">
-		<span
+	<div class="hc-notice" role="status">
+		<span class="hc-notice-text"
 			><strong>Saved.</strong>
 			{#if runtime}Sent to {name} in {runtime}.{:else if running}homeCore restarts {name} to use them.{:else}{name}
 				uses them when it's turned on.{/if}</span
@@ -159,100 +161,79 @@
 {/if}
 
 {#if config === null && !trouble}
-	<p class="quiet">Loading…</p>
+	<p class="hc-small">Loading…</p>
 {:else if config}
 	{#if hasForm}
-		<div class="tabs" role="tablist">
-			<button role="tab" aria-selected={shownTab === 'form'} onclick={() => (tab = 'form')}
-				>Form</button
-			>
-			<button
-				role="tab"
-				class="mono"
-				aria-selected={shownTab === 'file'}
-				onclick={() => (tab = 'file')}>{pluginId}.toml</button
-			>
+		<div class="hc-toolbar">
+			<div class="hc-seg" role="group" aria-label="How to change the settings">
+				<button type="button" aria-pressed={shownTab === 'form'} onclick={() => (tab = 'form')}
+					>Form</button
+				>
+				<button type="button" aria-pressed={shownTab === 'file'} onclick={() => (tab = 'file')}
+					>As a file</button
+				>
+			</div>
+			<code class="path">{pluginId}.toml</code>
 		</div>
 	{/if}
 	{#if shownTab === 'file'}
-		<section class="file">
-			{#if config.format === 'remote'}
-				<p class="quiet">{name} runs elsewhere and keeps its own settings; it has no file here.</p>
-			{:else if editing}
-				<textarea bind:value={text} spellcheck="false" aria-label={`${pluginId}.toml`}></textarea>
-				<div class="buttons">
-					<button type="button" class="ghost" onclick={() => (editing = false)}>Cancel</button>
-					<button
-						type="button"
-						class="go"
-						disabled={saving || text === config.raw}
-						onclick={saveFile}>{saving ? 'Saving…' : 'Save the file'}</button
-					>
-				</div>
-			{:else}
-				<p class="quiet">The file itself, comments included. Passwords are hidden.</p>
-				<pre>{form.descriptor ? maskSecrets(config.raw ?? '', form.descriptor) : config.raw}</pre>
-				{#if form.dirty}<p class="quiet">
-						Save or discard the form’s changes before editing the file.
+		<section class="hc-panel">
+			<div class="hc-panel-head">
+				<h2 class="hc-eyebrow">The file</h2>
+				<span class="hc-small">Comments included. Passwords are hidden.</span>
+			</div>
+			<div class="hc-panel-body file">
+				{#if config.format === 'remote'}
+					<p class="hc-small">
+						{name} runs elsewhere and keeps its own settings; it has no file here.
 					</p>
-				{:else}<button type="button" class="ghost" onclick={editFile}>Edit the file</button>{/if}
-			{/if}
+				{:else if editing}
+					<textarea
+						class="hc-input"
+						bind:value={text}
+						spellcheck="false"
+						aria-label={`${pluginId}.toml`}></textarea>
+					<div class="buttons">
+						<button type="button" class="hc-btn" onclick={() => (editing = false)}>Cancel</button>
+						<button
+							type="button"
+							class="hc-btn go"
+							disabled={saving || text === config.raw}
+							onclick={saveFile}>{saving ? 'Saving' : 'Save the file'}</button
+						>
+					</div>
+				{:else}
+					<pre>{form.descriptor ? maskSecrets(config.raw ?? '', form.descriptor) : config.raw}</pre>
+					{#if form.dirty}<p class="hc-small">
+							Save or discard the form’s changes before editing the file.
+						</p>
+					{:else}<button type="button" class="hc-btn" onclick={editFile}>Edit the file</button>{/if}
+				{/if}
+			</div>
 		</section>
 	{:else}
 		<ListDetail chosen={section !== undefined && asked !== null} label="Sections">
 			{#snippet list()}
-				{#if fromSchema}<p class="quiet basic">
+				{#if fromSchema}<p class="hc-small basic">
 						{name} describes its settings only roughly, so this form is a plain one made from that. Anything
 						it can’t show is in the file.
 					</p>{/if}
-				<ul class="sections">
-					{#each form.sections as s (s.id)}
-						<li>
-							<a
-								href={`?tab=settings&s=${encodeURIComponent(s.id)}`}
-								aria-current={section?.id === s.id ? 'page' : undefined}
-								onclick={(e) => {
-									e.preventDefault();
-									choose(s.id);
-								}}
-							>
-								<span class="title">{s.title}</span>
-								{#if form.wrongIn(s)}<span class="dot bad" aria-label="has a problem"></span>
-								{:else if form.changedIn(s)}<span class="dot" aria-label="changed"></span>{/if}
-								<ChevronRight size={16} aria-hidden="true" />
-							</a>
-						</li>
-					{/each}
-				</ul>
+				{@render sectionList(form.sections)}
 				{#if form.tucked.length}
-					<p class="also">Also</p>
-					<ul class="sections tucked">
-						{#each form.tucked as s (s.id)}
-							<li>
-								<a
-									href={`?tab=settings&s=${encodeURIComponent(s.id)}`}
-									aria-current={section?.id === s.id ? 'page' : undefined}
-									onclick={(e) => {
-										e.preventDefault();
-										choose(s.id);
-									}}
-								>
-									<span class="title">{s.title}</span>
-									{#if form.wrongIn(s)}<span class="dot bad" aria-label="has a problem"></span>
-									{:else if form.changedIn(s)}<span class="dot" aria-label="changed"></span>{/if}
-									<ChevronRight size={16} aria-hidden="true" />
-								</a>
-							</li>
-						{/each}
-					</ul>
+					<p class="hc-label also">Also</p>
+					{@render sectionList(form.tucked)}
 				{/if}
 			{/snippet}
 			{#snippet detail()}
 				{#if section}
-					<section class="card">
-						{#if wide.current}<h2>{section.title}</h2>{/if}
-						{#if section.help}<p class="quiet">{section.help}</p>{/if}
-						<SectionForm {form} {section} />
+					<section class="hc-panel">
+						<div class="hc-panel-head">
+							<h2 class="hc-section-title">{section.title}</h2>
+						</div>
+						<div class="hc-panel-body">
+							{#if section.help}<p class="hc-small help">{section.help}</p>{/if}
+							<SectionForm {form} {section} />
+						</div>
 					</section>
 				{/if}
 			{/snippet}
@@ -271,79 +252,69 @@
 	{/if}
 {/if}
 
+{#snippet sectionList(list: typeof form.sections)}
+	<ul class="hc-list sections">
+		{#each list as s (s.id)}
+			<li>
+				<a
+					class="hc-item"
+					href={`?tab=settings&s=${encodeURIComponent(s.id)}`}
+					aria-current={section?.id === s.id ? 'page' : undefined}
+					onclick={(e) => {
+						e.preventDefault();
+						choose(s.id);
+					}}
+				>
+					<span class="hc-item-body">{s.title}</span>
+					{#if form.wrongIn(s)}<span class="hc-state bad">Problem</span>
+					{:else if form.changedIn(s)}<span class="hc-state on">Changed</span>{/if}
+					<ChevronRight size={16} aria-hidden="true" />
+				</a>
+			</li>
+		{/each}
+	</ul>
+{/snippet}
+
 <style>
 	.basic {
 		margin: 0 0 var(--space-2);
-		font-size: var(--text-note);
 	}
-	.tabs {
-		display: inline-flex;
-		padding: 3px;
-		margin-bottom: var(--space-3);
-		border-radius: 12px;
-		background: var(--surface-2);
+	.help {
+		margin: 0 0 var(--space-3);
 	}
-	.tabs button {
-		height: 34px;
-		padding: 0 14px;
-		border: none;
-		border-radius: 9px;
-		background: transparent;
+	.path {
+		font-family: var(--font-num);
+		font-size: var(--text-small);
 		color: var(--ink-muted);
-		font: inherit;
-		font-weight: 600;
-	}
-	.tabs button[aria-selected='true'] {
-		background: var(--surface);
-		color: var(--ink);
-	}
-	.mono {
-		font-family: var(--font-num) !important;
-		font-size: 12.5px !important;
+		overflow-wrap: anywhere;
 	}
 	.sections {
-		list-style: none;
-		margin: 0;
-		padding: 0;
+		border: 1px solid var(--card-line);
+		border-radius: var(--r-m);
+		background: var(--surface);
+		overflow: hidden;
+	}
+	.sections li + li {
+		border-top: 1px solid var(--card-line);
 	}
 	.sections a {
-		display: flex;
-		align-items: center;
-		gap: var(--space-2);
-		min-height: 44px;
-		padding: 0 var(--space-3);
-		border-radius: 10px;
 		color: var(--ink);
 		text-decoration: none;
+	}
+	.sections a:hover {
+		background: var(--surface-2);
 	}
 	.sections a[aria-current='page'] {
 		background: var(--nav-on);
 		font-weight: 700;
 	}
-	.title {
-		flex: 1;
-	}
 	.sections :global(svg) {
+		flex: none;
 		color: var(--ink-muted);
 	}
-	.dot {
-		width: 8px;
-		height: 8px;
-		border-radius: 4px;
-		background: var(--accent);
-	}
-	.dot.bad {
-		background: var(--alert);
-	}
-	.card {
-		padding: var(--space-4);
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--card-line);
-	}
-	h2 {
-		margin: 0 0 var(--space-3);
-		font-size: 18px;
+	.also {
+		display: block;
+		margin: var(--space-4) 0 var(--space-2);
 	}
 	.file {
 		display: flex;
@@ -351,82 +322,31 @@
 		gap: var(--space-3);
 		align-items: flex-start;
 	}
-	/* On a phone a long line wraps rather than scroll sideways. */
-	@media (max-width: 640px) {
-		pre {
-			white-space: pre-wrap;
-			overflow-wrap: anywhere;
-		}
-	}
 	pre,
 	textarea {
 		width: 100%;
 		box-sizing: border-box;
 		margin: 0;
-		padding: var(--space-3);
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--card-line);
 		font-family: var(--font-num);
-		font-size: 12.5px;
+		font-size: var(--text-small);
 		line-height: 1.5;
 		white-space: pre-wrap;
 		overflow-wrap: anywhere;
 		color: var(--ink);
 	}
+	pre {
+		padding: var(--space-3);
+		border-radius: var(--r-m);
+		background: var(--surface-2);
+		border: 1px solid var(--card-line);
+	}
 	textarea {
 		min-height: 420px;
+		height: auto;
+		padding: var(--space-3);
 	}
 	.buttons {
 		display: flex;
 		gap: var(--space-2);
-	}
-	.go,
-	.ghost {
-		height: 38px;
-		padding: 0 16px;
-		border-radius: 19px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
-		font-weight: 700;
-	}
-	.go {
-		border: none;
-		background: var(--accent);
-		color: var(--accent-ink);
-	}
-	.saved {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: var(--space-3);
-		margin-bottom: var(--space-3);
-		padding: var(--space-3) var(--space-4);
-		border-radius: var(--radius);
-		background: var(--lit-bg);
-		color: var(--lit-ink);
-	}
-	.saved span {
-		flex: 1;
-	}
-	.trouble {
-		margin: 0 0 var(--space-3);
-		color: var(--alert);
-		font-weight: 600;
-	}
-	.quiet {
-		margin: 0;
-		color: var(--ink-muted);
-		font-size: var(--text-note);
-	}
-	.also {
-		margin: var(--space-4) 0 var(--space-1);
-		font-size: 12px;
-		font-weight: 700;
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
-		color: var(--ink-muted);
 	}
 </style>

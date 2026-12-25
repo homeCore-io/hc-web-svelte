@@ -8,12 +8,11 @@
 <script lang="ts">
 	import { whileShown } from '#lib/refresh.js';
 	import { timeOf } from '#lib/when.js';
-	import { fieldsOf } from '#lib/system.js';
+	import { fieldsOf, tidyLog } from '#lib/system.js';
 	import { onDestroy, onMount, untrack } from 'svelte';
 	import { core } from '#lib/core.svelte.js';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import { session } from '#lib/me.svelte.js';
 	import { heading } from '#lib/heading.svelte.js';
 	import { clock } from '#lib/clock.svelte.js';
@@ -25,9 +24,8 @@
 	import type { PageTab, StateKind } from '#lib/components/PageHead.svelte';
 	import { displayName } from '#lib/devices.js';
 	import { ago, cap, kindOf } from '#lib/card.js';
-	import { kindLabel, knownPluginName, pluginLabel } from '#lib/inventory.js';
+	import { kindLabel, knownPluginName, pluginLabel, rowOf } from '#lib/inventory.js';
 	import { rooms } from '#lib/rooms.svelte.js';
-	import { roomOf } from '#lib/summary.js';
 	import {
 		LEVELS,
 		buttonOf,
@@ -80,7 +78,7 @@
 	import {
 		connectionText,
 		connectionsFor,
-		diagnosticFacts,
+		diagnosticGroups,
 		extraCopies,
 		instanceFacts,
 		remediationText,
@@ -177,7 +175,7 @@
 	const conns = $derived(connectionsFor(broker, id));
 	const facts = $derived(instanceFacts(plugin?.instance, clock.now));
 	const copies = $derived(extraCopies(plugin?.instance));
-	const diag = $derived(diagnosticFacts(plugin?.instance?.diagnostics));
+	const diag = $derived(diagnosticGroups(plugin?.instance?.diagnostics, clock.now));
 	const remedied = $derived(plugin?.health?.remediation);
 	const showConnection = $derived(
 		facts.length > 0 ||
@@ -277,6 +275,35 @@
 			.filter((d) => d.plugin_id === id)
 			.sort((a, b) => displayName(a).localeCompare(displayName(b)))
 	);
+	/** "Light" → "Lights", "Switch" → "Switches", "Battery" → "Batteries". */
+	const manyOf = (w: string) =>
+		/(s|x|ch|sh)$/.test(w) ? `${w}es` : /[^aeiou]y$/.test(w) ? `${w.slice(0, -1)}ies` : `${w}s`;
+	// ---- its devices, as a table: scenes apart, since a bridge can bring dozens ----
+	let devQuery = $state('');
+	let devKind = $state('all');
+	const devRows = $derived(mine.map((d) => rowOf(d, rooms.list, clock.now)));
+	const sceneCount = $derived(devRows.filter((r) => r.scene).length);
+	const devChips = $derived.by(() => {
+		const by = new Map<string, { label: string; count: number }>();
+		for (const r of devRows) {
+			const c = by.get(r.kind) ?? { label: manyOf(r.kindLabel), count: 0 };
+			c.count++;
+			by.set(r.kind, c);
+		}
+		const kinds = [...by].map(([k, c]) => ({ id: k, ...c }));
+		kinds.sort((a, b) => Number(a.id === 'scene') - Number(b.id === 'scene') || b.count - a.count);
+		return [{ id: 'all', label: 'All', count: devRows.length - sceneCount }, ...kinds];
+	});
+	const devShown = $derived.by(() => {
+		const q = devQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
+		return devRows.filter(
+			(r) =>
+				(devKind === 'all' ? !r.scene : r.kind === devKind) &&
+				q.every((w) =>
+					`${r.name} ${r.kindLabel} ${r.room?.name ?? 'no room'}`.toLowerCase().includes(w)
+				)
+		);
+	});
 	const running = $derived(plugin?.status === 'active' || plugin?.status === 'starting');
 	let opened = $state<string | null>(null);
 	// A plugin with its own page shows that instead of its raw actions; the
@@ -412,7 +439,7 @@
 						: []
 					: mine.length
 						? [
-								`${cap(its(mine.length, 'goes', 'go'))}, with names and rooms; rules that use them are turned off.`
+								`${cap(its(mine.length, 'goes', 'go'))}, with names and rooms; automations that use them are turned off.`
 							]
 						: []),
 				'You choose next whether its settings go too.'
@@ -496,6 +523,8 @@
 		void untrack(() => readLog(true));
 		return whileShown(() => readLog(), 5000);
 	});
+	// Each line said once, without the time and level its row already shows.
+	const logShown = $derived(lines ? tidyLog(lines) : null);
 	const time = (iso: string) => timeOf(iso, true);
 	// Someone who may read plugins but not change them (plugins:read) sees how
 	// each is and what it has, and nothing to press; its log is admins' (logs).
@@ -674,14 +703,14 @@
 			<section class="hc-panel">
 				{#if lines === null}
 					{#if !logNote}<p class="hc-small pad">Loading…</p>{/if}
-				{:else if lines.length === 0}
+				{:else if !logShown || logShown.length === 0}
 					<div class="hc-empty">
 						<strong>Nothing at this level yet</strong>
 						Lines show here as {name} writes them. Try a wider level, such as Debug.
 					</div>
 				{:else}
 					<ol class="hc-list feed">
-						{#each lines as l, i (i)}
+						{#each logShown as l, i (i)}
 							{@const lv = l.level.toLowerCase()}
 							<li class={`hc-item row ${lv}`}>
 								<span class="at">{time(l.timestamp)}</span>
@@ -699,41 +728,88 @@
 				The last 300 lines are held here; older ones are in its log files.
 			</p>
 		{:else if shown === 'devices'}
-			<section class="hc-panel">
-				{#if mine.length === 0}
+			{#if mine.length === 0}
+				<section class="hc-panel">
 					<div class="hc-empty">
 						<strong>No devices</strong>
 						{name} reports no devices{plugin.device_count
 							? `, though it says it has ${plugin.device_count}`
 							: ''}.
 					</div>
-				{:else}
-					<ul class="hc-list rows">
-						{#each mine as d (d.device_id)}
-							<li>
-								<a
-									class="hc-item"
-									href={`/settings/devices/${encodeURIComponent(d.device_id)}?from=${encodeURIComponent(`plugin:${id}`)}`}
-								>
-									<span class="hc-item-body"
-										>{displayName(d)}<span class="hc-small line"
-											>{[kindLabel(kindOf(d)), roomOf(d, rooms.list)?.name]
-												.filter(Boolean)
-												.join(' · ')}</span
-										></span
-									>
-									<span class={`hc-state ${d.available ? 'good' : 'bad'}`}
-										>{d.available ? 'Online' : 'Offline'}</span
-									>
-									<ChevronRight size={16} aria-hidden="true" />
-								</a>
-							</li>
+				</section>
+			{:else}
+				<div class="hc-toolbar">
+					<input
+						class="hc-input find"
+						type="search"
+						placeholder="Name, kind or room"
+						aria-label="Find a device"
+						bind:value={devQuery}
+					/>
+					<div class="chips" role="group" aria-label="Kind">
+						{#each devChips as c (c.id)}
+							<button
+								type="button"
+								class="hc-chip"
+								class:on={devKind === c.id}
+								aria-pressed={devKind === c.id}
+								onclick={() => (devKind = c.id)}>{c.label} <span class="n">{c.count}</span></button
+							>
 						{/each}
-					</ul>
-				{/if}
-			</section>
+					</div>
+					{#if sceneCount && devKind !== 'scene'}
+						<button type="button" class="hc-chip hint" onclick={() => (devKind = 'scene')}
+							>{sceneCount === 1 ? '1 scene hidden' : `${sceneCount} scenes hidden`}</button
+						>
+					{/if}
+				</div>
+				<section class="hc-panel">
+					{#if devShown.length === 0}
+						<div class="hc-empty">
+							<strong>Nothing matches</strong>
+							Try another name, or choose All.
+						</div>
+					{:else}
+						<table class="hc-data stacks" aria-label={`${name}’s devices`}>
+							<thead>
+								<tr
+									><th scope="col">Name</th><th scope="col">Kind</th><th scope="col">Room</th><th
+										scope="col">Now</th
+									><th scope="col" class="end">Last heard</th></tr
+								>
+							</thead>
+							<tbody>
+								{#each devShown as r (r.id)}
+									<tr>
+										<td
+											><a
+												class="dev"
+												href={`/settings/devices/${encodeURIComponent(r.id)}?from=${encodeURIComponent(`plugin:${id}`)}`}
+												>{r.name}</a
+											></td
+										>
+										<td data-label="Kind" class="muted">{r.kindLabel}</td>
+										<td data-label="Room" class="muted">{r.room?.name ?? 'No room'}</td>
+										<td data-label="Now">
+											{#if r.offline}
+												<span class="hc-state bad">Offline</span>
+											{:else if r.warn}
+												<span class="hc-state bad">{r.now}</span>
+											{:else if r.scene}
+												<span class="hc-state good">Ready</span>
+											{:else}
+												<span class="hc-state good">{r.now || 'Online'}</span>
+											{/if}
+										</td>
+										<td data-label="Last heard" class="muted end">{cap(r.seen)}</td>
+									</tr>
+								{/each}
+							</tbody>
+						</table>
+					{/if}
+				</section>
+			{/if}
 		{:else if shown === 'about'}
-			{#if reg?.description}<p class="what">{reg.description}</p>{/if}
 			<div class="cols">
 				<section class="hc-panel">
 					<div class="hc-panel-head"><h2 class="hc-eyebrow">Version</h2></div>
@@ -877,12 +953,15 @@
 						<div class="hc-panel-head">
 							<h2 class="hc-eyebrow">What {name} reports about itself</h2>
 						</div>
-						<dl class="hc-kv">
-							{#each diag as f (f.label)}
-								<dt>{f.label}</dt>
-								<dd>{f.value}</dd>
-							{/each}
-						</dl>
+						{#each diag as g (g.title)}
+							{#if g.title}<h3 class="hc-label sub">{g.title}</h3>{/if}
+							<dl class="hc-kv">
+								{#each g.facts as f (f.label)}
+									<dt>{f.label}</dt>
+									<dd>{f.value}</dd>
+								{/each}
+							</dl>
+						{/each}
 					</section>
 				{/if}
 			</div>
@@ -1120,13 +1199,6 @@
 	.stack p {
 		margin: 0;
 	}
-	.what {
-		margin: 0;
-		max-width: 760px;
-		color: var(--ink-2);
-		font-size: var(--text-body);
-		line-height: 20px;
-	}
 	.cols {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
@@ -1169,20 +1241,36 @@
 		border-color: var(--line-strong);
 	}
 
-	/* Its devices: each row a link. */
-	.rows li + li {
-		border-top: 1px solid var(--card-line);
+	/* Its devices: a table, found by name and kind. */
+	.find {
+		flex: 1 1 220px;
+		max-width: 320px;
+		min-width: 0;
 	}
-	.rows a {
+	.chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+	}
+	.hint {
+		color: var(--ink-muted);
+	}
+	.dev {
 		color: var(--ink);
+		font-weight: 600;
 		text-decoration: none;
 	}
-	.rows a:hover {
-		background: var(--surface-2);
+	.dev:hover {
+		text-decoration: underline;
 	}
-	.rows a :global(svg) {
-		flex: none;
+	.muted {
 		color: var(--ink-muted);
+	}
+	.sub {
+		display: block;
+		margin: 0;
+		padding: var(--space-3) var(--space-4) 0;
+		border-top: 1px solid var(--card-line);
 	}
 
 	/* An action, and what it says back when it's open. */

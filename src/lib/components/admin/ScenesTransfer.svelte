@@ -60,9 +60,9 @@
 
 <div class="acts">
 	{@render children?.()}
-	<button class="plain" onclick={out}>Export scenes</button>
-	<label class="plain file"
-		>Import scenes…<input type="file" accept=".json,application/json" onchange={choose} /></label
+	<button type="button" class="hc-btn" onclick={out}>Export scenes</button>
+	<label class="hc-btn file"
+		>Import scenes<input type="file" accept=".json,application/json" onchange={choose} /></label
 	>
 </div>
 {#if incoming}
@@ -70,7 +70,7 @@
 		<strong>{incoming.length} scenes in the file</strong>
 		{#each incoming as x, i (i)}
 			<label class="pick"
-				><input type="checkbox" bind:checked={x.take} />
+				><input type="checkbox" class="hc-switch" bind:checked={x.take} />
 				{x.scene.name}{#if x.here}<span class="sub">
 						(one by this name is here already)</span
 					>{/if}</label
@@ -78,10 +78,10 @@
 		{/each}
 	</div>
 	<div class="acts">
-		<button class="go" onclick={bring} disabled={!incoming.some((x) => x.take)}
+		<button type="button" class="hc-btn go" onclick={bring} disabled={!incoming.some((x) => x.take)}
 			>Add {incoming.filter((x) => x.take).length}</button
 		>
-		<button class="plain" onclick={() => (incoming = null)}>Cancel</button>
+		<button type="button" class="hc-btn quiet" onclick={() => (incoming = null)}>Cancel</button>
 	</div>
 {/if}
 {#if note}<p class="sub" role="status">{note}</p>{/if}
@@ -91,29 +91,6 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 8px;
-	}
-	.go,
-	.plain,
-	.acts :global(a.plain) {
-		min-height: 40px;
-		padding: 0 16px;
-		border-radius: 20px;
-		display: inline-flex;
-		align-items: center;
-		font: inherit;
-		font-weight: 700;
-		text-decoration: none;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-	}
-	.go {
-		border: none;
-		background: var(--accent);
-		color: var(--accent-ink);
-	}
-	.go:disabled {
-		opacity: 0.5;
 	}
 	.file {
 		position: relative;
@@ -134,8 +111,8 @@
 		display: flex;
 		flex-direction: column;
 		gap: 4px;
-		padding: 12px 14px;
-		border-radius: 12px;
+		padding: var(--space-3) var(--space-4);
+		border-radius: var(--r-m);
 		background: var(--surface-2);
 	}
 	.pick {

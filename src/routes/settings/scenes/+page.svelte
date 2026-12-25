@@ -64,6 +64,7 @@
 	}
 
 	const homeRefs = $derived(household.doc.home?.scenes ?? []);
+	let moving = $state(false);
 	const rows = $derived(sceneRows(devices.byId, scenes.list, rooms.list, homeRefs));
 	const shape = $derived({ from, query });
 	const shown = $derived(sortScenes(shownScenes(rows, { ...shape, chip }), sort, desc));
@@ -222,10 +223,28 @@
 {:else}
 	<SettingsPage title="Scenes" {facts}>
 		{#snippet actions()}
+			<button
+				type="button"
+				class="hc-btn"
+				aria-expanded={moving}
+				aria-controls="scenes-move"
+				onclick={() => (moving = !moving)}>Import or export</button
+			>
 			<a class="hc-btn go" href="/settings/scenes/new"
 				><Plus size={16} aria-hidden="true" />New scene</a
 			>
 		{/snippet}
+		{#if moving}
+			<section class="hc-panel" id="scenes-move">
+				<div class="hc-panel-head">
+					<h2>Import or export scenes</h2>
+					<span class="hc-small">A file of scenes, from this house or another</span>
+				</div>
+				<div class="hc-panel-body">
+					<ScenesTransfer onadded={() => void scenes.load()} />
+				</div>
+			</section>
+		{/if}
 		<div class="hc-toolbar">
 			<label class="search">
 				<Search size={18} aria-hidden="true" />
@@ -455,8 +474,6 @@
 					: ' Choosing which go on Home for everyone is for people who may change the house’s content.'}
 			</p>
 		{/if}
-
-		<ScenesTransfer onadded={() => void scenes.load()} />
 	</SettingsPage>
 
 	{#if selected.length > 0}

@@ -146,7 +146,7 @@
 			{/snippet}
 			{#if device && !pluginDrawn}
 				<button type="button" class="every" onclick={() => (every = !every)}>
-					{every ? `Back to ${name}` : `Same for every ${typeWords(device)} card…`}
+					{every ? `Back to ${name}` : `Same for every ${typeWords(device)} card`}
 				</button>
 			{/if}
 		</KindSettings>

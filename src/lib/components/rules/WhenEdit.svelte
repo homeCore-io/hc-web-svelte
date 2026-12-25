@@ -106,7 +106,7 @@
 	}
 </script>
 
-<Row words={whenPhrase(ctx.house, value)} bind:open {onremove} {badge}>
+<Row words={whenPhrase(ctx.house, value)} bind:open kind="when" {onremove} {badge}>
 	<label class="kind">
 		<span>When</span>
 		<select

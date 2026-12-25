@@ -231,7 +231,7 @@
 			{:else if !session.isAdmin}
 				<p>An admin puts the house’s pages on displays, in Settings → Displays.</p>
 			{:else if displays === null}
-				{#if !trouble}<p>Looking for displays…</p>{/if}
+				{#if !trouble}<p>Looking for displays</p>{/if}
 			{:else if displays.length === 0}
 				<p>No displays yet. A kitchen panel or hall tablet is set up in Settings → Displays.</p>
 			{:else}

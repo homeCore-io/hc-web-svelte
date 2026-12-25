@@ -26,7 +26,7 @@ const sonos = {
 		actions: [
 			{
 				id: 'play_favorite',
-				label: 'Play a favourite',
+				label: 'Play a favorite',
 				params: [
 					{
 						name: 'favorite',
@@ -148,9 +148,13 @@ describe('rotations', () => {
 					between: { start: '22:00:00', end: '06:00:00' },
 					days: ['Sat', 'Sun']
 				},
-				night
+				night,
+				'24h'
 			)
-		).toBe('only when Night is on · 22:00–06:00 · Sat, Sun');
+		).toBe('only when Night is on · 22:00 to 06:00 · Sat, Sun');
+		expect(whenWords({ between: { start: '22:00:00', end: '06:00:00' } }, night, '12h')).toBe(
+			'only 10:00 PM to 6:00 AM'
+		);
 		expect(tidyWhen({ modes: [], days: [] })).toBeUndefined();
 		expect(
 			tidyWhen({ days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] })?.days

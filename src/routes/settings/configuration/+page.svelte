@@ -216,13 +216,18 @@
 				? 'Fix the settings marked in red first.'
 				: null
 	);
-	const summary = $derived(
-		form.changes
-			.map(
-				(c) =>
-					`${c.field.label ?? c.key}: ${describe(c.field, c.was)} to ${describe(c.field, c.now)}`
-			)
-			.join(' · ')
+	// Each change as its own chip: "Host: 127.0.0.1 to 0.0.0.0".
+	const changeChips = $derived(
+		form.changes.map((c) => ({
+			key: c.key,
+			name: c.field.label ?? c.key,
+			was: describe(c.field, c.was),
+			now: describe(c.field, c.now)
+		}))
+	);
+	// A new host or port moves where this page reaches homeCore.
+	const moves = $derived(
+		form.changes.some((c) => c.key === 'server.host' || c.key === 'server.port')
 	);
 
 	async function saveAndRestart() {
@@ -451,7 +456,23 @@
 							>{form.changes.length === 1 ? 'One change' : `${form.changes.length} changes`} · takes effect
 							after a restart</strong
 						>
-						<span class="summary" class:bad={blocked !== null}>{blocked ?? summary}</span>
+						{#if blocked !== null}
+							<span class="summary bad">{blocked}</span>
+						{:else}
+							<span class="chips">
+								{#each changeChips.slice(0, 4) as c (c.key)}
+									<span class="hc-chip chg"
+										>{c.name}: <span class="was">{c.was}</span> to
+										<span class="now">{c.now}</span></span
+									>
+								{/each}
+								{#if changeChips.length > 4}<span class="hc-small"
+										>and {changeChips.length - 4} more</span
+									>{/if}
+							</span>
+							{#if moves}<span class="hc-small">This page will reconnect at the new address</span
+								>{/if}
+						{/if}
 					</span>
 					<button
 						type="button"
@@ -620,15 +641,28 @@
 		gap: 2px;
 		min-width: 0;
 	}
+	.chips {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2);
+		margin-top: var(--space-1);
+	}
+	.chg {
+		cursor: default;
+		white-space: normal;
+		overflow-wrap: anywhere;
+		font-weight: 500;
+		gap: var(--space-1);
+	}
+	.chg .was {
+		color: var(--ink-muted);
+	}
+	.chg .now {
+		font-weight: 600;
+	}
 	.summary {
 		font-size: var(--text-note);
-		color: var(--ink-muted);
-		overflow: hidden;
-		text-overflow: ellipsis;
-		display: -webkit-box;
-		-webkit-line-clamp: 2;
-		line-clamp: 2;
-		-webkit-box-orient: vertical;
 	}
 	.summary.bad {
 		color: var(--state-bad-ink);

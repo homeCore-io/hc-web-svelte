@@ -19,7 +19,7 @@
 
 <div class="stack">
 	{#if !devices.loaded}
-		<p class="quiet">Loading the house…</p>
+		<p class="quiet">Loading the house</p>
 	{:else if list.length === 0}
 		<p class="quiet">Nothing in the house reports a battery.</p>
 	{:else}

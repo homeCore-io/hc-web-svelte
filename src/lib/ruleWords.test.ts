@@ -49,7 +49,7 @@ describe('a rule in one sentence', () => {
 
 	test('a device named by its name in rules reads as the device', () => {
 		expect(say('r-music-am')).toBe(
-			'When Porch Door closes, only if it’s between 06:00 and 12:00 → set the volume of Den to 15 % and play the favourite “Morning Piano” on Den'
+			'When Porch Door closes, only if it’s between 6:00 AM and 12:00 PM → set the volume of Den to 15 % and play the favorite “Morning Piano” on Den'
 		);
 		expect(refsOf(h, rule('r-music-am')).every((r) => !r.missing)).toBe(true);
 	});
@@ -136,9 +136,9 @@ describe('every kind homeCore has reads as words', () => {
 		[{ SunEvent: { event: 'CivilDusk', offset_minutes: 15 } }, '15 min after dusk'],
 		[
 			{ TimeOfDay: { time: '07:30:00', days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'] } },
-			'at 07:30 on weekdays'
+			'at 7:30 AM on weekdays'
 		],
-		[{ TimeOfDay: { time: '09:00:00', days: [] } }, 'at 09:00 every day'],
+		[{ TimeOfDay: { time: '09:00:00', days: [] } }, 'at 9:00 AM every day'],
 		[{ Periodic: { every_n: 5, unit: 'Minutes' } }, 'every 5 minutes'],
 		[
 			{ ButtonEvent: { device_id: 'zz_keypad', button_number: 2, event: 'Held' } },
@@ -317,7 +317,7 @@ describe('several moments and checked ifs (E2, E3)', () => {
 					}
 				}).words
 			)
-		).toBe('if any of: Night is on or it’s between 22:00 and 06:00');
+		).toBe('if any of: Night is on or it’s between 10:00 PM and 6:00 AM');
 		expect(
 			plain(stepOf(h, { ActivateScenePerMode: { modes: [], default_scene_id: 's1' } }).words)
 		).toBe('run Movie');
@@ -422,4 +422,17 @@ test('a scene being active is said as active, not as its attribute being on', ()
 	expect(active(false)).toMatch(/ is not active$/);
 	expect(active(true, 'Ne')).toMatch(/ is not active$/);
 	expect(active(true)).not.toMatch(/active is on/);
+});
+
+test('times in a sentence follow the person’s clock', () => {
+	const at = { TimeOfDay: { time: '23:00:00', days: [] } };
+	const say = () => plain(whenPhrase(h, at as never));
+	try {
+		followUnits(() => ({ temperature: 'C', measures: 'metric', clock: '12h' }));
+		expect(say()).toBe('at 11:00 PM every day');
+		followUnits(() => ({ temperature: 'C', measures: 'metric', clock: '24h' }));
+		expect(say()).toBe('at 23:00 every day');
+	} finally {
+		followUnits(() => ({ temperature: 'C', measures: 'metric', clock: '12h' }));
+	}
 });

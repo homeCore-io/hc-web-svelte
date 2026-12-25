@@ -58,7 +58,7 @@
 				)
 		);
 	});
-	const said = $derived(alerts.list.slice(0, 3));
+	const said = $derived(alerts.loud.slice(0, 3));
 </script>
 
 <!-- Woken by a whole tap, so the finger lifting can't press what's underneath. -->

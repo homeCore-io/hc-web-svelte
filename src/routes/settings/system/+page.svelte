@@ -15,6 +15,7 @@
 	import { alertIgnores, ignoreAlerts } from '#lib/admin.js';
 	import type { AlertIgnore } from '#lib/alerts.js';
 	import { onMount } from 'svelte';
+	import { keepTrouble, keptTrouble, troubleCount } from '#lib/diagnostics.js';
 	import { session } from '#lib/me.svelte.js';
 	import { core } from '#lib/core.svelte.js';
 	import { houseUnits } from '#lib/houseUnits.svelte.js';
@@ -66,6 +67,7 @@
 		loadVersions,
 		loadUpdates,
 		loadKept,
+		loadDiagnostics,
 		restartAndWait,
 		setLevel,
 		type Status,
@@ -123,6 +125,68 @@
 		if (p.ok) plugins = pluginHealth(p.data);
 	}
 	let updates = $state.raw<{ core?: Latest; app?: Latest }>({});
+	// How many things Diagnostics would show: the last count while it is fresh, or gathered once.
+	let troubles = $state(0);
+	$effect(() => {
+		if (!diagnosable) return;
+		const kept = keptTrouble();
+		if (kept !== undefined) return void (troubles = kept);
+		void loadDiagnostics().then((d) => {
+			if (!d.ok) return;
+			troubles = troubleCount(d.data);
+			keepTrouble(troubles);
+		});
+	});
+	/** Everyone's sign-ins (homeCore 0.3.18, admins): null until read or when it can't be. */
+	interface SignIn {
+		id: string;
+		user_id: string;
+		username: string;
+		current?: boolean;
+		user_agent: string;
+		started_at?: string | null;
+		last_active: string;
+	}
+	let signIns = $state<SignIn[] | null>(null);
+	let signInNote = $state('');
+	/** A house that never signs out collects many: the newest eight, then all on request. */
+	let allSignIns = $state(false);
+	const shownSignIns = $derived(signIns ? (allSignIns ? signIns : signIns.slice(0, 8)) : []);
+	async function loadSignIns() {
+		const res = await fetch('/api/v1/auth/sessions/all').catch(() => null);
+		// Not an admin (403) or an older homeCore: no panel, and nothing to say.
+		signIns = res?.ok ? ((await res.json()) as SignIn[]) : null;
+	}
+	// Asked once homeCore's version is known: an older one has no such list.
+	$effect(() => {
+		if (core.since('0.3.18')) void loadSignIns();
+	});
+	async function signOut(x: SignIn) {
+		const what = `${x.username} on ${browserOf(x.user_agent)}`;
+		const ok = await ask({
+			title: x.current ? 'Sign this browser out?' : `Sign ${what} out?`,
+			body: x.current
+				? 'This is the browser you are using now. You will need to sign in again.'
+				: 'It stops working at once and has to sign in again.',
+			go: 'Sign out'
+		});
+		if (!ok) return;
+		const res = await fetch(`/api/v1/auth/sessions/all/${encodeURIComponent(x.id)}`, {
+			method: 'DELETE'
+		}).catch(() => null);
+		if (res?.ok) {
+			signInNote = `${what} is signed out.`;
+			if (x.current) location.assign('/login');
+			else await loadSignIns();
+		} else
+			signInNote =
+				res?.status === 403
+					? 'Only an admin can sign someone out.'
+					: res
+						? `homeCore could not sign ${what} out (${res.status}). Nothing changed; try again.`
+						: 'homeCore is not answering. Nothing changed; try again.';
+	}
+
 	onMount(() => {
 		void load();
 		void loadUpdates().then((u) => {
@@ -206,10 +270,10 @@
 			},
 			{
 				label: 'Alerts',
-				value: String(alerts.list.length),
-				detail: alerts.list.length ? 'Need a look' : 'None now',
+				value: String(alerts.loud.length),
+				detail: alerts.loud.length ? 'Need a look' : 'None now',
 				href: '/alerts',
-				bad: alerts.list.length > 0
+				bad: alerts.loud.length > 0
 			},
 			...(typeof memory === 'number'
 				? [
@@ -407,7 +471,9 @@
 		{facts}
 	>
 		{#snippet actions()}
-			{#if diagnosable}<a class="hc-btn" href="/settings/system/diagnostics">Diagnostics</a>{/if}
+			{#if diagnosable}<a class="hc-btn" href="/settings/system/diagnostics"
+					>Diagnostics{#if troubles}<span class="hc-state tag on">{troubles}</span>{/if}</a
+				>{/if}
 			<a class="hc-btn" href={RELEASE_NOTES} target="_blank" rel="noreferrer">Release notes</a>
 		{/snippet}
 
@@ -669,6 +735,66 @@
 								{/each}
 							</tbody>
 						</table>
+					{/if}
+				</section>
+			{/if}
+
+			{#if signIns}
+				<section class="hc-panel">
+					<div class="hc-panel-head">
+						<h2>Signed in</h2>
+						<span class="hc-small"
+							>Every browser and app holding a sign-in, {signIns.length} in all</span
+						>
+					</div>
+					{#if signInNote}<p class="hc-notice" role="status">
+							<span class="hc-notice-text">{signInNote}</span>
+						</p>{/if}
+					{#if signIns.length === 0}
+						<div class="hc-empty">
+							<strong>Nobody</strong>
+							No one is signed in with a password right now.
+						</div>
+					{:else}
+						<table class="stacks hc-data">
+							<thead>
+								<tr
+									><th>Who</th><th>On</th><th>Signed in</th><th>Last used</th><th class="end"
+									></th></tr
+								>
+							</thead>
+							<tbody>
+								{#each shownSignIns as x (x.id)}
+									<tr>
+										<td
+											><span class="who"
+												><Avatar name={x.username} size={22} />{x.username}{#if x.current}
+													<span class="hc-chip">This one</span>{/if}</span
+											></td
+										>
+										<td data-label="On">{browserOf(x.user_agent)}</td>
+										<td data-label="Signed in"
+											>{x.started_at
+												? momentOf(x.started_at, Date.now(), true)
+												: 'Not recorded'}</td
+										>
+										<td data-label="Last used">{momentOf(x.last_active, Date.now(), true)}</td>
+										<td class="end"
+											><button type="button" class="hc-btn small quiet" onclick={() => signOut(x)}
+												>Sign out</button
+											></td
+										>
+									</tr>
+								{/each}
+							</tbody>
+						</table>
+						{#if signIns.length > shownSignIns.length}
+							<div class="hc-panel-foot">
+								<button type="button" class="hc-btn small quiet" onclick={() => (allSignIns = true)}
+									>Show all {signIns.length}</button
+								>
+							</div>
+						{/if}
 					{/if}
 				</section>
 			{/if}

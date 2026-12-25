@@ -246,7 +246,13 @@
 	</label>
 	{#if ontoggle}
 		<label class="on"
-			><input type="checkbox" checked={!off} onchange={(e) => ontoggle(e.currentTarget.checked)} /> On</label
+			><input
+				type="checkbox"
+				role="switch"
+				class="hc-switch"
+				checked={!off}
+				onchange={(e) => ontoggle(e.currentTarget.checked)}
+			/> On</label
 		>
 	{/if}
 
@@ -288,6 +294,8 @@
 			<label class="mirror">
 				<input
 					type="checkbox"
+					role="switch"
+					class="hc-switch"
 					checked={!!f.track_event_value}
 					onchange={(e) => set('track_event_value', e.currentTarget.checked)}
 				/>

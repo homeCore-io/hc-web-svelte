@@ -11,6 +11,8 @@ class Alerts {
 	list = $state.raw<Alert[]>([]);
 	/** Whether this homeCore has alerts at all (H4); an older one answers 404. */
 	known = $state(false);
+	/** Those that count: a kind the house set to quiet is listed, never counted or put on Home. */
+	loud = $derived(this.list.filter((a) => !a.quiet));
 	byDevice = $derived(byDevice(this.list));
 	/** The devices homeCore says have a low battery: one lookup per card, not a scan. */
 	lowBattery: ReadonlySet<string> = $derived(

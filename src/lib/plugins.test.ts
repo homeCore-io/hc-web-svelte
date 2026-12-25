@@ -209,14 +209,14 @@ describe('actions', () => {
 			['choice', 'Mode']
 		]);
 		expect(paramDefaults(pair)).toEqual({ timeout: 30, mode: 'auto' });
-		expect(buttonOf(pair)).toBe('Start…');
-		expect(buttonOf({ id: 'remove_bridge', label: 'Remove bridge' })).toBe('Remove…');
+		expect(buttonOf(pair)).toBe('Start');
+		expect(buttonOf({ id: 'remove_bridge', label: 'Remove bridge' })).toBe('Remove');
 		expect(buttonOf({ id: 'refresh', label: 'Refresh' })).toBe('Run');
 		// A plugin that says an action is dangerous is asked first, whatever its name.
 		expect(dangerous({ id: 'recalibrate', label: 'Recalibrate', danger: true })).toBe(true);
 		expect(dangerous({ id: 'reboot', label: 'Reboot devices' })).toBe(true);
 		expect(dangerous({ id: 'refresh', label: 'Refresh' })).toBe(false);
-		expect(buttonOf({ id: 'recalibrate', label: 'Recalibrate', danger: true })).toBe('Run…');
+		expect(buttonOf({ id: 'recalibrate', label: 'Recalibrate', danger: true })).toBe('Run');
 	});
 });
 

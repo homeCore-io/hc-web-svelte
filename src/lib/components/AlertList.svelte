@@ -256,7 +256,7 @@
 		if (menu && !(e.target as Element).closest?.('.more')) menu = null;
 	}}
 />
-{#if note}<p class="note" role="alert">{note}</p>{/if}
+{#if note}<p class="hc-notice bad note" role="alert">{note}</p>{/if}
 {#if doing}
 	<DoSomething
 		title={doing.a.message}
@@ -273,6 +273,7 @@
 			class:critical={a.severity === 'critical'}
 			class:info={a.severity === 'info'}
 			class:seen={!!a.acknowledged}
+			class:quiet={!!a.quiet}
 		>
 			<!-- About an automation or a plugin: that's where it opens, not a device's details. -->
 			<a
@@ -285,7 +286,10 @@
 			>
 				<span class="icon"><Icon name={ICON[a.kind]} size={18} /></span>
 				<span class="text">
-					<span class="message">{a.message}</span>
+					<span class="message"
+						>{a.message}{#if a.quiet}
+							<span class="hc-chip">Quiet</span>{/if}</span
+					>
 					<span class="where"
 						>{where(
 							a
@@ -299,11 +303,15 @@
 					{#if canFix(a)}
 						<button
 							type="button"
-							class="go"
+							class="hc-btn go small"
 							aria-expanded={fixing === a.id}
 							onclick={() => (fixing = fixing === a.id ? null : a.id)}>Choose another device</button
 						>
-						<button type="button" class="del" onclick={() => deleteAutomation(a)}>Delete</button>
+						<button
+							type="button"
+							class="hc-btn quiet danger small"
+							onclick={() => deleteAutomation(a)}>Delete</button
+						>
 					{/if}
 					{#if act && alertLinks.known}
 						{@const starts = startedBy(a, alertLinks.list)}
@@ -317,20 +325,26 @@
 						{/if}
 					{/if}
 					{#if canDo}
-						<button type="button" class="do" onclick={() => doSomething(a)}>Do something</button>
+						<button type="button" class="hc-btn small" onclick={() => doSomething(a)}
+							>Do something</button
+						>
 					{/if}
 					{#if a.action && canSee}
-						<button type="button" class="go" onclick={() => press(a)}>{a.action.label}</button>
+						<button type="button" class="hc-btn go small" onclick={() => press(a)}
+							>{a.action.label}</button
+						>
 					{/if}
 					{#if canSee && !a.acknowledged}
-						<button type="button" class="seen-wide" onclick={() => seen(a)}>Seen</button>
+						<button type="button" class="hc-btn small seen-wide" onclick={() => seen(a)}
+							>Seen</button
+						>
 					{/if}
 					{#if (canSee && !a.acknowledged) || canIgnore}
 						<!-- svelte-ignore a11y_no_static_element_interactions -->
 						<span class="more" onkeydown={menuKey} onfocusout={menuLeave}>
 							<button
 								type="button"
-								class="dots"
+								class="hc-btn icon small dots"
 								aria-label={`More for ${a.message}`}
 								aria-haspopup="menu"
 								aria-expanded={menu === a.id}
@@ -362,7 +376,7 @@
 									{/if}
 									{#if canIgnore}
 										<button type="button" role="menuitem" onclick={() => pick(() => open(a))}
-											>Ignore…</button
+											>Ignore</button
 										>
 									{/if}
 								</div>
@@ -394,7 +408,7 @@
 						</fieldset>
 						<label class="span"
 							>How long
-							<select bind:value={span}>
+							<select class="hc-select" bind:value={span}>
 								{#each SPANS as o (o.value)}<option value={o.value}>{o.label}</option>{/each}
 							</select>
 						</label>
@@ -403,8 +417,10 @@
 							ignored, to show it again.
 						</p>
 						<div class="buttons">
-							<button type="submit" class="go">Ignore</button>
-							<button type="button" onclick={() => (ignoring = null)}>Cancel</button>
+							<button type="submit" class="hc-btn go small">Ignore</button>
+							<button type="button" class="hc-btn small" onclick={() => (ignoring = null)}
+								>Cancel</button
+							>
 						</div>
 					</form>
 				{/if}
@@ -459,12 +475,6 @@
 	.more {
 		position: relative;
 	}
-	.acts .dots {
-		width: 34px;
-		padding: 0;
-		font-size: 16px;
-		line-height: 1;
-	}
 	.menu {
 		position: absolute;
 		right: 0;
@@ -481,7 +491,11 @@
 	}
 	.acts .menu button {
 		height: 36px;
+		padding: 0 var(--space-3);
 		border: none;
+		color: var(--ink);
+		font: inherit;
+		font-size: var(--text-note);
 		border-radius: 8px;
 		text-align: left;
 		background: none;
@@ -529,31 +543,6 @@
 		font-size: var(--text-note);
 		color: var(--accent);
 	}
-	.acts .del {
-		color: var(--alert);
-	}
-	.acts .do {
-		border-color: color-mix(in srgb, var(--lit-ink) 40%, transparent);
-		background: var(--lit-bg);
-		color: var(--lit-ink);
-	}
-	.acts button,
-	.ignore button {
-		height: 30px;
-		padding: 0 var(--space-3);
-		border-radius: 15px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
-		font-size: var(--text-note);
-		font-weight: 600;
-	}
-	.ignore .go {
-		border: none;
-		background: var(--accent);
-		color: var(--accent-ink);
-	}
 	.ignore {
 		display: flex;
 		flex-direction: column;
@@ -578,14 +567,6 @@
 		align-items: center;
 		gap: var(--space-2);
 	}
-	.ignore select {
-		height: 34px;
-		border-radius: var(--r-m);
-		border: 1px solid var(--line);
-		background: var(--bg);
-		color: var(--ink);
-		font: inherit;
-	}
 	.ignore .buttons {
 		display: flex;
 		gap: 6px;
@@ -594,11 +575,6 @@
 		margin: 0;
 		font-size: var(--text-note);
 		color: var(--ink-muted);
-	}
-	.note {
-		margin: 0 0 var(--space-2);
-		color: var(--alert);
-		font-weight: 600;
 	}
 	.critical {
 		background: var(--alert-bg);
@@ -624,12 +600,6 @@
 		background: var(--lit-bg);
 		color: var(--lit-ink);
 	}
-	.acts .go {
-		background: var(--accent);
-		color: var(--accent-ink);
-		border-color: var(--accent);
-		font-weight: 600;
-	}
 	.text {
 		flex: 1;
 		min-width: 0;
@@ -652,5 +622,9 @@
 		font-variant-numeric: tabular-nums;
 		font-size: var(--text-small);
 		flex: none;
+	}
+	/* A quiet kind: listed, but stepping back from the rest. */
+	li.quiet {
+		opacity: 0.7;
 	}
 </style>

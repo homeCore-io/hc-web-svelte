@@ -147,7 +147,7 @@
 				<span class="label">homeCore</span>
 			</a>
 			<button
-				class="fold"
+				class="hc-btn quiet icon small fold"
 				aria-label={folded ? 'Open the sidebar' : 'Fold the sidebar'}
 				aria-expanded={!folded}
 				title={folded ? 'Open the sidebar (Ctrl+\\)' : 'Fold the sidebar (Ctrl+\\)'}
@@ -248,7 +248,7 @@
 			{#if key !== null}<EditMenu pageKey={key} />{/if}
 			<AskButton variant="shell" />
 			<button
-				class="icon"
+				class="hc-btn quiet icon"
 				aria-label="Search"
 				title="Search (⌘K)"
 				onclick={() => (finder.open = true)}
@@ -256,13 +256,13 @@
 				<Search size={22} strokeWidth={1.8} aria-hidden="true" />
 			</button>
 			<a
-				class="icon bell"
+				class="hc-btn quiet icon bell"
 				href="/alerts"
-				aria-label={alerts.list.length > 0 ? `Alerts: ${alerts.list.length}` : 'Alerts'}
+				aria-label={alerts.loud.length > 0 ? `Alerts: ${alerts.loud.length}` : 'Alerts'}
 			>
 				<Bell size={22} strokeWidth={1.8} aria-hidden="true" />
-				{#if alerts.list.length > 0}<span class="count" aria-hidden="true"
-						>{alerts.list.length > 99 ? '99+' : alerts.list.length}</span
+				{#if alerts.loud.length > 0}<span class="count" aria-hidden="true"
+						>{alerts.loud.length > 99 ? '99+' : alerts.loud.length}</span
 					>{/if}
 			</a>
 		</header>
@@ -388,17 +388,6 @@
 		font-size: var(--text-title);
 		font-weight: 700;
 		letter-spacing: -0.01em;
-	}
-	.icon {
-		width: var(--target);
-		height: var(--target);
-		border: none;
-		background: none;
-		border-radius: 50%;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		color: var(--ink);
 	}
 	.bell {
 		position: relative;
@@ -627,15 +616,7 @@
 	.fold {
 		display: none;
 		flex: none;
-		align-items: center;
-		justify-content: center;
-		width: 36px;
-		height: 36px;
 		margin-bottom: var(--space-3);
-		border: none;
-		border-radius: var(--r-m);
-		background: none;
-		color: var(--ink-muted);
 	}
 	.fold:hover {
 		background: var(--nav-on);

@@ -4,7 +4,7 @@
 		"size": 2
 	},
 	"../src/lib/components/AlertList.svelte": {
-		"size": 4,
+		"size": 2,
 		"color": 1
 	},
 	"../src/lib/components/Avatar.svelte": {
@@ -27,7 +27,7 @@
 		"size": 1
 	},
 	"../src/lib/components/Details.svelte": {
-		"size": 5
+		"size": 3
 	},
 	"../src/lib/components/DetailsHost.svelte": {
 		"color": 2,
@@ -143,9 +143,6 @@
 	"../src/lib/components/admin/LocationHelp.svelte": {
 		"size": 2
 	},
-	"../src/lib/components/admin/ScenesTransfer.svelte": {
-		"size": 2
-	},
 	"../src/lib/components/admin/WhitelistHint.svelte": {
 		"size": 1
 	},
@@ -206,13 +203,6 @@
 	"../src/lib/components/kinds/WeatherKind.svelte": {
 		"size": 2
 	},
-	"../src/lib/components/looks/AreasEditor.svelte": {
-		"size": 7,
-		"color": 1
-	},
-	"../src/lib/components/looks/DrawingEditor.svelte": {
-		"size": 5
-	},
 	"../src/lib/components/looks/LookEditor.svelte": {
 		"size": 2,
 		"color": 1
@@ -239,13 +229,7 @@
 		"font": 1
 	},
 	"../src/lib/components/plugins/ActionRun.svelte": {
-		"size": 4
-	},
-	"../src/lib/components/plugins/PluginSettings.svelte": {
-		"size": 7
-	},
-	"../src/lib/components/plugins/PublisherRefused.svelte": {
-		"size": 2
+		"size": 3
 	},
 	"../src/lib/components/rooms/RoomSheet.svelte": {
 		"size": 2,
@@ -267,7 +251,7 @@
 		"size": 3
 	},
 	"../src/lib/components/rules/RuleEditor.svelte": {
-		"size": 6
+		"size": 5
 	},
 	"../src/lib/components/rules/StepEdit.svelte": {
 		"size": 3
@@ -308,7 +292,7 @@
 		"size": 7
 	},
 	"../src/lib/console/ConsoleShell.svelte": {
-		"size": 6,
+		"size": 4,
 		"color": 4
 	},
 	"../src/lib/console/Customize.svelte": {
@@ -451,7 +435,7 @@
 		"color": 1
 	},
 	"../src/lib/console/YouMenu.svelte": {
-		"size": 3
+		"size": 1
 	},
 	"../src/lib/console/phone/CamPhone.svelte": {
 		"color": 1,

@@ -44,7 +44,7 @@
 
 <div class="ev" class:phone>
 	{#if !devices.loaded}
-		<p class="quiet pad">Loading the house…</p>
+		<p class="quiet pad">Loading the house</p>
 	{:else if which === 'lights'}
 		<EvLights {places} {phone} />
 	{:else if which === 'media'}

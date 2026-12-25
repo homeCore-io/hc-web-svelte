@@ -184,7 +184,9 @@
 			title="Edit: name, room and more"><Pencil size={19} /></a
 		>
 	{/if}
-	<button class="close" aria-label="Close" onclick={onclose}><X size={22} /></button>
+	<button class="hc-btn quiet icon close" aria-label="Close" onclick={onclose}
+		><X size={22} /></button
+	>
 </header>
 
 <div class="body">
@@ -346,7 +348,7 @@
 		{:else if e.kind === 'steps'}
 			<div class="field">
 				<span class="label">{e.label}</span>
-				<div class="steps" role="radiogroup" aria-label={e.label}>
+				<div class="hc-seg steps" role="radiogroup" aria-label={e.label}>
 					{#each e.options as o (o)}
 						<button
 							role="radio"
@@ -397,7 +399,7 @@
 				<div class="field">
 					<span class="label">{c.label}</span>
 					{#if c.options.length <= 5}
-						<div class="steps" role="radiogroup" aria-label={c.label}>
+						<div class="hc-seg steps" role="radiogroup" aria-label={c.label}>
 							{#each c.options as o (o.value)}
 								<button
 									role="radio"
@@ -410,6 +412,7 @@
 						</div>
 					{:else}
 						<select
+							class="hc-select"
 							aria-label={c.label}
 							disabled={off}
 							value={String(want(c.attr, c.value))}
@@ -456,6 +459,7 @@
 				>
 					<label class="label" for={`n-${c.attr}`}>{c.label}</label>
 					<input
+						class="hc-input"
 						id={`n-${c.attr}`}
 						name="v"
 						type="number"
@@ -466,7 +470,7 @@
 						disabled={off}
 					/>
 					{#if c.unit}<span class="unit">{c.unit}</span>{/if}
-					<button class="pill" disabled={off}>Set</button>
+					<button class="hc-btn small" disabled={off}>Set</button>
 				</form>
 			{:else if c.kind === 'text'}
 				<form
@@ -478,8 +482,8 @@
 					}}
 				>
 					<label class="label" for={`t-${c.attr}`}>{c.label}</label>
-					<input id={`t-${c.attr}`} name="v" value={c.value} disabled={off} />
-					<button class="pill" disabled={off}>Set</button>
+					<input class="hc-input" id={`t-${c.attr}`} name="v" value={c.value} disabled={off} />
+					<button class="hc-btn small" disabled={off}>Set</button>
 				</form>
 			{/if}
 		{/each}
@@ -493,6 +497,7 @@
 						<label class="check switch"
 							><input
 								type="checkbox"
+								class="hc-switch"
 								disabled={off}
 								checked={Boolean(values[a.id]?.[sw.name] ?? sw.on)}
 								onchange={async (ev) => {
@@ -507,12 +512,15 @@
 						>
 					{:else if a.fields.every((f) => f.optional) && !opened[a.id]}
 						<span class="plainact">
-							<button class="pill" disabled={off} title={a.description} onclick={() => run(a)}
-								>{ran === a.id ? 'Done' : a.label}</button
+							<button
+								class="hc-btn small"
+								disabled={off}
+								title={a.description}
+								onclick={() => run(a)}>{ran === a.id ? 'Done' : a.label}</button
 							>
 							{#if a.fields.length}<button
 									type="button"
-									class="more"
+									class="hc-btn quiet icon small"
 									aria-label={`${a.label}: its settings`}
 									onclick={() => (opened = { ...opened, [a.id]: true })}>⋯</button
 								>{/if}
@@ -528,6 +536,7 @@
 							{#each a.fields.filter((f) => !f.optional || opened[a.id]) as f (f.name)}
 								{#if f.kind === 'choice'}
 									<select
+										class="hc-select"
 										aria-label={f.label}
 										value={String(values[a.id]?.[f.name] ?? f.value)}
 										onchange={(ev) => field(a.id, f.name, ev.currentTarget.value)}
@@ -540,6 +549,7 @@
 									{@const n = Number(values[a.id]?.[f.name] ?? f.value)}
 									{@const per = f.duration ? (units[`${a.id}.${f.name}`] ?? 1) : 1}
 									<input
+										class="hc-input"
 										type="number"
 										aria-label={f.label}
 										placeholder={f.optional ? `${f.label} (optional)` : f.label}
@@ -562,6 +572,7 @@
 									{#if f.unit && !f.duration}<span class="unit">{f.unit}</span>{/if}
 									{#if f.duration}
 										<select
+											class="hc-select"
 											aria-label={`${f.label}: unit`}
 											value={String(per)}
 											onchange={(ev) =>
@@ -579,6 +590,7 @@
 									<label class="check"
 										><input
 											type="checkbox"
+											class="hc-switch"
 											checked={Boolean(values[a.id]?.[f.name] ?? f.value)}
 											onchange={(ev) => field(a.id, f.name, ev.currentTarget.checked)}
 										/>
@@ -586,6 +598,7 @@
 									>
 								{:else}
 									<input
+										class="hc-input"
 										aria-label={f.label}
 										placeholder={f.optional ? `${f.label} (optional)` : f.label}
 										value={String(values[a.id]?.[f.name] ?? f.value)}
@@ -593,12 +606,12 @@
 									/>
 								{/if}
 							{/each}
-							<button class="pill" disabled={off || !ready(a, values[a.id] ?? {})}
+							<button class="hc-btn small" disabled={off || !ready(a, values[a.id] ?? {})}
 								>{ran === a.id ? 'Done' : a.label}</button
 							>
 							{#if a.fields.some((f) => f.optional) && !opened[a.id]}<button
 									type="button"
-									class="more"
+									class="hc-btn quiet icon small"
 									aria-label={`${a.label}: more settings`}
 									onclick={() => (opened = { ...opened, [a.id]: true })}>⋯</button
 								>{/if}
@@ -776,18 +789,6 @@
 		font-size: var(--text-note);
 		line-height: 1.4;
 	}
-	.close {
-		color: inherit;
-		width: var(--target);
-		height: var(--target);
-		border: none;
-		background: none;
-		border-radius: 50%;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		flex: none;
-	}
 	.body {
 		display: flex;
 		flex-direction: column;
@@ -884,27 +885,8 @@
 		color: var(--ink-muted);
 	}
 	.steps {
-		display: flex;
 		flex-wrap: wrap;
-		gap: 6px;
-	}
-	.steps button {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		height: 40px;
-		padding: 0 14px;
-		border-radius: 20px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		font-size: var(--text-body);
-		font-weight: 600;
 		text-transform: capitalize;
-	}
-	.steps button[aria-checked='true'] {
-		background: var(--accent);
-		border-color: var(--accent);
-		color: var(--accent-ink);
 	}
 	.swatches {
 		display: flex;
@@ -934,15 +916,6 @@
 		flex-wrap: wrap;
 		gap: var(--space-2);
 	}
-	.pill {
-		min-height: var(--target);
-		padding: 0 14px;
-		border-radius: 22px;
-		border: 1px solid var(--line);
-		background: var(--surface-2);
-		font-size: var(--text-body);
-		font-weight: 600;
-	}
 	.unit {
 		color: var(--ink-muted);
 	}
@@ -952,16 +925,6 @@
 		align-items: center;
 		gap: var(--space-2);
 		width: 100%;
-	}
-	select,
-	input:not([type='checkbox']) {
-		min-height: var(--target);
-		padding: 0 10px;
-		border-radius: var(--r-m);
-		border: 1px solid var(--line);
-		background: var(--surface);
-		font-size: var(--text-body);
-		max-width: 100%;
 	}
 	.action select {
 		flex: 1;
@@ -1069,16 +1032,6 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 2px;
-	}
-	.more {
-		height: 32px;
-		min-width: 32px;
-		border: none;
-		border-radius: var(--r-l);
-		background: none;
-		color: var(--ink-muted);
-		font: inherit;
-		font-weight: 700;
 	}
 	.switch {
 		font-weight: 600;

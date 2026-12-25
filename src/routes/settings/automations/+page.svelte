@@ -22,11 +22,13 @@
 	import Plus from '@lucide/svelte/icons/plus';
 	import SettingsPage from '#lib/components/SettingsPage.svelte';
 	import Words from '#lib/components/rules/Words.svelte';
+	import { automationNeeds } from '#lib/automationNeeds.svelte.js';
 	import { devices } from '#lib/devices.svelte.js';
 	import { rooms } from '#lib/rooms.svelte.js';
 	import { scenes } from '#lib/scenes.svelte.js';
 	import { rotations } from '#lib/rotations.svelte.js';
 	import { session } from '#lib/me.svelte.js';
+	import { core } from '#lib/core.svelte.js';
 	import { wide } from '#lib/wide.svelte.js';
 	import { ask } from '#lib/confirm.svelte.js';
 	import { clock } from '#lib/clock.svelte.js';
@@ -99,9 +101,34 @@
 		values = v.ok ? Object.entries(v.data.hub ?? {}) : [];
 	}
 
+	/** Runs for each of the last 14 days (homeCore 0.3.18); null where it can't say. */
+	let perDay = $state<{ day: string; total: number; failed: number }[] | null>(null);
+	async function loadPerDay() {
+		const res = await fetch('/api/v1/automations/runs-per-day').catch(() => null);
+		const said = res?.ok ? ((await res.json()) as { days?: typeof perDay }) : null;
+		perDay = said?.days ?? null;
+	}
+	// Asked once homeCore's version is known; each reload of the list refreshes it after.
+	$effect(() => {
+		if (core.since('0.3.18')) void loadPerDay();
+	});
+	const runChart = $derived.by(() => {
+		if (!perDay?.length) return null;
+		const top = Math.max(1, ...perDay.map((d) => d.total));
+		const total = perDay.reduce((n, d) => n + d.total, 0);
+		const failed = perDay.reduce((n, d) => n + d.failed, 0);
+		const dayOf = (iso: string, long = false) =>
+			new Date(`${iso}T12:00:00`).toLocaleDateString(
+				undefined,
+				long ? { weekday: 'short', month: 'short', day: 'numeric' } : { weekday: 'narrow' }
+			);
+		return { top, total, failed, dayOf, days: perDay };
+	});
+
 	async function load() {
 		const res = await loadRules();
 		void loadAside();
+		if (core.since('0.3.18')) void loadPerDay();
 		if (!res.ok) {
 			failed = res.error;
 			return;
@@ -198,6 +225,10 @@
 		)
 	);
 	const tally = $derived(counts(rows, query));
+	// The sidebar's figure beside Automations: every one that needs a look, whatever is searched.
+	$effect(() => {
+		if (rules) automationNeeds.set(counts(rows, '').attention);
+	});
 	const grouped = $derived(
 		groupsOf(
 			shown,
@@ -718,6 +749,49 @@
 			</div>
 		{/if}
 
+		{#if runChart}
+			<section class="hc-panel">
+				<div class="hc-panel-head">
+					<h2 class="hc-eyebrow">Runs, last {runChart.days.length} days</h2>
+					<span class="hc-small"
+						>{runChart.total}
+						{runChart.total === 1 ? 'run' : 'runs'}{runChart.failed
+							? ` · ${runChart.failed} with a step that failed`
+							: ''}</span
+					>
+				</div>
+				<div class="hc-panel-body">
+					<div
+						class="runs"
+						role="img"
+						aria-label={`${runChart.total} automation runs in the last ${runChart.days.length} days, ${runChart.failed} with a failed step`}
+					>
+						{#each runChart.days as d, i (d.day)}
+							<span
+								class="day"
+								title={`${runChart.dayOf(d.day, true)}: ${d.total} ${d.total === 1 ? 'run' : 'runs'}${d.failed ? `, ${d.failed} failed` : ''}`}
+							>
+								<span class="n hc-small">{d.total || ''}</span>
+								<span class="col" class:none={d.total === 0}>
+									{#if d.failed}<span
+											class="bad"
+											style:height={`${Math.max(3, (d.failed / runChart.top) * 100)}%`}
+										></span>{/if}
+									<span
+										class="ok"
+										style:height={`${d.total === 0 ? 0 : Math.max(3, ((d.total - d.failed) / runChart.top) * 100)}%`}
+									></span>
+								</span>
+								<span class="hc-small"
+									>{i === runChart.days.length - 1 ? 'Today' : runChart.dayOf(d.day)}</span
+								>
+							</span>
+						{/each}
+					</div>
+				</div>
+			</section>
+		{/if}
+
 		{#if rules && rows.length > 0}
 			<section class="hc-panel" aria-label="Sets of automations">
 				<div class="hc-panel-head">
@@ -1200,5 +1274,45 @@
 		.chips {
 			width: 100%;
 		}
+	}
+	/* Runs per day: one column a day, failed runs stacked on top in the problem color. */
+	.runs {
+		display: flex;
+		align-items: flex-end;
+		gap: var(--space-2);
+	}
+	.runs .day {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: var(--space-1);
+	}
+	.runs .n {
+		min-height: 16px;
+		font-family: var(--font-num);
+	}
+	.runs .col {
+		width: 100%;
+		max-width: 44px;
+		height: 64px;
+		display: flex;
+		flex-direction: column;
+		justify-content: flex-end;
+		border-bottom: 1px solid var(--line);
+	}
+	.runs .col.none {
+		border-bottom-style: dashed;
+	}
+	.runs .ok {
+		background: var(--state-info);
+	}
+	.runs .bad {
+		background: var(--state-bad);
+		border-radius: 2px 2px 0 0; /* style-guard: data */
+	}
+	.runs .ok:first-child {
+		border-radius: 2px 2px 0 0; /* style-guard: data */
 	}
 </style>

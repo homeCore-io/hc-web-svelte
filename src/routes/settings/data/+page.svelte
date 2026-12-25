@@ -55,6 +55,8 @@
 		if (k.ok) kept = k.data;
 	}
 	let keptNote = $state<string | null>(null);
+	// More than a week kept: the older ones fold away.
+	let older = $state(false);
 	async function fetchKept(name: string) {
 		const r = await downloadKept(name);
 		keptNote = r.ok ? `Saved ${name} to your downloads.` : r.error;
@@ -507,7 +509,7 @@
 				{/if}
 				{#if kept?.backups.length}
 					<ul class="hc-list">
-						{#each kept.backups as b, i (b.name)}
+						{#each older ? kept.backups : kept.backups.slice(0, 7) as b, i (b.name)}
 							<li class="hc-item">
 								<div class="hc-item-body">
 									<strong>{momentOf(b.created_at)}</strong>
@@ -522,6 +524,17 @@
 							</li>
 						{/each}
 					</ul>
+					{#if kept.backups.length > 7}
+						<p class="foot">
+							<button
+								type="button"
+								class="hc-btn small quiet"
+								aria-expanded={older}
+								onclick={() => (older = !older)}
+								>{older ? 'Show the newest 7' : `Show ${kept.backups.length - 7} older`}</button
+							>
+						</p>
+					{/if}
 				{:else}
 					<div class="hc-empty">
 						<strong>None kept on the house</strong>

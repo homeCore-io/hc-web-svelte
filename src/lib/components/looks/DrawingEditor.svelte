@@ -208,35 +208,48 @@ small { color: var(--ink-muted); }`;
 </script>
 
 <div class="maker">
-	<div class="bar">
-		<button class="plain" onclick={cancel}>‹ Back to the look</button>
-		<input class="name" aria-label="The drawing's name" bind:value={m.name} maxlength="60" />
-		<span class="quiet"
+	<div class="hc-panel hc-panel-body bar">
+		<button class="hc-btn quiet small" onclick={cancel}>‹ Back to the look</button>
+		<input
+			class="hc-input name"
+			aria-label="The drawing's name"
+			bind:value={m.name}
+			maxlength="60"
+		/>
+		<span class="hc-small"
 			>for {m.family}, started from {m.from === 'lit' ? 'Lit’s' : 'Classic’s'} drawing</span
 		>
-		{#if useCode}<span class="has-code">Has code · admin</span>{/if}
+		{#if useCode}<span class="hc-state tag info">Has code · admin</span>{/if}
 		<span class="grow"></span>
-		<button class="primary" onclick={done}>Use in {look.name}</button>
+		<button class="hc-btn go" onclick={done}>Use in {look.name}</button>
 	</div>
 
 	<div class="split">
 		<div class="choices">
-			<div class="tabs" role="tablist">
-				<button role="tab" aria-selected={tab === 'parts'} onclick={() => (tab = 'parts')}
-					>Parts</button
+			<div class="hc-tabs" role="tablist">
+				<button
+					class="hc-tab"
+					class:on={tab === 'parts'}
+					role="tab"
+					aria-selected={tab === 'parts'}
+					onclick={() => (tab = 'parts')}>Parts</button
 				>
-				<button role="tab" aria-selected={tab === 'code'} onclick={() => (tab = 'code')}
-					>Code</button
+				<button
+					class="hc-tab"
+					class:on={tab === 'code'}
+					role="tab"
+					aria-selected={tab === 'code'}
+					onclick={() => (tab = 'code')}>Code</button
 				>
 			</div>
-			<div class="panel">
+			<div class="hc-panel hc-panel-body panel">
 				{#if tab === 'parts'}
-					{#if useCode}<p class="quiet">
+					{#if useCode}<p class="hc-small quiet">
 							Drawn with code now; parts are used again if code is turned off.
 						</p>{/if}
 					<fieldset>
-						<legend>Shape</legend>
-						<div class="seg">
+						<legend class="hc-label">Shape</legend>
+						<div class="hc-seg">
 							{#each SHAPES as [id, name] (id)}<button
 									aria-pressed={m.parts.shape === id}
 									onclick={() => set('shape', id)}>{name}</button
@@ -244,8 +257,8 @@ small { color: var(--ink-muted); }`;
 						</div>
 					</fieldset>
 					<fieldset>
-						<legend>Fill</legend>
-						<div class="seg">
+						<legend class="hc-label">Fill</legend>
+						<div class="hc-seg">
 							{#each FILLS as [id, name] (id)}<button
 									aria-pressed={m.parts.fill === id}
 									onclick={() => set('fill', id)}>{name}</button
@@ -253,8 +266,8 @@ small { color: var(--ink-muted); }`;
 						</div>
 					</fieldset>
 					<fieldset>
-						<legend>Shows</legend>
-						<div class="seg wrap">
+						<legend class="hc-label">Shows</legend>
+						<div class="hc-seg">
 							{#each SHOWS as [id, name] (id)}
 								<button
 									aria-pressed={m.parts.shows[id]}
@@ -265,8 +278,8 @@ small { color: var(--ink-muted); }`;
 						</div>
 					</fieldset>
 					<fieldset>
-						<legend>A tap</legend>
-						<div class="seg">
+						<legend class="hc-label">A tap</legend>
+						<div class="hc-seg">
 							{#each TAPS as [id, name] (id)}<button
 									aria-pressed={m.parts.tap === id}
 									onclick={() => set('tap', id)}>{name}</button
@@ -275,30 +288,30 @@ small { color: var(--ink-muted); }`;
 					</fieldset>
 					<!-- 14 §7, L4: how small and large it can be placed on a page. -->
 					<fieldset class="sizes">
-						<legend>Its size on a page</legend>
+						<legend class="hc-label">Its size on a page</legend>
 						{#each [['min', 'Smallest'], ['max', 'Largest']] as const as [end, name] (end)}
 							{@const at = sizeAt(end)}
 							<div class="size-row">
 								<span>{name}</span>
-								<button
-									class="step"
-									aria-label={`${name}: smaller`}
-									disabled={end === 'min' ? at === 0 : at <= sizeAt('min')}
-									onclick={() => stepSize(end, -1)}>−</button
-								>
-								<span class="cells">{DRAWING_SIZES[at]![0]} × {DRAWING_SIZES[at]![1]}</span>
-								<button
-									class="step"
-									aria-label={`${name}: larger`}
-									disabled={end === 'max' ? at === DRAWING_SIZES.length - 1 : at >= sizeAt('max')}
-									onclick={() => stepSize(end, 1)}>+</button
-								>
+								<span class="hc-stepper">
+									<button
+										aria-label={`${name}: smaller`}
+										disabled={end === 'min' ? at === 0 : at <= sizeAt('min')}
+										onclick={() => stepSize(end, -1)}>−</button
+									>
+									<span>{DRAWING_SIZES[at]![0]} × {DRAWING_SIZES[at]![1]}</span>
+									<button
+										aria-label={`${name}: larger`}
+										disabled={end === 'max' ? at === DRAWING_SIZES.length - 1 : at >= sizeAt('max')}
+										onclick={() => stepSize(end, 1)}>+</button
+									>
+								</span>
 							</div>
 						{/each}
 					</fieldset>
 					<fieldset>
-						<legend>When on</legend>
-						<div class="seg">
+						<legend class="hc-label">When on</legend>
+						<div class="hc-seg">
 							{#each INKS as [id, name] (id)}<button
 									aria-pressed={m.parts.onInk === id}
 									onclick={() => set('onInk', id)}>{name}</button
@@ -307,8 +320,8 @@ small { color: var(--ink-muted); }`;
 					</fieldset>
 
 					<div class="exprs">
-						<span class="label">Expressions</span>
-						<p class="quiet">
+						<span class="hc-eyebrow">Expressions</span>
+						<p class="hc-small quiet">
 							Any of these can follow the thing. A small language made for this, reading only:
 							{Object.keys(THING_NAMES).join(', ')}.
 						</p>
@@ -317,7 +330,7 @@ small { color: var(--ink-muted); }`;
 							<div class="expr">
 								<span class="expr-top"
 									><span>{x.label}</span><button
-										class="fx"
+										class="hc-btn small fx"
 										aria-pressed={src !== undefined}
 										onclick={() => toggleExpr(x.key, x.example)}
 										>ƒ {src !== undefined ? 'expression' : 'fixed'}</button
@@ -325,35 +338,36 @@ small { color: var(--ink-muted); }`;
 								>
 								{#if src !== undefined}
 									<input
-										class="code-line"
+										class="hc-input code-line"
 										class:bad={!!errorOf(src)}
 										spellcheck="false"
 										aria-label={`${x.label} expression`}
 										value={src}
 										oninput={(e) => (m.expr = { ...m.expr, [x.key]: e.currentTarget.value })}
 									/>
-									{#if errorOf(src)}<span class="error">{errorOf(src)}</span>
-									{:else if first}<span class="quiet small">For {first.name}: {valueOf(src)}</span
+									{#if errorOf(src)}<span class="hc-small error">{errorOf(src)}</span>
+									{:else if first}<span class="hc-small">For {first.name}: {valueOf(src)}</span
 										>{/if}
 								{:else}
-									<span class="quiet small">{x.plain}</span>
+									<span class="hc-small">{x.plain}</span>
 								{/if}
 							</div>
 						{/each}
 					</div>
 				{:else}
 					{#if !mayCode}
-						<div class="locked">
-							<b>Code is for admins</b>
-							<span
-								>Code runs in the browser of everyone who sees this look, signed in as them. Parts,
-								expressions and CSS are yours to use; an admin can add code.</span
+						<div class="hc-notice locked">
+							<span class="hc-notice-text"
+								><b>Code is for admins.</b>
+								Code runs in the browser of everyone who sees this look, signed in as them. Parts, expressions
+								and CSS are yours to use; an admin can add code.</span
 							>
 						</div>
 					{/if}
 					<label class="check" class:off={!mayCode}
 						><input
 							type="checkbox"
+							class="hc-switch"
 							checked={useCode}
 							onchange={(e) => {
 								useCode = e.currentTarget.checked;
@@ -363,27 +377,34 @@ small { color: var(--ink-muted); }`;
 							disabled={!mayCode && !codeLocked}
 						/> Draw it with code instead of its parts</label
 					>
-					<label class="field"
+					<label class="hc-field"
 						><span
 							>JavaScript: the body of <code>draw(thing)</code>, returning HTML.
 							<span class="quiet small"
 								>It runs apart from the page, and is stopped after 300 ms.</span
 							></span
 						>
-						<textarea rows="12" spellcheck="false" bind:value={code} disabled={!mayCode}></textarea>
+						<textarea
+							class="hc-input code"
+							rows="12"
+							spellcheck="false"
+							bind:value={code}
+							disabled={!mayCode}></textarea>
 					</label>
-					<label class="field"
-						><span
-							>CSS <span class="quiet small">(anyone; url() and @import are taken out)</span></span
+					<label class="hc-field"
+						><span>CSS <span class="hc-small">(anyone; url() and @import are taken out)</span></span
 						>
 						<textarea
+							class="hc-input code"
 							rows="8"
 							spellcheck="false"
 							value={m.css ?? ''}
 							oninput={(e) => (m.css = e.currentTarget.value || undefined)}></textarea>
 					</label>
-					{#if codeError}<p class="error box" role="alert">draw(): {codeError}</p>{/if}
-					<p class="quiet">
+					{#if codeError}<p class="hc-notice bad error-box" role="alert">
+							draw(): {codeError}
+						</p>{/if}
+					<p class="hc-small quiet">
 						If it throws or takes too long, the card is drawn as Classic draws it, and this says
 						why.
 					</p>
@@ -392,19 +413,19 @@ small { color: var(--ink-muted); }`;
 		</div>
 
 		<div class="preview-side">
-			<span class="label">On this house's own {m.family}</span>
+			<span class="hc-eyebrow">On this house's own {m.family}</span>
 			<div class="preview">
 				{#each samples as c (c.ref)}
 					<div class="sample"><DrawingSample look={shown} card={c} /></div>
 				{:else}
-					<p class="quiet">The house has none of these to draw yet.</p>
+					<p class="hc-small quiet">The house has none of these to draw yet.</p>
 				{/each}
 			</div>
-			<p class="quiet">
+			<p class="hc-small quiet">
 				Not responding, turning on, and needing someone are drawn for it, whatever the drawing.
 			</p>
 			{#if samples[0]}
-				<span class="label">At each size it can be placed</span>
+				<span class="hc-eyebrow">At each size it can be placed</span>
 				<div class="at-sizes">
 					{#each inRange as [w, h] (`${w}x${h}`)}
 						<figure>
@@ -428,17 +449,13 @@ small { color: var(--ink-muted); }`;
 	.maker {
 		display: flex;
 		flex-direction: column;
-		gap: 14px;
+		gap: var(--space-4);
 	}
 	.bar {
 		display: flex;
 		align-items: center;
 		flex-wrap: wrap;
-		gap: 10px;
-		padding: 10px 12px;
-		border-radius: 14px;
-		background: var(--surface);
-		border: 1px solid var(--line);
+		gap: var(--space-3);
 	}
 	.name {
 		width: 200px;
@@ -447,18 +464,10 @@ small { color: var(--ink-muted); }`;
 	.grow {
 		flex: 1;
 	}
-	.has-code {
-		padding: 3px 10px;
-		border-radius: 999px;
-		font-size: 12px;
-		font-weight: 700;
-		background: var(--surface-2);
-		border: 1px solid var(--line);
-	}
 	.split {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 20px;
+		gap: var(--space-5);
 		align-items: flex-start;
 	}
 	.choices {
@@ -467,39 +476,41 @@ small { color: var(--ink-muted); }`;
 		min-width: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
+		gap: var(--space-3);
+	}
+	.panel {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-4);
+	}
+	fieldset {
+		border: none;
+		margin: 0;
+		padding: 0;
+	}
+	legend {
+		margin-bottom: var(--space-2);
 	}
 	.size-row {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--space-2);
+		margin-bottom: var(--space-2);
 	}
 	.size-row > span:first-child {
 		width: 72px;
-	}
-	.step {
-		width: 32px;
-		height: 32px;
-		border-radius: 999px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-	}
-	.cells {
-		width: 56px;
-		text-align: center;
-		font-variant-numeric: tabular-nums;
+		font-size: var(--text-body);
 	}
 	.at-sizes {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: flex-end;
-		gap: 14px;
+		gap: var(--space-4);
 	}
 	.at-sizes figure {
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
+		gap: var(--space-1);
 		margin: 0;
 	}
 	/* Its place's size, outlined; the drawing fills it, as on a page (14 §7). */
@@ -519,7 +530,7 @@ small { color: var(--ink-muted); }`;
 	}
 	.at-sizes figcaption {
 		color: var(--ink-muted);
-		font-size: 12px;
+		font-size: var(--text-small);
 		font-variant-numeric: tabular-nums;
 	}
 	.preview-side {
@@ -527,199 +538,69 @@ small { color: var(--ink-muted); }`;
 		min-width: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: var(--space-2);
 	}
 	.preview {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-		gap: 12px;
-		padding: 16px;
-		border-radius: 22px;
+		gap: var(--space-3);
+		padding: var(--space-4);
+		border-radius: var(--r-l);
 		border: 1px solid var(--line);
 		background: var(--bg);
 	}
 	.sample {
 		min-width: 0;
 	}
-	.label {
-		font-size: 12px;
-		font-weight: 700;
-		letter-spacing: 0.12em;
-		text-transform: uppercase;
-		color: var(--ink-muted);
-	}
-	.tabs {
-		display: flex;
-		gap: 6px;
-	}
-	.tabs button,
-	.seg button,
-	.fx {
-		padding: 6px 12px;
-		border-radius: 999px;
-		border: 1px solid var(--line);
-		background: var(--surface);
-		color: var(--ink);
-		font-size: var(--text-note);
-		font-weight: 600;
-	}
-	.tabs button[aria-selected='true'],
-	.seg button[aria-pressed='true'],
-	.fx[aria-pressed='true'] {
-		border-color: var(--accent);
-		background: var(--lit-bg);
-		color: var(--lit-ink);
-	}
-	.fx {
-		padding: 2px 8px;
-		font-family: var(--font-num);
-		font-size: 12px;
-	}
-	.panel {
-		display: flex;
-		flex-direction: column;
-		gap: 14px;
-		padding: 16px;
-		border-radius: 18px;
-		background: var(--surface);
-		border: 1px solid var(--line);
-	}
-	fieldset {
-		border: none;
-		margin: 0;
-		padding: 0;
-	}
-	legend {
-		font-size: 14px;
-		margin-bottom: 6px;
-	}
-	.seg {
-		display: flex;
-		gap: 6px;
-	}
-	.seg.wrap {
-		flex-wrap: wrap;
-	}
 	.exprs,
-	.expr,
-	.field {
+	.expr {
 		display: flex;
 		flex-direction: column;
-		gap: 6px;
+		gap: var(--space-2);
 	}
 	.exprs {
-		padding-top: 10px;
+		padding-top: var(--space-3);
 		border-top: 1px solid var(--line);
 	}
 	.expr-top {
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
-		font-size: 14px;
+		font-size: var(--text-body);
 	}
+	.fx,
 	.code-line,
-	textarea {
+	.code,
+	.error-box {
 		font-family: var(--font-num);
-		font-size: 12.5px;
 	}
-	textarea {
-		padding: 10px;
-		border-radius: 10px;
-		border: 1px solid var(--line);
-		background: var(--bg);
-		color: var(--ink);
+	.code {
+		height: auto;
+		padding: var(--space-3);
+		font-size: var(--text-small);
 		resize: vertical;
 	}
-	.bad {
+	.code-line.bad {
 		border-color: var(--alert-line);
 	}
 	.error {
-		font-size: 12.5px;
 		color: var(--alert);
-	}
-	.error.box {
-		margin: 0;
-		padding: 8px 12px;
-		border-radius: 10px;
-		background: var(--alert-bg);
-		border: 1px solid var(--alert-line);
-		font-family: var(--font-num);
-	}
-	.locked {
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
-		padding: 12px;
-		border-radius: 12px;
-		background: var(--surface-2);
-		font-size: var(--text-note);
 	}
 	.check {
 		display: flex;
-		gap: 10px;
+		gap: var(--space-3);
 		align-items: center;
-		font-size: 14px;
+		font-size: var(--text-body);
 	}
 	.off {
 		opacity: 0.5;
 	}
 	.quiet {
 		margin: 0;
-		font-size: var(--text-note);
-		color: var(--ink-muted);
-	}
-	.small {
-		font-size: 12px;
 	}
 
 	/* On a phone, the preview is above, and the choices scroll under it (13 §11). */
 	@media (max-width: 899px) {
-		.size-row {
-			display: flex;
-			align-items: center;
-			gap: 8px;
-		}
-		.size-row > span:first-child {
-			width: 72px;
-		}
-		.step {
-			width: 32px;
-			height: 32px;
-			border-radius: 999px;
-			border: 1px solid var(--line);
-			background: var(--surface);
-			color: var(--ink);
-		}
-		.cells {
-			width: 56px;
-			text-align: center;
-			font-variant-numeric: tabular-nums;
-		}
-		.at-sizes {
-			display: flex;
-			flex-wrap: wrap;
-			align-items: flex-end;
-			gap: 14px;
-		}
-		.at-sizes figure {
-			display: flex;
-			flex-direction: column;
-			gap: 4px;
-			margin: 0;
-		}
-		.cellbox {
-			display: grid;
-			overflow: hidden;
-		}
-		.cellbox > :global(*) {
-			min-width: 0;
-			min-height: 0;
-		}
-		.at-sizes figcaption {
-			color: var(--ink-muted);
-			font-size: 12px;
-			font-variant-numeric: tabular-nums;
-		}
 		.preview-side {
 			order: -1;
 			position: sticky;
@@ -727,7 +608,7 @@ small { color: var(--ink-muted); }`;
 			z-index: 2;
 			max-height: 42dvh;
 			overflow: auto;
-			padding-bottom: 6px;
+			padding-bottom: var(--space-2);
 			background: var(--bg);
 		}
 		.choices {

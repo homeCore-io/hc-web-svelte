@@ -29,7 +29,7 @@
 </script>
 
 {#if !personal.loaded || !household.loaded}
-	<p class="quiet">Loading…</p>
+	<p class="quiet">Loading</p>
 {:else if !mine}
 	<p class="quiet">This look isn't one of your own. <a href="/me">Back to Me</a></p>
 {:else}

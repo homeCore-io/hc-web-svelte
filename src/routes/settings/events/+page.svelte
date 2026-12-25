@@ -7,6 +7,8 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import Cpu from '@lucide/svelte/icons/cpu';
+	import ArrowUp from '@lucide/svelte/icons/arrow-up';
+	import ArrowDown from '@lucide/svelte/icons/arrow-down';
 	import Workflow from '@lucide/svelte/icons/workflow';
 	import Send from '@lucide/svelte/icons/send';
 	import Timer from '@lucide/svelte/icons/timer';
@@ -300,10 +302,32 @@
 									<span class="hc-item-icon" aria-hidden="true"
 										>{#if Icon}<Icon size={16} strokeWidth={1.9} />{/if}</span
 									>
-									<span class="words"
-										>{#each r.words as w, j (j)}{#if w.strong}<strong>{w.t}</strong
-												>{:else}{w.t}{/if}{/each}</span
-									>
+									{#if r.readings?.length && (r.count ?? 1) <= 1}
+										<span class="words read">
+											<strong>{r.words[0]?.t}</strong>
+											{#each r.readings as x, j (j)}
+												<span class="reading"
+													>{#if x.label}<span class="hc-small">{x.label}</span>{/if}<span
+														class="val">{x.value}</span
+													>{#if x.dir === 'up'}<ArrowUp
+															size={13}
+															strokeWidth={2.2}
+															aria-label="up"
+														/>{:else if x.dir === 'down'}<ArrowDown
+															size={13}
+															strokeWidth={2.2}
+															aria-label="down"
+														/>{/if}</span
+												>
+											{/each}
+											{#if r.by}<span class="hc-small">{r.by}</span>{/if}
+										</span>
+									{:else}
+										<span class="words"
+											>{#each r.words as w, j (j)}{#if w.strong}<strong>{w.t}</strong
+													>{:else}{w.t}{/if}{/each}</span
+										>
+									{/if}
 									{#if r.room}<span class="hc-small room">{r.room}</span>{/if}
 								{/snippet}
 								{#if r.href}
@@ -413,6 +437,26 @@
 		font-size: var(--text-body);
 		line-height: 20px;
 		overflow-wrap: anywhere;
+	}
+	.words.read {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: var(--space-1) var(--space-4);
+	}
+	.reading {
+		display: inline-flex;
+		align-items: baseline;
+		gap: 6px;
+		color: var(--ink-muted);
+	}
+	.reading .val {
+		color: var(--ink);
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
+	}
+	.reading :global(svg) {
+		align-self: center;
 	}
 	.room {
 		flex: none;

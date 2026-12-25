@@ -134,7 +134,7 @@
 			<h2>Photo</h2>
 			<div class="btns">
 				<button type="button" class="hc-btn go" onclick={() => (choosingPhoto = true)}
-					>{photo ? 'Choose another photo…' : 'Choose a photo…'}</button
+					>{photo ? 'Choose another photo' : 'Choose a photo'}</button
 				>
 				{#if photo}<button type="button" class="hc-btn quiet" onclick={() => setPhoto(undefined)}
 						>No photo</button

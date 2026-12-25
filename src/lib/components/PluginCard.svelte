@@ -40,7 +40,7 @@
 				>{failed ||
 					(pluginUis.loaded
 						? `${parts ? pluginLabel(parts.pluginId) : 'Its plugin'} isn’t running, or no longer has this card.`
-						: 'Loading…')}</span
+						: 'Loading')}</span
 			>
 		</div>
 	{/if}

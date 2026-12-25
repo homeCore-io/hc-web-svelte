@@ -10,6 +10,7 @@
 	import { session } from '#lib/me.svelte.js';
 	import { wide } from '#lib/wide.svelte.js';
 	import { compareVersions } from '#lib/plugins.js';
+	import Puzzle from '@lucide/svelte/icons/puzzle';
 	import { extensions, type Extension } from '#lib/extensions.svelte.js';
 	import ExtensionPreview from './ExtensionPreview.svelte';
 
@@ -50,9 +51,13 @@
 	);
 	const shown = $derived(list?.filter((x) => cat === 'All' || catOf(x) === cat) ?? []);
 	let chosenId = $state<string | null>(null);
-	const chosen = $derived(
-		list?.find((x) => x.id === chosenId) ?? (wide.current ? shown[0] : undefined)
-	);
+	const chosen = $derived(list?.find((x) => x.id === chosenId));
+	/** The newest version an extension has, for its card. */
+	const newest = (x: { versions: { version: string }[] }) =>
+		x.versions
+			.map((v) => v.version)
+			.sort(compareVersions)
+			.pop();
 	const versions = $derived(
 		chosen
 			? chosen.versions
@@ -173,7 +178,38 @@
 				{/each}
 			</div>
 		{/if}
-		<div class="split" class:one={!wide.current}>
+		{#if !chosen}
+			<!-- Nothing chosen: the catalog as cards. Choosing one opens it beside the list. -->
+			<ul class="grid">
+				{#each shown as x (x.id)}
+					{@const mine = have(x.id)}
+					<li>
+						<button type="button" class="hc-panel tile" onclick={() => (chosenId = x.id)}>
+							<span class="top">
+								<span class="hc-item-icon" aria-hidden="true"><Puzzle size={16} /></span>
+								<strong>{x.name}</strong>
+							</span>
+							<span class="hc-small line">{x.description || catOf(x)}</span>
+							<span class="foot">
+								<span class="hc-small hc-num">{newest(x) ?? ''}</span>
+								<span class="hc-small">{catOf(x)}</span>
+								<span class="grow"></span>
+								{#if mine}<span class="hc-state tag good">Installed</span>{:else if x.needs}<span
+										class="hc-state tag">Needs app v{x.needs}</span
+									>{:else}<span class="hc-btn small go">Install</span>{/if}
+							</span>
+						</button>
+					</li>
+				{/each}
+			</ul>
+		{:else}
+			<p class="backrow">
+				<button type="button" class="hc-btn small quiet" onclick={() => (chosenId = null)}
+					>All extensions</button
+				>
+			</p>
+		{/if}
+		<div class="split" class:one={!wide.current} hidden={!chosen}>
 			{#if wide.current || !chosen}
 				<ul class="hc-panel hc-list list">
 					{#each shown as x (x.id)}
@@ -307,6 +343,64 @@
 	.cats,
 	.note {
 		margin-bottom: var(--space-3);
+	}
+	.grid {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+		gap: var(--space-4);
+	}
+	.tile {
+		width: 100%;
+		height: 100%;
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
+		padding: var(--space-4);
+		color: var(--ink);
+		font: inherit;
+		text-align: left;
+		cursor: pointer;
+	}
+	.tile:hover {
+		border-color: var(--line-strong);
+	}
+	.tile:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+	}
+	.tile .top {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		min-width: 0;
+		font-size: var(--text-row);
+	}
+	.tile .line {
+		flex: 1;
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
+	}
+	.tile .foot {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: var(--space-2) var(--space-3);
+		margin-top: var(--space-1);
+	}
+	.tile .grow {
+		flex: 1;
+	}
+	.backrow {
+		margin: 0;
+	}
+	.split[hidden] {
+		display: none;
 	}
 	.split {
 		display: grid;

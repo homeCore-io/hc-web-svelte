@@ -105,7 +105,7 @@ export const SETTINGS: SettingsItem[] = [
 		slug: 'look',
 		label: 'Look',
 		group: 'house',
-		words: 'theme phone bar palette colour',
+		words: 'theme phone bar palette color colour',
 		detail: 'The house’s theme and phone bar'
 	},
 

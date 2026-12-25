@@ -76,7 +76,7 @@
 {#if desk}
 	{#if ConsoleHome}<ConsoleHome />{/if}
 {:else if !devices.loaded}
-	<p class="quiet">Loading the house…</p>
+	<p class="quiet">Loading the house</p>
 {:else}
 	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 	<div class="home" class:field onclickcapture={openOver}>

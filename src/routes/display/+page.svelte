@@ -59,7 +59,7 @@
 			/>
 		</label>
 		{#if error !== null}<p class="error" role="alert">{error}</p>{/if}
-		<button type="submit" disabled={busy}>{busy ? 'Checking…' : 'Make this a display'}</button>
+		<button type="submit" disabled={busy}>{busy ? 'Checking' : 'Make this a display'}</button>
 		{#if session.me !== null && !session.isDisplay}
 			<a href="/">Back to homeCore</a>
 		{:else}

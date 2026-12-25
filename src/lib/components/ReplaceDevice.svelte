@@ -41,7 +41,7 @@
 	<label>
 		<span>Instead of the removed device <code>{removed}</code></span>
 		<select bind:value={to}>
-			<option value="" disabled>Choose a device…</option>
+			<option value="" disabled>Choose a device</option>
 			{#each groups as g (g.room)}
 				<optgroup label={g.room}>
 					{#each g.devices as d (d.device_id)}<option value={d.device_id}>{displayName(d)}</option

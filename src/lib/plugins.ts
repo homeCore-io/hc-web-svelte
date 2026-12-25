@@ -470,9 +470,9 @@ export const paramDefaults = (a: PluginAction): Record<string, unknown> =>
 
 /** The verb on an action's button. */
 export function buttonOf(a: PluginAction): string {
-	if (/^(remove|delete|forget|unpair|reset)/i.test(a.id)) return 'Remove…';
-	if (a.danger) return a.stream || Object.keys(a.params ?? {}).length ? 'Start…' : 'Run…';
-	if (Object.keys(a.params ?? {}).length || a.stream) return a.stream ? 'Start…' : 'Run…';
+	if (/^(remove|delete|forget|unpair|reset)/i.test(a.id)) return 'Remove';
+	if (a.danger) return a.stream || Object.keys(a.params ?? {}).length ? 'Start' : 'Run';
+	if (Object.keys(a.params ?? {}).length || a.stream) return a.stream ? 'Start' : 'Run';
 	return 'Run';
 }
 

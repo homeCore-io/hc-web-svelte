@@ -71,8 +71,8 @@ it('names the first step that can’t be sent as it is', () => {
 			actions: [
 				{
 					id: 'play_favorite',
-					label: 'Play a favourite',
-					params: [{ name: 'favorite', label: 'Favourite', kind: 'enum', required: true }]
+					label: 'Play a favorite',
+					params: [{ name: 'favorite', label: 'Favorite', kind: 'enum', required: true }]
 				}
 			]
 		}
@@ -80,7 +80,7 @@ it('names the first step that can’t be sent as it is', () => {
 	const name = (d: CoreDevice) => d.name;
 	const of = (id: string) => (id === 'sp' ? speaker : undefined);
 	expect(unfinished({ sp: { actions: [{ action: 'play_favorite' }] } }, of, name)).toBe(
-		'Bathroom, step 1: choose its Favourite'
+		'Bathroom, step 1: choose its Favorite'
 	);
 	expect(unfinished({ sp: { actions: [undefined] } }, of, name)).toBe(
 		'Bathroom, step 1: choose what it does'
@@ -218,7 +218,7 @@ it('won’t keep an entry that sets nothing', () => {
 it('says a colour by its name', () => {
 	const d = colourLight('xy');
 	expect(describeState(stateNow(d), settingsOf(d, Infinity))).toBe('on · 60 % · red');
-	expect(describeState({ color_xy: { x: 0.1, y: 0.5 } }, settingsOf(d, Infinity))).toBe('a colour');
+	expect(describeState({ color_xy: { x: 0.1, y: 0.5 } }, settingsOf(d, Infinity))).toBe('a color');
 });
 
 it('lets a colour and a colour temperature replace each other', () => {

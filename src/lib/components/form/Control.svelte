@@ -7,7 +7,6 @@
 	import { untrack } from 'svelte';
 	import X from '@lucide/svelte/icons/x';
 	import Plus from '@lucide/svelte/icons/plus';
-	import Toggle from '../Toggle.svelte';
 	import Icon, { type Name } from '../Icon.svelte';
 	import Self from './Control.svelte';
 	import SensorField from './SensorField.svelte';
@@ -201,7 +200,16 @@
 </script>
 
 {#if field.kind === 'toggle'}
-	<Toggle on={!!(value ?? field.default)} {label} {disabled} onchange={(on) => onchange(on)} />
+	<input
+		type="checkbox"
+		role="switch"
+		class="hc-switch"
+		{id}
+		aria-label={label}
+		checked={!!(value ?? field.default)}
+		{disabled}
+		onchange={(e) => onchange(e.currentTarget.checked)}
+	/>
 {:else if field.kind === 'sensor'}
 	<SensorField {field} {value} {label} {onchange} />
 {:else if field.kind === 'text' && field.render === 'picture'}
@@ -248,7 +256,7 @@
 		{/each}
 	</div>
 {:else if field.kind === 'enum' && (field.render === 'segmented' || field.render === 'pills' || field.render === 'radio')}
-	<div class="segmented" role="radiogroup" aria-label={label}>
+	<div class="hc-seg" role="radiogroup" aria-label={label}>
 		{#each field.options ?? [] as o (String(o.value))}
 			<button
 				type="button"
@@ -262,9 +270,10 @@
 {:else if fromHouse && field.allow_create && field.kind !== 'list' && field.kind !== 'table'}
 	<!-- A choice from the house that may also name something new: a room not made yet. -->
 	<input
+		class="hc-input"
 		{id}
 		{disabled}
-		class:invalid
+		class:bad={invalid}
 		list={`${id}-opts`}
 		placeholder={placeholder || 'Choose or type a new one'}
 		value={opts?.find((o) => same(o.value, value))?.label ??
@@ -289,14 +298,15 @@
 	</datalist>
 {:else if field.kind === 'enum' || (field.kind === 'select' && field.options && !field.allow_create) || (fromHouse && field.kind !== 'list' && field.kind !== 'table')}
 	<select
+		class="hc-select"
 		{id}
 		{disabled}
-		class:invalid
+		class:bad={invalid}
 		value={JSON.stringify(value ?? field.default ?? null)}
 		onchange={(e) => onchange(JSON.parse(e.currentTarget.value))}
 	>
 		{#if value === undefined && field.default === undefined}
-			<option value="null" disabled>Choose…</option>
+			<option value="null" disabled>Choose</option>
 		{:else if value !== undefined && !(opts ?? []).some((o) => same(o.value, value))}
 			<option value={JSON.stringify(value)}
 				>{entry(value)}{fromHouse ? ' (not in the house)' : ''}</option
@@ -310,15 +320,17 @@
 	{#if secretSet && !replacing && !typing}
 		<div class="secret">
 			<span class="dots">•••••••• set</span>
-			{#if !disabled}<button type="button" class="small" onclick={replace}>Replace</button>{/if}
+			{#if !disabled}<button type="button" class="hc-btn small" onclick={replace}>Replace</button
+				>{/if}
 		</div>
 	{:else}
 		<div class="secret">
 			<input
+				class="hc-input"
 				{id}
 				type="password"
 				autocomplete="new-password"
-				class:invalid
+				class:bad={invalid}
 				{disabled}
 				placeholder={secretSet ? 'The new one' : placeholder}
 				value={replacing && same(value, before) ? '' : text}
@@ -329,14 +341,14 @@
 				onblur={() => (typing = false)}
 			/>
 			{#if replacing}
-				<button type="button" class="small" onclick={keep}>Keep the old one</button>
+				<button type="button" class="hc-btn small" onclick={keep}>Keep the old one</button>
 			{/if}
 		</div>
 	{/if}
 {:else if field.kind === 'list'}
 	<div class="list">
 		{#each items as x, i (i)}
-			<span class="chip"
+			<span class="chip hc-num"
 				>{labelOf(x)}{#if !disabled}<button
 						type="button"
 						aria-label={`Remove ${entry(x)}`}
@@ -347,7 +359,7 @@
 		{/each}
 		{#if !disabled && opts}
 			<select
-				class="pick"
+				class="hc-select pick"
 				aria-label={`Add to ${label}`}
 				value=""
 				onchange={(e) => {
@@ -356,7 +368,7 @@
 					if (v !== '') onchange([...items, JSON.parse(v)]);
 				}}
 			>
-				<option value="">Add…</option>
+				<option value="">Add</option>
 				{#each opts.filter((o) => !items.some((x) => same(x, o.value))) as o (String(o.value))}
 					<option value={JSON.stringify(o.value)}>{o.label}</option>
 				{/each}
@@ -364,9 +376,10 @@
 		{:else if !disabled}
 			<div class="add">
 				<input
+					class="hc-input"
 					{id}
 					bind:value={adding}
-					class:invalid={addProblem !== null}
+					class:bad={addProblem !== null}
 					placeholder={field.placeholder ?? 'Add…'}
 					aria-label={`Add to ${label}`}
 					oninput={() => (addProblem = null)}
@@ -376,7 +389,7 @@
 						add();
 					}}
 				/>
-				<button type="button" class="small" disabled={adding.trim() === ''} onclick={add}
+				<button type="button" class="hc-btn small" disabled={adding.trim() === ''} onclick={add}
 					><Plus size={14} aria-hidden="true" />Add</button
 				>
 			</div>
@@ -390,6 +403,7 @@
 				<span class="mono name">{k}</span>
 				{#if opts}
 					<select
+						class="hc-select"
 						aria-label={`${k}, ${label}`}
 						value={JSON.stringify(x)}
 						{disabled}
@@ -404,6 +418,7 @@
 					</select>
 				{:else}
 					<input
+						class="hc-input"
 						aria-label={`${k}, ${label}`}
 						value={entry(x)}
 						{disabled}
@@ -412,7 +427,7 @@
 				{/if}
 				{#if !disabled}<button
 						type="button"
-						class="small remove"
+						class="hc-btn small icon quiet danger remove"
 						aria-label={`Remove ${k}`}
 						onclick={() => onchange(Object.fromEntries(pairs.filter(([n]) => n !== k)))}
 						><X size={14} aria-hidden="true" /></button
@@ -423,7 +438,7 @@
 			<div class="pair">
 				<input
 					{id}
-					class="mono name"
+					class="hc-input mono name"
 					bind:value={newName}
 					placeholder={field.placeholder ?? 'name'}
 					aria-label={`New name for ${label}`}
@@ -436,14 +451,17 @@
 					}}
 				/>
 				{#if opts}
-					<select bind:value={newValue} aria-label={`Its value`}>
+					<select class="hc-select" bind:value={newValue} aria-label={`Its value`}>
 						{#each opts as o (String(o.value))}<option value={o.value}>{o.label}</option>{/each}
 					</select>
 				{:else}
-					<input bind:value={newValue} aria-label="Its value" />
+					<input class="hc-input" bind:value={newValue} aria-label="Its value" />
 				{/if}
-				<button type="button" class="small" disabled={newName.trim() === ''} onclick={addPair}
-					><Plus size={14} aria-hidden="true" />Add</button
+				<button
+					type="button"
+					class="hc-btn small"
+					disabled={newName.trim() === ''}
+					onclick={addPair}><Plus size={14} aria-hidden="true" />Add</button
 				>
 			</div>
 			{#if mapProblem}<span class="problem" role="alert">{mapProblem}</span>{/if}
@@ -485,7 +503,7 @@
 					{#if !disabled}
 						<button
 							type="button"
-							class="small remove"
+							class="hc-btn small icon quiet danger remove"
 							onclick={() => onchange(rows.filter((_, j) => j !== i))}>Remove</button
 						>
 					{/if}
@@ -493,7 +511,7 @@
 			{/each}
 		{/each}
 		{#if !disabled}
-			<button type="button" class="small" onclick={() => onchange([...rows, newRow()])}
+			<button type="button" class="hc-btn small" onclick={() => onchange([...rows, newRow()])}
 				><Plus size={14} aria-hidden="true" />Add</button
 			>
 		{/if}
@@ -502,8 +520,8 @@
 	<!-- This app's own (G-c): a note's words, over several lines. -->
 	<textarea
 		{id}
-		class="multiline"
-		class:invalid
+		class="hc-input multiline"
+		class:bad={invalid}
 		{disabled}
 		{placeholder}
 		rows="4"
@@ -512,8 +530,9 @@
 {:else}
 	<div class="typed">
 		<input
+			class="hc-input"
 			{id}
-			class:invalid
+			class:bad={invalid}
 			class:mono={numeric(field.kind) ||
 				field.kind === 'host' ||
 				field.kind === 'url' ||
@@ -533,7 +552,8 @@
 			oninput={(e) => typed(e.currentTarget.value)}
 		/>
 		{#if field.unit}<span class="unit">{unitName(field.unit)}</span>{/if}
-		{#if value === undefined && field.default !== undefined}<span class="default">default</span
+		{#if value === undefined && field.default !== undefined}<span class="hc-state tag off"
+				>default</span
 			>{/if}
 	</div>
 {/if}
@@ -542,17 +562,18 @@
 	.multiline {
 		width: 100%;
 		box-sizing: border-box;
+		height: auto;
 		min-height: 96px;
-		padding: 10px 12px;
-		border: 1px solid var(--line-strong);
-		border-radius: var(--r-m);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
+		padding: var(--space-2) var(--space-3);
 		resize: vertical;
 	}
-	.multiline.invalid {
-		border-color: var(--state-bad);
+	.hc-input,
+	.hc-select {
+		box-sizing: border-box;
+		max-width: 100%;
+	}
+	:is(.hc-input, .hc-select):disabled {
+		opacity: 0.6;
 	}
 	.map {
 		display: flex;
@@ -573,47 +594,6 @@
 	.pair span.name {
 		overflow-wrap: anywhere;
 	}
-	input,
-	select {
-		height: var(--control);
-		box-sizing: border-box;
-		max-width: 100%;
-		padding: 0 var(--space-3);
-		border-radius: var(--r-m);
-		border: 1px solid var(--line-strong);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
-		font-size: var(--text-body);
-		outline: none;
-	}
-	select {
-		appearance: none;
-		padding-right: 30px;
-		background-image:
-			linear-gradient(45deg, transparent 50%, currentColor 50%),
-			linear-gradient(135deg, currentColor 50%, transparent 50%);
-		background-position:
-			calc(100% - 16px) 50%,
-			calc(100% - 11px) 50%;
-		background-size:
-			5px 5px,
-			5px 5px;
-		background-repeat: no-repeat;
-	}
-	input:focus-visible,
-	select:focus-visible {
-		outline: 2px solid var(--accent);
-		outline-offset: 1px;
-	}
-	input.invalid,
-	select.invalid {
-		border-color: var(--state-bad);
-	}
-	input:disabled,
-	select:disabled {
-		opacity: 0.6;
-	}
 	.mono {
 		font-family: var(--font-num);
 	}
@@ -628,12 +608,7 @@
 	.typed input {
 		flex: 0 1 auto;
 	}
-	.unit,
-	.default {
-		color: var(--ink-muted);
-		font-size: var(--text-note);
-	}
-	.default {
+	.unit {
 		padding: 2px 8px;
 		border-radius: var(--r-s);
 		background: var(--surface-2);
@@ -641,23 +616,6 @@
 	.dots {
 		font-family: var(--font-num);
 		color: var(--ink-muted);
-	}
-	.small {
-		display: inline-flex;
-		align-items: center;
-		gap: 4px;
-		height: var(--control-s);
-		padding: 0 var(--space-3);
-		border-radius: var(--r-m);
-		border: 1px solid var(--line-strong);
-		background: var(--surface);
-		color: var(--ink);
-		font: inherit;
-		font-weight: 600;
-		font-size: var(--text-note);
-	}
-	.small:disabled {
-		opacity: 0.5;
 	}
 	.choices {
 		display: flex;
@@ -734,31 +692,6 @@
 	}
 	.icons button[aria-checked='true'] {
 		border: 2px solid var(--accent);
-	}
-	.segmented {
-		display: inline-flex;
-		flex-wrap: wrap;
-		gap: 2px;
-		padding: 3px;
-		border-radius: var(--r-m);
-		border: 1px solid var(--line);
-		background: var(--surface-2);
-	}
-	.segmented button {
-		min-height: calc(var(--control-s) - 4px);
-		padding: 0 var(--space-3);
-		border: none;
-		border-radius: var(--r-s);
-		background: transparent;
-		color: var(--ink-2);
-		font: inherit;
-		font-size: var(--text-note);
-		font-weight: 600;
-	}
-	.segmented button[aria-checked='true'] {
-		background: var(--surface);
-		color: var(--ink);
-		box-shadow: 0 0 0 1px var(--line-strong);
 	}
 	.list {
 		display: flex;

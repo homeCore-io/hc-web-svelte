@@ -7,6 +7,8 @@
 	import ArrowUp from '@lucide/svelte/icons/arrow-up';
 	import ArrowDown from '@lucide/svelte/icons/arrow-down';
 	import X from '@lucide/svelte/icons/x';
+	import Zap from '@lucide/svelte/icons/zap';
+	import ListChecks from '@lucide/svelte/icons/list-checks';
 	import type { Phrase } from '#lib/ruleWords.js';
 	import Words from './Words.svelte';
 
@@ -14,6 +16,7 @@
 		words,
 		open = $bindable(false),
 		number,
+		kind,
 		off = false,
 		onremove,
 		onup,
@@ -24,6 +27,8 @@
 		words: Phrase;
 		open?: boolean;
 		number?: number;
+		/** A row with no number says what it is by an icon: a moment or a check. */
+		kind?: 'when' | 'check';
 		off?: boolean;
 		onremove?: () => void;
 		onup?: () => void;
@@ -36,7 +41,11 @@
 
 <div class="row" class:open class:off>
 	<div class="head">
-		{#if number !== undefined}<span class="n">{number}</span>{/if}
+		{#if number !== undefined}<span class="n">{number}</span>{:else if kind}<span
+				class="n"
+				aria-hidden="true"
+				>{#if kind === 'when'}<Zap size={12} />{:else}<ListChecks size={12} />{/if}</span
+			>{/if}
 		<button type="button" class="say" aria-expanded={open} onclick={() => (open = !open)}>
 			<Words {words} />{#if off}<em> (turned off)</em>{/if}
 		</button>

@@ -11,7 +11,14 @@ import { live } from '../live.svelte.js';
 export const HOST_API = 1;
 
 export interface UiSlot {
-	slot: 'plugin.page' | 'plugin.devices' | 'device.panel' | 'rule.step' | 'device.card' | 'dashboard.card' | string;
+	slot:
+		| 'plugin.page'
+		| 'plugin.devices'
+		| 'device.panel'
+		| 'rule.step'
+		| 'device.card'
+		| 'dashboard.card'
+		| string;
 	element: string;
 	device_types?: string[];
 	/** A dashboard card's name in "Add a card". */

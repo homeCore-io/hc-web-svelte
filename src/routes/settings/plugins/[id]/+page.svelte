@@ -391,7 +391,8 @@
 	let devicesFailed = $state(false);
 	// One with a page of its own and nothing to list (the Assistant) has no Devices tab.
 	// As everywhere a count of devices is shown: its scenes are run, not listed.
-	const listed = $derived(mine.filter((d) => kindOf(d) !== 'scene').length);
+	// With a device screen of its own, its hub is on Overview and not counted either.
+	const listed = $derived(mine.filter((d) => kindOf(d) !== 'scene' && !(devices_ && d.device_type === 'gateway')).length);
 	const noDevices = $derived(mine.length === 0 && !devices_ && !!page_);
 
 	// Just installed (Plugins › Add, `?new`): start where it needs you. One

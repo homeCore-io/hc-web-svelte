@@ -390,6 +390,8 @@
 	const devices_ = $derived(pluginUis.find(id, 'plugin.devices'));
 	let devicesFailed = $state(false);
 	// One with a page of its own and nothing to list (the Assistant) has no Devices tab.
+	// As everywhere a count of devices is shown: its scenes are run, not listed.
+	const listed = $derived(mine.filter((d) => kindOf(d) !== 'scene').length);
 	const noDevices = $derived(mine.length === 0 && !devices_ && !!page_);
 
 	// Just installed (Plugins › Add, `?new`): start where it needs you. One
@@ -611,7 +613,7 @@
 	const mayRead = $derived(session.isAdmin || session.can('plugins:read'));
 	const TABS = $derived<PageTab[]>([
 		{ id: 'overview', label: 'Overview' },
-		...(noDevices ? [] : [{ id: 'devices', label: 'Devices', count: mine.length }]),
+		...(noDevices ? [] : [{ id: 'devices', label: 'Devices', count: listed }]),
 		...(canWrite ? [{ id: 'settings', label: 'Settings' }] : []),
 		...(session.isAdmin ? [{ id: 'logs', label: 'Log' }] : []),
 		{ id: 'about', label: 'About' }

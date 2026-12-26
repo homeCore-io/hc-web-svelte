@@ -24,7 +24,7 @@
 	import type { PageTab, StateKind } from '#lib/components/PageHead.svelte';
 	import { displayName } from '#lib/devices.js';
 	import { ago, cap, kindOf } from '#lib/card.js';
-	import { kindLabel, knownPluginName, pluginLabel, rowOf } from '#lib/inventory.js';
+	import { kindLabel, knownPluginName, pluginLabel, rowOf, type Row } from '#lib/inventory.js';
 	import { rooms } from '#lib/rooms.svelte.js';
 	import {
 		LEVELS,
@@ -73,6 +73,8 @@
 	import PluginSettings from '#lib/components/plugins/PluginSettings.svelte';
 	import PublisherRefused from '#lib/components/plugins/PublisherRefused.svelte';
 	import PluginSlot from '#lib/pluginUi/PluginSlot.svelte';
+	import { defineListTools, type ListToolsEl } from '#lib/pluginUi/listTools.svelte.js';
+	import type { ListSpec } from '#lib/pluginUi/listView.js';
 	import { pluginUis } from '#lib/pluginUi/uis.svelte.js';
 	import { loadBrokerConnections } from '#lib/systemAdmin.js';
 	import {
@@ -90,6 +92,8 @@
 	const setTab = (t: string) => {
 		const u = new URL(page.url.href);
 		u.searchParams.delete('s');
+		// A list's search and chips are its own tab's.
+		for (const k of ['q', 'show', 'sort']) u.searchParams.delete(k);
 		if (t === 'overview') u.searchParams.delete('tab');
 		else u.searchParams.set('tab', t);
 		void goto(`${u.pathname}${u.search}`, { replace: true, reset: false });
@@ -278,11 +282,63 @@
 	/** "Light" → "Lights", "Switch" → "Switches", "Battery" → "Batteries". */
 	const manyOf = (w: string) =>
 		/(s|x|ch|sh)$/.test(w) ? `${w}es` : /[^aeiou]y$/.test(w) ? `${w.slice(0, -1)}ies` : `${w}s`;
-	// ---- its devices, as a table: scenes apart, since a bridge can bring dozens ----
-	let devQuery = $state('');
-	let devKind = $state('all');
-	const devRows = $derived(mine.map((d) => rowOf(d, rooms.list, clock.now)));
-	const sceneCount = $derived(devRows.filter((r) => r.scene).length);
+	// ---- its devices, as a table, for a plugin without a device screen of its
+	// own: scenes apart, since a bridge can bring dozens ----
+	defineListTools();
+	interface DevRow extends Row {
+		battery?: number;
+		signal?: string;
+		rssi?: number;
+		model?: string;
+		seenAt: number;
+	}
+	const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+	const devRows = $derived(
+		mine.map((d): DevRow => {
+			const a = d.attributes ?? {};
+			const signal = typeof a.signal === 'string' && a.signal !== 'unknown' ? a.signal : undefined;
+			return {
+				...rowOf(d, rooms.list, clock.now),
+				battery: num(a.battery_pct),
+				signal,
+				rssi: num(a.rssi),
+				model: [d.manufacturer, d.model].filter(Boolean).join(' ') || undefined,
+				seenAt: d.last_seen ? Date.parse(d.last_seen) || 0 : 0
+			};
+		})
+	);
+	const has = $derived({
+		battery: devRows.some((r) => r.battery !== undefined),
+		signal: devRows.some((r) => r.signal !== undefined || r.rssi !== undefined),
+		model: devRows.some((r) => r.model)
+	});
+	const SIGNAL_RANK: Record<string, number> = { good: 0, fair: 1, poor: 2 };
+	const devSpec = $derived.by((): ListSpec<DevRow> => {
+		const kinds: Record<string, (r: DevRow) => boolean> = {};
+		for (const r of devRows) kinds[r.kind] ??= (x) => x.kind === r.kind;
+		return {
+			text: (r) => [r.name, r.kindLabel, r.room?.name ?? 'no room', r.model],
+			all: (r) => !r.scene,
+			chips: {
+				...kinds,
+				offline: (r) => r.offline,
+				low: (r) => r.batteryLow
+			},
+			sorts: {
+				trouble: (r) => (r.offline ? 0 : r.warn && !r.batteryLow ? 1 : r.batteryLow ? 2 : 3),
+				name: (r) => r.name,
+				kind: (r) => r.kindLabel,
+				room: (r) => r.room?.name,
+				battery: (r) => r.battery,
+				// Strongest first: the words in their order, else the reading.
+				signal: (r) =>
+					r.signal ? SIGNAL_RANK[r.signal] : r.rssi !== undefined ? -r.rssi : undefined,
+				model: (r) => r.model,
+				heard: (r) => (r.seenAt ? -r.seenAt : undefined)
+			},
+			name: (r) => r.name
+		};
+	});
 	const devChips = $derived.by(() => {
 		const by = new Map<string, { label: string; count: number }>();
 		for (const r of devRows) {
@@ -292,17 +348,34 @@
 		}
 		const kinds = [...by].map(([k, c]) => ({ id: k, ...c }));
 		kinds.sort((a, b) => Number(a.id === 'scene') - Number(b.id === 'scene') || b.count - a.count);
-		return [{ id: 'all', label: 'All', count: devRows.length - sceneCount }, ...kinds];
+		return [
+			...kinds.map(({ id, label }) => ({ id, label })),
+			{ id: 'offline', label: 'Offline', bad: true },
+			{ id: 'low', label: 'Low battery', bad: true }
+		];
+	});
+	const devSorts = $derived([
+		{ id: 'trouble', label: 'Trouble first' },
+		{ id: 'name', label: 'Name' },
+		{ id: 'kind', label: 'Kind' },
+		{ id: 'room', label: 'Room' },
+		...(has.battery ? [{ id: 'battery', label: 'Battery' }] : []),
+		...(has.signal ? [{ id: 'signal', label: 'Signal' }] : []),
+		...(has.model ? [{ id: 'model', label: 'Model' }] : []),
+		{ id: 'heard', label: 'Last heard' }
+	]);
+	let tools = $state<ListToolsEl | undefined>(undefined);
+	let devChose = $state(0);
+	$effect(() => {
+		if (!tools) return;
+		tools.chips = devChips;
+		tools.sorts = devSorts;
+		// The list's own sort is known now: draw in it. (Not read here, or this would run again.)
+		untrack(() => devChose++);
 	});
 	const devShown = $derived.by(() => {
-		const q = devQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
-		return devRows.filter(
-			(r) =>
-				(devKind === 'all' ? !r.scene : r.kind === devKind) &&
-				q.every((w) =>
-					`${r.name} ${r.kindLabel} ${r.room?.name ?? 'no room'}`.toLowerCase().includes(w)
-				)
-		);
+		void devChose;
+		return tools?.view ? tools.view(devRows, devSpec).rows : devRows.filter((r) => !r.scene);
 	});
 	const running = $derived(plugin?.status === 'active' || plugin?.status === 'starting');
 	let opened = $state<string | null>(null);
@@ -312,6 +385,17 @@
 	const page_ = $derived(pluginUis.find(id, 'plugin.page'));
 	let pageFailed = $state(false);
 	const ownPanel = $derived(!!page_ && !pageFailed);
+	// Its own device screen, in place of the table: the list, and adding,
+	// pairing and removing, as only it knows them.
+	const devices_ = $derived(pluginUis.find(id, 'plugin.devices'));
+	let devicesFailed = $state(false);
+	// One with a page of its own and nothing to list (the Assistant) has no Devices tab.
+	// As everywhere a count of devices is shown: its scenes are run, not listed.
+	// With a device screen of its own, its hub is on Overview and not counted either.
+	const listed = $derived(
+		mine.filter((d) => kindOf(d) !== 'scene' && !(devices_ && d.device_type === 'gateway')).length
+	);
+	const noDevices = $derived(mine.length === 0 && !devices_ && !!page_);
 
 	// Just installed (Plugins › Add, `?new`): start where it needs you. One
 	// with its own page (a sign-in, say) opens on it; any other on its
@@ -532,7 +616,7 @@
 	const mayRead = $derived(session.isAdmin || session.can('plugins:read'));
 	const TABS = $derived<PageTab[]>([
 		{ id: 'overview', label: 'Overview' },
-		{ id: 'devices', label: 'Devices', count: mine.length },
+		...(noDevices ? [] : [{ id: 'devices', label: 'Devices', count: listed }]),
 		...(canWrite ? [{ id: 'settings', label: 'Settings' }] : []),
 		...(session.isAdmin ? [{ id: 'logs', label: 'Log' }] : []),
 		{ id: 'about', label: 'About' }
@@ -728,7 +812,14 @@
 				The last 300 lines are held here; older ones are in its log files.
 			</p>
 		{:else if shown === 'devices'}
-			{#if mine.length === 0}
+			{#if devices_ && !devicesFailed}
+				<PluginSlot
+					pluginId={id}
+					ui={devices_.ui}
+					slot={devices_.slot}
+					onfail={() => (devicesFailed = true)}
+				/>
+			{:else if mine.length === 0}
 				<section class="hc-panel">
 					<div class="hc-empty">
 						<strong>No devices</strong>
@@ -738,45 +829,32 @@
 					</div>
 				</section>
 			{:else}
-				<div class="hc-toolbar">
-					<input
-						class="hc-input find"
-						type="search"
-						placeholder="Name, kind or room"
-						aria-label="Find a device"
-						bind:value={devQuery}
-					/>
-					<div class="chips" role="group" aria-label="Kind">
-						{#each devChips as c (c.id)}
-							<button
-								type="button"
-								class="hc-chip"
-								class:on={devKind === c.id}
-								aria-pressed={devKind === c.id}
-								onclick={() => (devKind = c.id)}>{c.label} <span class="n">{c.count}</span></button
-							>
-						{/each}
-					</div>
-					{#if sceneCount && devKind !== 'scene'}
-						<button type="button" class="hc-chip hint" onclick={() => (devKind = 'scene')}
-							>{sceneCount === 1 ? '1 scene hidden' : `${sceneCount} scenes hidden`}</button
+				{#if devicesFailed}
+					<div class="hc-notice" role="status">
+						<span class="hc-notice-text"
+							>{name}’s own device screen didn’t load, so this is the general one.</span
 						>
-					{/if}
-				</div>
-				<section class="hc-panel">
-					{#if devShown.length === 0}
-						<div class="hc-empty">
-							<strong>Nothing matches</strong>
-							Try another name, or choose All.
-						</div>
-					{:else}
-						<table class="hc-data stacks" aria-label={`${name}’s devices`}>
+						<button type="button" class="hc-btn small" onclick={() => location.reload()}
+							>Reload</button
+						>
+					</div>
+				{/if}
+				<hc-list-tools bind:this={tools} placeholder="Find a device" onchange={() => devChose++}
+				></hc-list-tools>
+				{#if devShown.length}
+					<section class="hc-panel">
+						<table class="hc-data stacks sorts" aria-label={`${name}’s devices`}>
 							<thead>
-								<tr
-									><th scope="col">Name</th><th scope="col">Kind</th><th scope="col">Room</th><th
-										scope="col">Now</th
-									><th scope="col" class="end">Last heard</th></tr
-								>
+								<tr>
+									<th scope="col" data-sort="name">Name</th>
+									<th scope="col" data-sort="kind">Kind</th>
+									<th scope="col" data-sort="room">Room</th>
+									<th scope="col">Now</th>
+									{#if has.battery}<th scope="col" data-sort="battery">Battery</th>{/if}
+									{#if has.signal}<th scope="col" data-sort="signal">Signal</th>{/if}
+									{#if has.model}<th scope="col" data-sort="model">Model</th>{/if}
+									<th scope="col" class="end" data-sort="heard">Last heard</th>
+								</tr>
 							</thead>
 							<tbody>
 								{#each devShown as r (r.id)}
@@ -801,13 +879,28 @@
 												<span class="hc-state good">{r.now || 'Online'}</span>
 											{/if}
 										</td>
+										{#if has.battery}
+											<td data-label="Battery" class:low={r.batteryLow}
+												>{r.battery === undefined ? '' : `${Math.round(r.battery)}%`}</td
+											>
+										{/if}
+										{#if has.signal}
+											<td data-label="Signal" class:low={r.signal === 'poor'}
+												>{r.signal
+													? cap(r.signal)
+													: r.rssi !== undefined
+														? `${r.rssi} dBm`
+														: ''}</td
+											>
+										{/if}
+										{#if has.model}<td data-label="Model" class="muted">{r.model ?? ''}</td>{/if}
 										<td data-label="Last heard" class="muted end">{cap(r.seen)}</td>
 									</tr>
 								{/each}
 							</tbody>
 						</table>
-					{/if}
-				</section>
+					</section>
+				{/if}
 			{/if}
 		{:else if shown === 'about'}
 			<div class="cols">
@@ -1130,28 +1223,6 @@
 						</ul>
 					</section>
 				{/if}
-
-				{#if kinds.length}
-					<section class="hc-panel">
-						<div class="hc-panel-head">
-							<h2 class="hc-eyebrow">Its devices</h2>
-							<button type="button" class="hc-btn quiet small" onclick={() => setTab('devices')}
-								>See all {mine.length}</button
-							>
-						</div>
-						<ul class="hc-list">
-							{#each kinds as k (k.label)}
-								<li class="hc-item">
-									<span class="hc-item-body">{k.label}</span>
-									<span class="hc-small">{k.n}</span>
-									<span class={`hc-state ${k.off ? 'bad' : 'good'}`}
-										>{k.off ? `${k.off} offline` : 'All answering'}</span
-									>
-								</li>
-							{/each}
-						</ul>
-					</section>
-				{/if}
 			{/if}
 		{/if}
 	{/if}
@@ -1242,18 +1313,8 @@
 	}
 
 	/* Its devices: a table, found by name and kind. */
-	.find {
-		flex: 1 1 220px;
-		max-width: 320px;
-		min-width: 0;
-	}
-	.chips {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-2);
-	}
-	.hint {
-		color: var(--ink-muted);
+	.low {
+		color: var(--state-bad-ink);
 	}
 	.dev {
 		color: var(--ink);

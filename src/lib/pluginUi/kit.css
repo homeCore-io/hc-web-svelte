@@ -197,6 +197,27 @@ a {
 	color: var(--ink-muted);
 	padding: 6px 8px;
 }
+/* A heading that sorts the list (`data-sort`, with <hc-list-tools>). */
+.hc-table th[data-sort] {
+	cursor: pointer;
+	user-select: none;
+	-webkit-user-select: none;
+}
+.hc-table th[data-sort]:hover,
+.hc-table th[aria-sort='ascending'],
+.hc-table th[aria-sort='descending'] {
+	color: var(--ink);
+}
+.hc-table th[aria-sort='ascending']::after {
+	content: ' ↑';
+}
+.hc-table th[aria-sort='descending']::after {
+	content: ' ↓';
+}
+.hc-table th[data-sort]:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: -2px;
+}
 .hc-table td {
 	padding: 8px;
 	border-top: 1px solid var(--card-line);

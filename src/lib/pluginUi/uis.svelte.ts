@@ -3,6 +3,7 @@
  * go. Read once while the app is open, and again when a plugin starts,
  * stops or says something new about itself.
  */
+import { defineListTools } from './listTools.svelte.js';
 import { definePickers } from './pickers.svelte.js';
 import { live } from '../live.svelte.js';
 
@@ -10,7 +11,7 @@ import { live } from '../live.svelte.js';
 export const HOST_API = 1;
 
 export interface UiSlot {
-	slot: 'plugin.page' | 'device.panel' | 'rule.step' | 'device.card' | 'dashboard.card' | string;
+	slot: 'plugin.page' | 'plugin.devices' | 'device.panel' | 'rule.step' | 'device.card' | 'dashboard.card' | string;
 	element: string;
 	device_types?: string[];
 	/** A dashboard card's name in "Add a card". */
@@ -161,6 +162,7 @@ class PluginUis {
 			(x) =>
 				x.slot === slot &&
 				(slot === 'plugin.page' ||
+					slot === 'plugin.devices' ||
 					!x.device_types?.length ||
 					x.device_types.includes(deviceType ?? ''))
 		);
@@ -227,6 +229,7 @@ function importFor(pluginId: string, url: string): Promise<void> {
 	const run = async () => {
 		// The app's own elements first, so a plugin's screen finds them.
 		definePickers();
+		defineListTools();
 		const registry = window.customElements;
 		const define = registry.define.bind(registry);
 		registry.define = (name, ctor, options) => {

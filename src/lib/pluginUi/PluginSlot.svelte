@@ -50,7 +50,9 @@
 	// A plugin's page draws nothing until it has read its plugin: say so
 	// in the meantime, so the tab is never just empty. Cards stay silent.
 	let drawn = $state(false);
-	const waiting = $derived(slot.slot === 'plugin.page' && !drawn && !failed);
+	const waiting = $derived(
+		(slot.slot === 'plugin.page' || slot.slot === 'plugin.devices') && !drawn && !failed
+	);
 	$effect(() => {
 		drawn = false;
 		if (!el) return;

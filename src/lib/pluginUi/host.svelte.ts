@@ -45,7 +45,10 @@ export const deviceView = (d: CoreDevice): Device => ({
 	room: roomOf(d, rooms.list)?.name ?? null,
 	attributes: { ...d.attributes },
 	last_seen: d.last_seen ?? null,
-	sw_version: (d.sw_version as string | undefined) ?? null
+	sw_version: (d.sw_version as string | undefined) ?? null,
+	manufacturer: d.manufacturer ?? null,
+	model: d.model ?? null,
+	parent_device_id: d.parent_device_id ?? null
 });
 
 const mine = (pluginId: string) =>

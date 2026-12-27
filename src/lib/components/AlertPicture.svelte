@@ -117,7 +117,7 @@
 	li button {
 		width: 100%;
 		display: grid;
-		grid-template-columns: minmax(0, 1fr) minmax(40px, 1fr) auto;
+		grid-template-columns: minmax(0, 1.6fr) minmax(40px, 1fr) auto;
 		align-items: center;
 		gap: var(--space-2);
 		min-height: 30px;
@@ -131,6 +131,11 @@
 		text-align: left;
 		cursor: pointer;
 	}
+	@media (pointer: coarse) {
+		li button {
+			min-height: 40px;
+		}
+	}
 	li button:hover,
 	.col:hover:not(:disabled) {
 		background: var(--surface-2);
@@ -140,10 +145,10 @@
 		border-color: var(--accent);
 		background: var(--surface-2);
 	}
+	/* A long name takes a second line: three dots would hide what the bar counts. */
 	.label {
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		overflow-wrap: anywhere;
+		line-height: 1.2;
 	}
 	.track {
 		height: 8px;

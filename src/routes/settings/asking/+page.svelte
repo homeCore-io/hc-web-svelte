@@ -41,7 +41,7 @@
 			tally.set(kindOf(d), t);
 		}
 		const out: Record<string, CardSymbol> = {};
-		for (const [k, t] of tally) out[k] = [...t.entries()].sort((a, b) => b[1] - a[1])[0][0];
+		for (const [k, t] of tally) out[k] = [...t.entries()].sort((a, b) => b[1] - a[1])[0]![0];
 		return out;
 	});
 	// The icon alone, as the device would draw it off: not its state now, so the row does not change as the house does.

@@ -364,3 +364,14 @@ export function withRoomStars(stars: readonly string[], inRoom: Set<string>, roo
 	}
 	return [...out, ...queue.filter((s) => !out.includes(s))];
 }
+
+/** The most devices a room can have and still be drawn as a sparse room. */
+export const SPARSE_AT_MOST = 3;
+
+/**
+ * A room with next to nothing in it: one or two kinds, a few devices in all.
+ * Its one small panel would sit alone on an empty page, so the page gives its
+ * picture more room and lists what the room has beside the controls.
+ */
+export const isSparse = (shown: readonly { count: number }[]) =>
+	shown.length > 0 && shown.length <= 2 && shown.reduce((n, t) => n + t.count, 0) <= SPARSE_AT_MOST;

@@ -9,6 +9,7 @@ import {
 	ordered,
 	resolve,
 	roomIn,
+	isSparse,
 	tabToShow,
 	tabWith,
 	withoutRoom,
@@ -327,5 +328,17 @@ describe('how a room shows what’s in it', () => {
 	it('keeps only the choices it knows', () => {
 		expect(layoutOf({ view: 'tabs' })).toEqual({ view: 'tabs' });
 		expect(layoutOf({ view: 'carousel' })).toEqual({});
+	});
+});
+
+describe('isSparse', () => {
+	it('is a room with one or two kinds and a few devices in all', () => {
+		expect(isSparse([{ count: 1 }])).toBe(true);
+		expect(isSparse([{ count: 2 }, { count: 1 }])).toBe(true);
+	});
+	it('is not an empty room, a full one, or one of many kinds', () => {
+		expect(isSparse([])).toBe(false);
+		expect(isSparse([{ count: 4 }])).toBe(false);
+		expect(isSparse([{ count: 1 }, { count: 1 }, { count: 1 }])).toBe(false);
 	});
 });

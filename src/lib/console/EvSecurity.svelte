@@ -2,10 +2,11 @@
 	Everywhere › Security (the Everywhere board): what needs attention first,
 	a lock unlocked, a door open, something else watched active, or any one
 	offline, each as a pill with what to do about it; then every room's locks,
-	doors and watched devices as its header shows them, green when locked,
-	closed or at rest and red when not. A lock's pill locks it at once, or
-	asks before unlocking; a door's, or an offline one's, opens the room's
-	Doors tab; a watched one's opens the device. Each pill's "⋯" takes it out
+	doors and watched devices, each drawn as it is: a door shut or swung open,
+	a padlock closed or lifted, green when locked, closed or at rest and red
+	when not. A lock's tile locks it at once, or asks before unlocking; a
+	door's, or an offline one's, opens the room's Doors tab; a watched one's
+	opens the device. Each tile's "⋯" takes it out
 	of security, for someone who may change devices. "Lock everything" asks
 	first; on a phone (`phone`) it comes after what needs attention. Leak
 	sensors are in Water, not here.
@@ -14,11 +15,6 @@
 	import { pressedInside } from '#lib/pressed.js';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import LockIcon from '@lucide/svelte/icons/lock';
-	import LockOpen from '@lucide/svelte/icons/lock-open';
-	import DoorClosed from '@lucide/svelte/icons/door-closed';
-	import DoorOpen from '@lucide/svelte/icons/door-open';
-	import Eye from '@lucide/svelte/icons/eye';
 	import { commands } from '#lib/commands.svelte.js';
 	import { ask } from '#lib/confirm.svelte.js';
 	import { goAhead } from '#lib/ask.js';
@@ -28,6 +24,7 @@
 	import { openDevice } from '#lib/popup.js';
 	import { patchDevice } from '#lib/deviceAdmin.js';
 	import { focusFirst, moveInMenu } from '#lib/menuKeys.js';
+	import EvArt from './EvArt.svelte';
 	import EvHead from './EvHead.svelte';
 	import { doorName } from './doors.js';
 	import { apart } from './apart.js';
@@ -202,12 +199,12 @@
 			{:else}
 				<div class="evname"><b>{r.place.name}</b></div>
 			{/if}
-			<div class="pills">
+			<div class="tiles">
 				{#each r.items as i (i.device.device_id)}
-					<span class="sp">
+					<span class="st">
 						<button
 							type="button"
-							class="spill"
+							class="stile"
 							class:ok={i.ok}
 							class:bad={!i.ok}
 							class:dotted={mayEdit}
@@ -221,26 +218,19 @@
 										: 'See the room’s doors'}
 							onclick={() => use(i, r.place)}
 						>
-							{#if i.kind === 'watch'}<Eye size={13} strokeWidth={2.2} aria-hidden="true" />
-							{:else if i.kind === 'lock'}
-								{#if i.ok}<LockIcon
-										size={13}
-										strokeWidth={2.2}
-										aria-hidden="true"
-									/>{:else}<LockOpen size={13} strokeWidth={2.2} aria-hidden="true" />{/if}
-							{:else if i.ok}<DoorClosed
-									size={13}
-									strokeWidth={2.2}
-									aria-hidden="true"
-								/>{:else}<DoorOpen size={13} strokeWidth={2.2} aria-hidden="true" />{/if}
-							{named(r)(i.device)}: {commands.notes[i.device.device_id] ?? i.word}
+							<EvArt kind={i.kind} ok={i.ok} away={!i.device.available} />
+							<span class="tw"
+								><b>{named(r)(i.device)}</b><small
+									>{commands.notes[i.device.device_id] ?? i.word}</small
+								></span
+							>
 						</button>
 						{#if mayEdit}
 							<!-- svelte-ignore a11y_no_static_element_interactions -->
 							<span class="more" onkeydown={menuKey} onfocusout={menuLeave}>
 								<button
 									type="button"
-									class="spill dots"
+									class="stile dots"
 									class:ok={i.ok}
 									class:bad={!i.ok}
 									aria-label={`More for ${nameOf(i.device)}`}
@@ -269,22 +259,19 @@
 </section>
 
 <style>
-	/* A pill and its "⋯", joined. */
-	.sp {
-		display: inline-flex;
-	}
-	.spill.dotted {
-		border-radius: 999px 0 0 999px;
-		padding-right: var(--space-2);
+	/* A tile and its "⋯", joined. */
+	.stile.dotted {
+		border-radius: var(--radius) 0 0 var(--radius);
+		border-right: 0;
 	}
 	.more {
 		position: relative;
-		display: inline-flex;
+		display: flex;
 	}
-	.spill.dots {
-		padding: 0 9px 0 7px;
-		border-radius: 0 999px 999px 0;
-		border-left: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+	.stile.dots {
+		min-width: 0;
+		padding: 0 9px;
+		border-radius: 0 var(--radius) var(--radius) 0;
 		font-size: var(--text-body);
 		line-height: 1;
 	}

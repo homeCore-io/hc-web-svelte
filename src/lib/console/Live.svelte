@@ -24,6 +24,8 @@
 	let seen = $state(false);
 	let showing = $state(typeof document === 'undefined' || !document.hidden);
 	let playing = $state<Playing>('paused');
+	// A still that would not load is left out (the header says there is no video); the next one is tried afresh.
+	let broken = $state<string | undefined>(undefined);
 
 	$effect(() => {
 		if (!box) return;
@@ -55,7 +57,13 @@
 </script>
 
 <div class="live" bind:this={box}>
-	{#if poster}<img class="poster" class:gone={playing === 'live'} src={poster} alt="" />{/if}
+	{#if poster && broken !== poster}<img
+			class="poster"
+			class:gone={playing === 'live'}
+			src={poster}
+			alt=""
+			onerror={() => (broken = poster)}
+		/>{/if}
 	<video bind:this={video} class:on={playing === 'live'} muted autoplay playsinline></video>
 </div>
 

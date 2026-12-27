@@ -57,6 +57,9 @@
 	const at = $derived(shot?.at ?? (cam.snapshotAt ? Date.parse(cam.snapshotAt) : undefined));
 	const age = $derived(live ? 'live' : src ? ageWord(at, clock.now) : 'no image');
 	const stale = $derived(!live && age !== '');
+	// A picture that would not load: said in words, not left as a broken-image mark.
+	// The next still has another address, so it is tried afresh.
+	let broken = $state<string | undefined>(undefined);
 </script>
 
 <button
@@ -71,7 +74,13 @@
 	bind:this={box}
 	onclick={onpick}
 >
-	{#if src}<img {src} alt="" />{:else}<span class="none">No picture yet</span>{/if}
+	{#if src && broken !== src}<img
+			{src}
+			alt=""
+			onerror={() => (broken = src)}
+		/>{:else if !cam.device.available}<!-- "Offline" says it, below -->{:else}<span class="none"
+			>{src ? 'Couldn’t load the picture' : 'No picture yet'}</span
+		>{/if}
 	{#if !cam.device.available}<span class="off">Offline</span>{/if}
 	{#if badge}<span class="ev">{badge}</span>{/if}
 	{#if live}<span class="lv" aria-hidden="true"></span>{/if}
@@ -177,6 +186,9 @@
 		inset: 0;
 		display: grid;
 		place-items: center;
+		padding: var(--space-1) var(--space-2) var(--space-5);
+		text-align: center;
+		line-height: 1.2;
 		font-size: var(--text-label);
 		color: #7d8594;
 	}

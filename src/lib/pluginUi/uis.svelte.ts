@@ -17,6 +17,7 @@ export interface UiSlot {
 		| 'plugin.tab'
 		| 'plugin.settings'
 		| 'device.panel'
+		| 'device.section'
 		| 'rule.step'
 		| 'device.card'
 		| 'dashboard.card'

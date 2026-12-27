@@ -56,6 +56,9 @@
 	pluginUis.ensure();
 	const custom = $derived(pluginUis.find(device.plugin_id, 'device.panel', device.device_type));
 	let customFailed = $state(false);
+	// A section of the plugin's own beside the controls (its radio, its upkeep):
+	// it adds to the page and takes nothing away.
+	const section = $derived(pluginUis.find(device.plugin_id, 'device.section', device.device_type));
 	// A timer counts in seconds (clock.seconds), which move while it runs here.
 	const timer = $derived(kindOf(device) === 'timer');
 	const view = $derived(
@@ -692,6 +695,17 @@
 				</ul>
 			{/if}
 		</section>
+	{/if}
+
+	{#if section && device.plugin_id}
+		<!-- The plugin's own section, from its release. One that will not load shows nothing: the page is whole without it. -->
+		<PluginSlot
+			pluginId={device.plugin_id}
+			ui={section.ui}
+			slot={section.slot}
+			deviceId={id}
+			quiet
+		/>
 	{/if}
 
 	{#if view.more.length > 0}

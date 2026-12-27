@@ -146,6 +146,8 @@ export interface Shown {
 	plugin: string;
 	scenes: boolean;
 	query: string;
+	/** One kind only, by the name the band shows ("Light"); '' or absent for all. */
+	kind?: string;
 }
 
 const passes = (r: Row, f: Filter) =>
@@ -161,6 +163,7 @@ function base(rows: Row[], s: Omit<Shown, 'filter'>): Row[] {
 		(r) =>
 			(s.scenes || !r.scene) &&
 			(s.plugin === '' || r.plugin === s.plugin) &&
+			(!s.kind || r.kindLabel === s.kind) &&
 			(q === '' ||
 				q
 					.split(/\s+/)
@@ -195,4 +198,42 @@ export function plugins(
 	return [...by]
 		.map(([id, count]) => ({ id, label: pluginLabel(id), count }))
 		.sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+}
+
+/** Kinds of device, most first, for the summary band. */
+export function kinds(
+	rows: Row[],
+	scenes: boolean
+): { id: string; label: string; count: number }[] {
+	const by = new Map<string, number>();
+	for (const r of rows) if (scenes || !r.scene) by.set(r.kindLabel, (by.get(r.kindLabel) ?? 0) + 1);
+	return [...by]
+		.map(([label, count]) => ({ id: label, label, count }))
+		.sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+}
+
+export interface Segment {
+	/** What choosing it filters by; '' for the rest together, which filters nothing. */
+	id: string;
+	label: string;
+	count: number;
+	/** Its part of the whole, 0 to 1. */
+	share: number;
+}
+
+/** The biggest `most` as segments of one bar, the rest together as "Other". */
+export function segments(
+	list: { id: string; label: string; count: number }[],
+	most = 6
+): Segment[] {
+	const total = list.reduce((n, x) => n + x.count, 0);
+	if (!total) return [];
+	const top = list.length > most ? list.slice(0, most - 1) : list;
+	const rest = list.slice(top.length);
+	const out = top.map((x) => ({ ...x, share: x.count / total }));
+	if (rest.length) {
+		const count = rest.reduce((n, x) => n + x.count, 0);
+		out.push({ id: '', label: `${rest.length} more`, count, share: count / total });
+	}
+	return out;
 }

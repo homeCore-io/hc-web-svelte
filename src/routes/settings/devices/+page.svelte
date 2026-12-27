@@ -23,7 +23,17 @@
 	import { wide } from '#lib/wide.svelte.js';
 	import { ask } from '#lib/confirm.svelte.js';
 	import { clock } from '#lib/clock.svelte.js';
-	import { counts, pluginLabel, plugins, rowsOf, shownRows, type Filter } from '#lib/inventory.js';
+	import {
+		counts,
+		kinds,
+		pluginLabel,
+		plugins,
+		rowsOf,
+		segments,
+		shownRows,
+		type Filter
+	} from '#lib/inventory.js';
+	import DeviceBand from '#lib/components/admin/DeviceBand.svelte';
 	import { deleteDevices, moveDevices } from '#lib/deviceAdmin.js';
 
 	// The filter lives in the address, so Back returns to the same list.
@@ -31,6 +41,7 @@
 	const filter = $derived((params.get('show') as Filter | null) ?? 'all');
 	const plugin = $derived(params.get('plugin') ?? '');
 	const scenes = $derived(params.has('scenes'));
+	const kind = $derived(params.get('kind') ?? '');
 	let query = $state(page.url.searchParams.get('q') ?? '');
 	function set(key: string, value: string | null) {
 		const next = new URL(page.url.href);
@@ -40,7 +51,7 @@
 	}
 
 	const rows = $derived(rowsOf(devices.byId, rooms.list, clock.now));
-	const shape = $derived({ plugin, scenes, query });
+	const shape = $derived({ plugin, scenes, query, kind });
 	const shown = $derived(shownRows(rows, { ...shape, filter }));
 	// A long house is drawn a hundred at a time; choosing and Export still take all that match.
 	const PAGE = 100;
@@ -54,6 +65,13 @@
 	const tally = $derived(counts(rows, shape));
 	const byPlugin = $derived(plugins(rows, scenes));
 	const sceneCount = $derived(rows.filter((r) => r.scene).length);
+	// The band above the list: the whole house, whatever the list is narrowed to.
+	const whole = $derived(counts(rows, { plugin: '', scenes, query: '' }));
+	const kindParts = $derived(segments(kinds(rows, scenes), 8));
+	const pluginParts = $derived(segments(byPlugin, 8));
+	// A kind is its own filter: searching for "Light" would also find a switch
+	// named Garage Lights and the lightning sensor.
+	const pickKind = (label: string) => set('kind', label);
 	const facts = $derived(
 		devices.loaded
 			? [
@@ -267,6 +285,21 @@
 				><Download size={16} aria-hidden="true" />Export</button
 			>
 		{/snippet}
+		{#if devices.loaded && whole.all > 0}
+			<DeviceBand
+				byKind={kindParts}
+				byPlugin={pluginParts}
+				total={whole.all}
+				offline={whole.offline}
+				battery={whole.battery}
+				{kind}
+				{plugin}
+				{filter}
+				onkind={pickKind}
+				onplugin={(id) => set('plugin', id)}
+				onshow={(f) => set('show', filter === f ? null : f)}
+			/>
+		{/if}
 		<div class="hc-toolbar">
 			<label class="search">
 				<Search size={18} aria-hidden="true" />
@@ -290,6 +323,14 @@
 					>
 				{/each}
 			</div>
+			{#if kind}
+				<button
+					type="button"
+					class="hc-chip on"
+					aria-label={`Only ${kind}: show every kind`}
+					onclick={() => set('kind', null)}>Only {kind} <X size={14} aria-hidden="true" /></button
+				>
+			{/if}
 			<span class="grow"></span>
 			<!-- On a phone too: the chips wrap, the filters follow below them (#82). -->
 			<label class="pick"

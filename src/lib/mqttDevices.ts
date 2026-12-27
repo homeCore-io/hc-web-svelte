@@ -395,3 +395,56 @@ export const loadDeviceEcosystem = (id: string) =>
 /** Replace a copy with homeCore's profile, keeping the devices it names. */
 export const takeShipped = (file: string) =>
 	call<{ ok: boolean }>('POST', `/mqtt/files/${encodeURIComponent(file)}/shipped`);
+
+// ---- the drawings on Devices over MQTT ----
+
+/** A dot for one device of an ecosystem, toned as its card is. */
+export interface EcoDot {
+	id: string;
+	name: string;
+	tone: 'on' | 'off' | 'neutral' | 'alert' | 'gone';
+}
+
+/**
+ * The devices homeCore holds for an ecosystem (ids `<instance>.<device>`), a
+ * dot each, trouble first. `see` says how one looks now. A device a plugin or
+ * homeCore itself owns is not the ecosystem's, even under the same instance
+ * (the ESPHome plugin and the ESPHome ecosystem both say `esphome`).
+ */
+export function ecosystemDots<D extends { device_id: string; plugin_id?: string | null }>(
+	list: Iterable<D>,
+	instance: string | null,
+	see: (d: D) => { name: string; tone: EcoDot['tone'] }
+): EcoDot[] {
+	if (!instance) return [];
+	const rank: Record<EcoDot['tone'], number> = { gone: 0, alert: 1, on: 2, off: 3, neutral: 4 };
+	const out: EcoDot[] = [];
+	for (const d of list)
+		if (d.device_id.startsWith(`${instance}.`) && !/^(plugin|core)\./.test(d.plugin_id ?? ''))
+			out.push({ id: d.device_id, ...see(d) });
+	return out.sort((a, b) => rank[a.tone] - rank[b.tone] || a.name.localeCompare(b.name));
+}
+
+/** How long an ecosystem may be silent before its pip stops being green. */
+export const HEARD_LATELY_MS = 24 * 3600_000;
+
+/**
+ * A pip per ecosystem that is on, for the Broker figure: green when heard in
+ * the last day, amber when a device of it needs a type, grey when nothing was
+ * heard lately, red for a file that did not load.
+ */
+export function ecosystemPips(
+	profiles: ProfileStatus[],
+	now: number
+): { key: string; tone: 'good' | 'bad' | 'warn' | 'off'; title: string }[] {
+	return profiles.map((p) => {
+		const label = p.name ? ecosystemName(p.name) : p.file;
+		if (!p.name) return { key: p.file, tone: 'bad' as const, title: `${label}: not loaded` };
+		if ((p.untyped ?? 0) > 0)
+			return { key: p.file, tone: 'warn' as const, title: `${label}: a device needs a type` };
+		const at = p.last_heard ? Date.parse(p.last_heard) : NaN;
+		return Number.isFinite(at) && now - at <= HEARD_LATELY_MS
+			? { key: p.file, tone: 'good' as const, title: `${label}: heard lately` }
+			: { key: p.file, tone: 'off' as const, title: `${label}: nothing heard lately` };
+	});
+}

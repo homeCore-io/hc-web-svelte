@@ -36,7 +36,9 @@
 	import { RoomNow } from '../roomNow.svelte.js';
 	import HeaderPills from '../HeaderPills.svelte';
 	import { STACKED_WIDTH } from '../room.js';
-	import { tabToShow } from '../layout.js';
+	import { isSparse, tabToShow } from '../layout.js';
+	import { openDevice } from '#lib/popup.js';
+	import { session } from '#lib/me.svelte.js';
 	import PhoneLights from './PhoneLights.svelte';
 	import Sheet from './Sheet.svelte';
 	import CamPhone from './CamPhone.svelte';
@@ -52,6 +54,9 @@
 		() => STACKED_WIDTH
 	);
 	const tab = $derived(tabToShow(r.arranged, page.url.searchParams.get('tab')));
+	// A room with next to nothing in it: its picture stands taller, and what it
+	// has is listed under its controls, so the screen's lower half is not bare.
+	const sparse = $derived(isSparse(r.arranged.shown));
 	// The tabs' columns, one under another.
 	provideStacked();
 	const customizing = $derived(page.url.searchParams.has('customize'));
@@ -107,7 +112,7 @@
 {:else}
 	{@const room = r.room}
 	<div class="proom" class:docked={hasAudio}>
-		<section class="hero" aria-label={room.name}>
+		<section class="hero" class:tall={sparse} aria-label={room.name}>
 			{#if r.photo}<RoomPhoto
 					src={r.photo.src}
 					focus={r.photo.focus}
@@ -263,6 +268,38 @@
 							</div>{/if}
 					{/if}
 				</div>
+				{#if sparse}
+					<section class="facts" aria-label={`Everything in ${room.name}`}>
+						<h2>In this room</h2>
+						<ul class="things">
+							{#each r.list as d (d.device_id)}
+								{@const c = r.card(d)}
+								<li>
+									<button
+										type="button"
+										class="thing"
+										class:on={c.tone === 'on'}
+										onclick={() => openDevice(d.device_id, page.url)}
+									>
+										<span class="fi"><Icon name={c.icon} size={18} /></span>
+										<span class="ft"
+											>{c.name}<small
+												>{d.device_type === 'scene'
+													? 'Scene'
+													: c.stateLine || 'Nothing reported'}</small
+											></span
+										>
+									</button>
+								</li>
+							{/each}
+						</ul>
+						<p class="hint">
+							{r.list.length === 1 ? 'That is all' : `Those ${r.list.length} are all`} that {room.name}
+							has.
+							{#if session.can('areas:write')}<a href="/settings/rooms">Add to this room</a>{/if}
+						</p>
+					</section>
+				{/if}
 			{/if}
 
 			{#if hasAudio}
@@ -363,6 +400,82 @@
 	}
 	:global(:root[data-theme='light']) .hero {
 		color: var(--ink);
+	}
+	/* A sparse room: more picture, and under the controls a list of all it has. */
+	.hero.tall {
+		height: clamp(210px, 34dvh, 320px);
+	}
+	.facts {
+		margin: var(--space-4) var(--space-4) 0;
+		padding: var(--space-3) var(--space-2) var(--space-3);
+		border: 1px solid var(--line);
+		border-radius: var(--r-l);
+		background: var(--surface);
+	}
+	.facts h2 {
+		margin: 0 var(--space-2) var(--space-2);
+		font-size: var(--text-small);
+		font-weight: 600;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--ink-muted);
+	}
+	.things {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+	.thing {
+		width: 100%;
+		min-height: 52px;
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		padding: var(--space-1) var(--space-2);
+		border: 0;
+		border-radius: var(--r-m);
+		background: none;
+		color: var(--ink);
+		font: inherit;
+		text-align: left;
+	}
+	.thing:active {
+		background: color-mix(in srgb, var(--ink) 8%, transparent);
+	}
+	.thing .fi {
+		flex: none;
+		display: grid;
+		place-items: center;
+		width: 36px;
+		height: 36px;
+		border-radius: var(--r-pill);
+		background: color-mix(in srgb, var(--ink) 8%, transparent);
+		color: var(--ink-muted);
+	}
+	.thing.on .fi {
+		background: var(--lit-bg);
+		color: var(--lit-ink);
+	}
+	.thing .ft {
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		overflow-wrap: anywhere;
+	}
+	.thing .ft small {
+		color: var(--ink-muted);
+		font-size: var(--text-small);
+	}
+	.facts .hint {
+		margin: var(--space-2) var(--space-2) 0;
+		color: var(--ink-muted);
+		font-size: var(--text-small);
+	}
+	.facts .hint a {
+		color: var(--accent);
 	}
 	.round {
 		position: absolute;

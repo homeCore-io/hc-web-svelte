@@ -21,7 +21,6 @@
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import Play from '@lucide/svelte/icons/play';
-	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import SettingsPage from '#lib/components/SettingsPage.svelte';
 	import { commands } from '#lib/commands.svelte.js';
 	import ScenesTransfer from '#lib/components/admin/ScenesTransfer.svelte';
@@ -30,7 +29,9 @@
 	import { rooms } from '#lib/rooms.svelte.js';
 	import { household } from '#lib/household.svelte.js';
 	import { session } from '#lib/me.svelte.js';
-	import { wide } from '#lib/wide.svelte.js';
+	import SceneArt from '#lib/components/admin/SceneArt.svelte';
+	import { cardFor } from '#lib/card.js';
+	import ArrowDownUp from '@lucide/svelte/icons/arrow-down-up';
 	import { clock } from '#lib/clock.svelte.js';
 	import { moveDevices } from '#lib/deviceAdmin.js';
 	import { withHomeScenes } from '#lib/homeScenes.js';
@@ -89,8 +90,22 @@
 	// No scene has been run since homeCore started: the column would be a row of blanks.
 	const anyRun = $derived(shown.some((r) => r.lastRun || r.copies?.some((c) => c.lastRun)));
 	const columns = $derived(anyRun ? COLUMNS : COLUMNS.filter((c) => c.id !== 'run'));
-	const sortBy = (k: SortKey) =>
-		set({ sort: k === 'name' ? null : k, desc: k === sort && !desc ? '1' : null });
+	// The icon a device's card draws, whatever it is doing now: for the devices a homeCore scene sets.
+	const iconOf = (id: string) => {
+		const d = devices.byId[id];
+		return d ? cardFor({ ...d, attributes: {} }).icon : undefined;
+	};
+	// Sorted by room or by what provides them, the cards sit under a heading for each.
+	const grouped = $derived.by(() => {
+		const word = (r: SceneRow) => (sort === 'room' ? r.roomText : sort === 'from' ? r.from : '');
+		const out: { title: string; rows: SceneRow[] }[] = [];
+		for (const r of shown) {
+			const last = out[out.length - 1];
+			if (last && last.title === word(r)) last.rows.push(r);
+			else out.push({ title: word(r), rows: [r] });
+		}
+		return out;
+	});
 
 	// ---- the house's Home row: the stars ----
 	const mayHouse = $derived(session.can('content:write'));
@@ -192,16 +207,6 @@
 {#snippet nowCell(r: SceneRow)}
 	{#if r.active}<span class="hc-state on">Active</span>{:else}<span class="muted">{r.now}</span
 		>{/if}
-{/snippet}
-
-{#snippet swatch(r: SceneRow)}
-	<span class="swatch" aria-hidden="true">
-		{#if r.colors}
-			{#each r.colors as c, i (i)}<span style:background={c}></span>{/each}
-		{:else}
-			<Sparkles size={16} />
-		{/if}
-	</span>
 {/snippet}
 
 {#snippet runButton(r: SceneRow)}
@@ -309,163 +314,116 @@
 					}}>Show them all</button
 				>
 			</p>
-		{:else if wide.current}
-			<div class="hc-panel tablewrap">
-				<table class="hc-data" aria-label="Scenes" data-wide-only>
-					<thead>
-						<tr>
-							<th class="cb"
-								><input
+		{:else}
+			<div class="sortbar">
+				<label class="all"
+					><input
+						type="checkbox"
+						checked={allOn}
+						onchange={() =>
+							pick(
+								shown.flatMap((r) => r.refs),
+								!allOn
+							)}
+					/> Select all shown</label
+				>
+				<span class="grow"></span>
+				<label class="from"
+					>Sort by
+					<select
+						class="hc-select"
+						value={sort}
+						onchange={(e) =>
+							set({ sort: e.currentTarget.value === 'name' ? null : e.currentTarget.value })}
+					>
+						{#each columns as c (c.id)}<option value={c.id}>{c.label}</option>{/each}
+					</select>
+				</label>
+				<button
+					type="button"
+					class="hc-btn small quiet"
+					aria-pressed={desc}
+					onclick={() => set({ desc: desc ? null : '1' })}
+					><ArrowDownUp size={14} aria-hidden="true" />{desc ? 'Reversed' : 'In order'}</button
+				>
+			</div>
+			{#each grouped as g (g.title)}
+				{#if g.title}
+					<h2 class="hc-eyebrow group">{g.title} <span class="n">{g.rows.length}</span></h2>
+				{/if}
+				<ul class="cards" aria-label={g.title ? `Scenes: ${g.title}` : 'Scenes'}>
+					{#each g.rows as r (r.key)}
+						<li class="card" class:on={somePicked(r)} class:active={r.active}>
+							<div class="top">
+								<SceneArt art={r.art} {iconOf} active={r.active} />
+								<input
+									class="cb"
 									type="checkbox"
-									aria-label="Select all shown"
-									checked={allOn}
-									onchange={() =>
-										pick(
-											shown.flatMap((r) => r.refs),
-											!allOn
-										)}
-								/></th
-							>
-							{#each columns as c (c.id)}
-								<th aria-sort={sort === c.id ? (desc ? 'descending' : 'ascending') : undefined}
-									><button type="button" class="sort" onclick={() => sortBy(c.id)}
-										>{c.label}{#if sort === c.id}<span aria-hidden="true">{desc ? ' ▼' : ' ▲'}</span
-											>{/if}</button
-									></th
+									aria-label={`Select ${r.name}${r.copies ? `, all ${r.copies.length} rooms` : ''}`}
+									checked={allPicked(r)}
+									indeterminate={!allPicked(r) && somePicked(r)}
+									onchange={() => pick(r.refs, !allPicked(r))}
+								/>
+								<span class="home"
+									>{#if r.copies}{@render copyCount(r)}{:else}{@render star(r)}{/if}</span
 								>
-							{/each}
-							<th class="runcol"></th>
-						</tr>
-					</thead>
-					<tbody>
-						{#each shown as r (r.key)}
-							<tr class:on={somePicked(r)}>
-								<td class="cb"
-									><input
-										type="checkbox"
-										aria-label={`Select ${r.name}${r.copies ? `, all ${r.copies.length} rooms` : ''}`}
-										checked={allPicked(r)}
-										indeterminate={!allPicked(r) && somePicked(r)}
-										onchange={() => pick(r.refs, !allPicked(r))}
-									/></td
+							</div>
+							<div class="meta">
+								{#if r.copies}
+									<button
+										type="button"
+										class="disc nm"
+										aria-expanded={!!open[r.key]}
+										onclick={() => flip(r.key)}
+										>{#if open[r.key]}<ChevronDown
+												size={16}
+												aria-hidden="true"
+											/>{:else}<ChevronRight size={16} aria-hidden="true" />{/if}{r.name}</button
+									>
+								{:else}
+									<a class="nm" href={r.href}>{r.name}</a>
+								{/if}
+								<span class="sub"
+									><span class:none={r.noRoom && !r.copies}>{r.roomText}</span> ·
+									<b>{r.from}</b>{r.detail ? ` · ${r.detail}` : ''}</span
 								>
-								<td class="name"
-									><div class="namecell">
-										{@render swatch(r)}
-										{#if r.copies}
-											<button
-												type="button"
-												class="disc"
-												aria-expanded={!!open[r.key]}
-												onclick={() => flip(r.key)}
-												>{#if open[r.key]}<ChevronDown
-														size={16}
-														aria-hidden="true"
-													/>{:else}<ChevronRight
-														size={16}
-														aria-hidden="true"
-													/>{/if}{r.name}</button
-											>
-										{:else}
-											<a href={r.href}>{r.name}</a>
-										{/if}
-									</div></td
-								>
-								<td class:none={r.noRoom && !r.copies}>{r.roomText}</td>
-								<td class="fromcell"
-									><b>{r.from}</b>{#if r.detail}<span>{r.detail}</span>{/if}</td
-								>
-								<td>{@render nowCell(r)}</td>
-								{#if anyRun}<td class="muted">{lastRunText(r.lastRun, clock.now)}</td>{/if}
-								<td
-									>{#if r.copies}{@render copyCount(r)}{:else}{@render star(r)}{/if}</td
-								>
-								<td class="end">{@render runButton(r)}</td>
-							</tr>
+								<span class="foot">
+									{@render nowCell(r)}
+									{#if r.lastRun}<span class="muted">Ran {lastRunText(r.lastRun, clock.now)}</span
+										>{/if}
+									<span class="grow"></span>
+									{@render runButton(r)}
+								</span>
+							</div>
 							{#if r.copies && open[r.key]}
-								{#each r.copies as c (c.key)}
-									<tr class="copy" class:on={!!picked[c.key]}>
-										<td class="cb"
-											><input
+								<ul class="copies">
+									{#each r.copies as c (c.key)}
+										<li class:on={!!picked[c.key]}>
+											<input
 												type="checkbox"
 												aria-label={`Select ${c.name}, ${c.roomText}`}
 												checked={!!picked[c.key]}
 												onchange={() => pick([c.key], !picked[c.key])}
-											/></td
-										>
-										<td class="name"><a href={c.href}>{c.name}</a></td>
-										<td class:none={c.noRoom}>{c.roomText}</td>
-										<td class="fromcell"
-											><b>{c.from}</b>{#if c.detail}<span>{c.detail}</span>{/if}</td
-										>
-										<td>{@render nowCell(c)}</td>
-										{#if anyRun}<td class="muted">{lastRunText(c.lastRun, clock.now)}</td>{/if}
-										<td>{@render star(c)}</td>
-										<td class="end">{@render runButton(c)}</td>
-									</tr>
-								{/each}
+											/>
+											<span class="text">
+												<a href={c.href} class:none={c.noRoom}>{c.roomText}</a>
+												<span class="sub"
+													>{c.detail || c.from}{c.lastRun
+														? ` · ran ${lastRunText(c.lastRun, clock.now)}`
+														: ''}</span
+												>
+											</span>
+											{@render nowCell(c)}
+											{@render star(c)}
+											{@render runButton(c)}
+										</li>
+									{/each}
+								</ul>
 							{/if}
-						{/each}
-					</tbody>
-				</table>
-			</div>
-		{:else}
-			<ul class="list">
-				{#each shown as r (r.key)}
-					<li>
-						{#if r.copies}
-							<button
-								type="button"
-								class="open"
-								aria-expanded={!!open[r.key]}
-								onclick={() => flip(r.key)}
-							>
-								<span class="text">
-									<span class="nm">{r.name}</span>
-									<span class="sub"
-										>{r.roomText} · {r.from}{r.active ? ' · ' : ''}{#if r.active}<span
-												class="hc-state on">Active</span
-											>{/if}</span
-									>
-								</span>
-								{#if open[r.key]}<ChevronDown size={18} aria-hidden="true" />{:else}<ChevronRight
-										size={18}
-										aria-hidden="true"
-									/>{/if}
-							</button>
-						{:else}
-							<a href={r.href}>
-								<span class="text">
-									<span class="nm">{r.name}</span>
-									<span class="sub"
-										>{r.roomText} · {r.from}{r.detail ? ` · ${r.detail}` : ''}{r.active
-											? ' · '
-											: ''}{#if r.active}<span class="hc-state on">Active</span>{/if}</span
-									>
-								</span>
-							</a>
-							{@render star(r)}
-						{/if}
-					</li>
-					{#if r.copies && open[r.key]}
-						{#each r.copies as c (c.key)}
-							<li class="copy">
-								<a href={c.href}>
-									<span class="text">
-										<span class="nm">{c.roomText}</span>
-										<span class="sub"
-											>{c.detail || c.from}{c.active ? ' · ' : ''}{#if c.active}<span
-													class="hc-state on">Active</span
-												>{/if}</span
-										>
-									</span>
-								</a>
-								{@render star(c)}
-							</li>
-						{/each}
-					{/if}
-				{/each}
-			</ul>
+						</li>
+					{/each}
+				</ul>
+			{/each}
 		{/if}
 		{#if shown.length > 0}
 			<p class="quiet">
@@ -560,23 +518,6 @@
 		color: var(--ink);
 		font: inherit;
 	}
-	.swatch {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		flex: none;
-		width: 56px;
-		height: 32px;
-		border-radius: var(--r-s);
-		border: 1px solid var(--line);
-		background: var(--surface-2);
-		color: var(--ink-3);
-		overflow: hidden;
-	}
-	.swatch span {
-		flex: 1;
-		align-self: stretch;
-	}
 	.note {
 		margin: 0;
 		padding: var(--space-2) var(--space-3);
@@ -607,129 +548,168 @@
 	}
 
 	/* ---- the table ---- */
-	.tablewrap {
-		overflow: hidden;
-	}
-	table {
-		table-layout: fixed;
-	}
-	th,
-	td {
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-	.runcol {
-		width: 112px;
-	}
-	td.end {
-		text-align: right;
-		overflow: visible;
-	}
-	.namecell {
+	.sortbar {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
+		gap: var(--space-2) var(--space-3);
+	}
+	.all {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-2);
+		color: var(--ink-muted);
+		font-size: var(--text-note);
+	}
+	.group {
+		margin: var(--space-2) 0 0;
+	}
+	.cards {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
 		gap: var(--space-3);
-	}
-	th.cb,
-	td.cb {
-		width: 36px;
-		padding-right: 0;
-	}
-	th:nth-child(2) {
-		width: 28%;
-	}
-	th:nth-child(3) {
-		width: 13%;
-	}
-	th:nth-child(4) {
-		width: 22%;
-	}
-	th:nth-child(5),
-	th:nth-child(7) {
-		width: 92px;
-	}
-	.sort {
+		align-items: start;
+		margin: 0;
 		padding: 0;
-		border: 0;
-		background: none;
-		color: inherit;
-		font: inherit;
-		letter-spacing: inherit;
-		text-transform: inherit;
-		cursor: pointer;
-		white-space: nowrap;
+		list-style: none;
 	}
-	.sort:hover {
-		color: var(--ink);
+	.card {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
+		min-width: 0;
+		padding: var(--space-2);
+		border: 1px solid var(--card-line);
+		border-radius: var(--r-l);
+		background: var(--surface);
 	}
-	td {
-		height: var(--row-2);
+	.card.active {
+		border-color: var(--state-on);
 	}
-	tr.on td {
+	.card.on {
 		background: var(--nav-on);
 	}
-	.name a,
-	.disc {
+	/* One opened to its rooms takes the row, so each room's line has room. */
+	.card:has(.copies) {
+		grid-column: 1 / -1;
+	}
+	.card:has(.copies) .top {
+		max-width: 320px;
+	}
+	.top {
+		position: relative;
+	}
+	.top .cb {
+		position: absolute;
+		top: 6px;
+		left: 6px;
+		width: 18px;
+		height: 18px;
+	}
+	.top .home {
+		position: absolute;
+		top: 0;
+		right: 0;
+		display: grid;
+		place-items: center;
+		min-width: 36px;
+		height: 36px;
+		border-radius: var(--r-pill);
+		background: color-mix(in srgb, var(--surface) 80%, transparent);
+		font-size: var(--text-small);
+	}
+	.top .home:empty,
+	.top .home:has(.muted:empty) {
+		display: none;
+	}
+	.meta {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		min-width: 0;
+		padding: 0 var(--space-1) var(--space-1);
+	}
+	.nm {
 		color: var(--ink);
 		font-weight: 600;
 		text-decoration: none;
+		overflow-wrap: anywhere;
 	}
-	.name a:hover {
+	a.nm:hover,
+	.copies a:hover {
 		text-decoration: underline;
 	}
 	.disc {
 		display: inline-flex;
 		align-items: center;
 		gap: 4px;
-		max-width: 100%;
-		margin-left: -4px;
 		padding: 0;
 		border: 0;
 		background: none;
 		font: inherit;
 		font-weight: 600;
+		text-align: left;
 		cursor: pointer;
 	}
 	.disc :global(svg) {
 		flex: none;
 		color: var(--ink-muted);
 	}
-	tr.copy td {
-		background: color-mix(in srgb, var(--ink) 3%, transparent);
+	.sub {
+		color: var(--ink-muted);
+		font-size: var(--text-small);
 	}
-	tr.copy.on td {
-		background: var(--nav-on);
-	}
-	tr.copy .name {
-		padding-left: calc(var(--space-3) + 68px);
-	}
-	tr.copy .name a {
-		font-weight: 500;
+	.sub b {
+		font-weight: 600;
+		color: var(--ink-2);
 	}
 	.none {
-		color: var(--ink-muted);
-		font-style: italic;
+		color: var(--state-bad-ink);
 	}
-	.fromcell b {
-		display: block;
+	.foot {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2);
+		min-height: 32px;
+		margin-top: var(--space-1);
+		font-size: var(--text-small);
+	}
+	.copies {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+		border-top: 1px solid var(--card-line);
+	}
+	.copies li {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2) var(--space-3);
+		padding: var(--space-2) var(--space-1);
+	}
+	.copies li + li {
+		border-top: 1px solid var(--card-line);
+	}
+	.copies li.on {
+		background: var(--nav-on);
+	}
+	.copies .text {
+		flex: 1 1 160px;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+	}
+	.copies a {
+		color: var(--ink);
 		font-weight: 600;
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-	.fromcell span {
-		display: block;
-		font-size: 12px;
-		color: var(--ink-muted);
-		overflow: hidden;
-		text-overflow: ellipsis;
+		text-decoration: none;
 	}
 	.star {
 		display: grid;
 		place-items: center;
 		width: 36px;
 		height: 36px;
-		margin-left: -8px;
 		border: 0;
 		border-radius: 18px;
 		background: none;
@@ -745,73 +725,6 @@
 		opacity: 0.45;
 	}
 
-	/* ---- the phone's list ---- */
-	.list {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		border-radius: var(--radius);
-		background: var(--surface);
-		border: 1px solid var(--card-line);
-		overflow: hidden;
-	}
-	.list li {
-		display: flex;
-		align-items: center;
-		padding-right: var(--space-2);
-	}
-	.list li + li {
-		border-top: 1px solid var(--line);
-	}
-	.list li.copy {
-		padding-left: var(--space-4);
-		background: color-mix(in srgb, var(--ink) 3%, transparent);
-	}
-	.list a,
-	.list .open {
-		flex: 1;
-		min-width: 0;
-		display: flex;
-		align-items: center;
-		gap: var(--space-2);
-		min-height: 58px;
-		padding: 6px var(--space-2) 6px var(--space-4);
-		border: 0;
-		background: none;
-		color: var(--ink);
-		font: inherit;
-		text-align: left;
-		text-decoration: none;
-	}
-	.list .open :global(svg) {
-		flex: none;
-		color: var(--ink-muted);
-	}
-	.list .star {
-		margin-left: 0;
-		width: 44px;
-		height: 44px;
-		border-radius: 22px;
-	}
-	.text {
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
-		flex: 1;
-		min-width: 0;
-	}
-	.nm {
-		font-weight: 600;
-	}
-	.sub {
-		color: var(--ink-muted);
-		font-size: var(--text-note);
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	/* ---- several at once ---- */
 	.bulk {
 		position: sticky;
 		bottom: calc(72px + env(safe-area-inset-bottom));

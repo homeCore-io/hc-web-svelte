@@ -8,9 +8,42 @@
 	import AlertList from '#lib/components/AlertList.svelte';
 	import { acknowledgeAlert } from '#lib/admin.js';
 	import { core } from '#lib/core.svelte.js';
+	import { clock } from '#lib/clock.svelte.js';
+	import { pluginLabel } from '#lib/inventory.js';
+	import { groupAlerts, pictureOf } from '#lib/alertGroups.js';
+	import AlertGroup from '#lib/components/AlertGroup.svelte';
+	import AlertPicture, { type Only } from '#lib/components/AlertPicture.svelte';
 
 	const unseen = $derived(alerts.list.filter((a) => !a.acknowledged));
 	const canSee = $derived(core.since('0.1.81') && session.can('devices:command'));
+	// The picture counts every open alert; a bar pressed in it narrows the list.
+	// The clock only moves an alert between "open for" buckets, so it is read by the minute.
+	const minute = $derived(Math.floor(clock.now / 60_000) * 60_000);
+	const picture = $derived(pictureOf(alerts.list, minute, pluginLabel));
+	let only = $state<Only>(null);
+	const AGE_UNDER: Record<string, [number, number]> = {
+		hour: [0, 3_600_000],
+		day: [3_600_000, 86_400_000],
+		week: [86_400_000, 7 * 86_400_000],
+		older: [7 * 86_400_000, Infinity]
+	};
+	const shown = $derived.by(() => {
+		const o = only;
+		if (!o) return alerts.list;
+		if (o.by === 'kind') return alerts.list.filter((a) => a.kind === o.id);
+		if (o.by === 'source')
+			return alerts.list.filter((a) => (a.device_plugin_id ?? a.plugin_id ?? '') === o.id);
+		const [from, to] = AGE_UNDER[o.id] ?? [0, Infinity];
+		return alerts.list.filter((a) => {
+			const ms = Math.max(0, minute - Date.parse(a.raised_at));
+			return ms >= from && ms < to;
+		});
+	});
+	// What was picked has cleared: back to everything, not an empty page.
+	$effect(() => {
+		if (only && shown.length === 0) only = null;
+	});
+	const segments = $derived(groupAlerts(shown));
 	let busy = $state(false);
 	let note = $state<string | null>(null);
 	async function seeAll() {
@@ -43,7 +76,26 @@
 			{/if}
 		</div>
 		{#if note}<p class="note" role="alert">{note}</p>{/if}
-		<AlertList list={alerts.list} act />
+		{#if alerts.list.length > 1}
+			<AlertPicture {picture} {only} onpick={(next) => (only = next)} />
+		{/if}
+		{#if only}
+			<p class="only">
+				Showing {shown.length} of {alerts.list.length}: {only.label.toLowerCase()}
+				<button type="button" class="hc-btn quiet small" onclick={() => (only = null)}
+					>Show all</button
+				>
+			</p>
+		{/if}
+		<div class="list">
+			{#each segments as seg (seg.group ? seg.group.cause : `one:${seg.one[0]!.id}`)}
+				{#if seg.group}
+					<AlertGroup group={seg.group} />
+				{:else}
+					<AlertList list={seg.one} act />
+				{/if}
+			{/each}
+		</div>
 	{/if}
 	<a class="link" href="/alerts/batteries">All batteries, lowest first</a>
 	{#if session.can('automations:write')}
@@ -53,7 +105,7 @@
 
 <style>
 	.stack {
-		max-width: 720px;
+		max-width: 860px;
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-4);
@@ -92,6 +144,19 @@
 		margin: 0;
 		color: var(--alert);
 		font-weight: 600;
+	}
+	.list {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+	.only {
+		margin: 0;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2);
+		color: var(--ink-muted);
 	}
 	.link {
 		align-self: flex-start;

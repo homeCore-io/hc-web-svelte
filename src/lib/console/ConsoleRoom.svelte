@@ -43,7 +43,9 @@
 	import { isPlayer } from './media.js';
 	import { RoomNow } from './roomNow.svelte.js';
 	import HeaderPills from './HeaderPills.svelte';
-	import { tabToShow, tabWith } from './layout.js';
+	import { isSparse, tabToShow, tabWith } from './layout.js';
+	import { openDevice } from '#lib/popup.js';
+	import { session } from '#lib/me.svelte.js';
 	import type { TabId } from './room.js';
 	import type { Component } from 'svelte';
 	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
@@ -71,7 +73,10 @@
 	let whole = $state<HTMLElement>();
 	let fits = $state(true);
 	let measured = $state(false);
-	const board = $derived(lay.view === 'board' || (lay.view === 'auto' && fits));
+	// A room with next to nothing in it is one page whatever the screen: tabs
+	// would hold a single thing each.
+	const few = $derived(isSparse(arranged.shown));
+	const board = $derived(lay.view === 'board' || (lay.view === 'auto' && (fits || few)));
 	$effect(() => {
 		void id;
 		if (lay.view !== 'auto') return;
@@ -113,6 +118,8 @@
 		const both = ids.includes('lights') && ids.includes('switches');
 		return arranged.shown.filter((t) => !(both && t.id === 'switches'));
 	});
+	// A room with next to nothing in it: more of its picture, and what it has listed beside the controls.
+	const sparse = $derived(board && few);
 	const withSwitches = $derived(
 		arranged.shown.some((t) => t.id === 'lights') && arranged.shown.some((t) => t.id === 'switches')
 	);
@@ -234,7 +241,7 @@
 	{#if Customize}<Customize {id} />{:else}<p class="quiet pad">Opening Customize</p>{/if}
 {:else}
 	<div class="croom" bind:this={whole}>
-		<section class="hero" aria-label={room.name}>
+		<section class="hero" class:tall={sparse} aria-label={room.name}>
 			{#if photo}<RoomPhoto
 					src={photo.src}
 					focus={photo.focus}
@@ -336,6 +343,37 @@
 						{/if}
 					</section>
 				{/each}
+				{#if sparse}
+					<section class="bp facts" aria-label={`Everything in ${room.name}`}>
+						<h2 class="bh">In this room</h2>
+						<ul class="things">
+							{#each list as d (d.device_id)}
+								{@const c = card(d)}
+								<li>
+									<button
+										type="button"
+										class="thing"
+										class:on={c.tone === 'on'}
+										onclick={() => openDevice(d.device_id, page.url)}
+									>
+										<span class="fi"><Icon name={c.icon} size={16} /></span>
+										<span class="ft"
+											>{c.name}<small
+												>{d.device_type === 'scene'
+													? 'Scene'
+													: c.stateLine || 'Nothing reported'}</small
+											></span
+										>
+									</button>
+								</li>
+							{/each}
+						</ul>
+						<p class="hint">
+							{list.length === 1 ? 'That is all' : `Those ${list.length} are all`} that {room.name} has.
+							{#if session.can('areas:write')}<a href="/settings/rooms">Add to this room</a>{/if}
+						</p>
+					</section>
+				{/if}
 			</div>
 		{:else}
 			<!-- svelte-ignore a11y_interactive_supports_focus -->
@@ -670,6 +708,83 @@
 	}
 	.bp.wide {
 		flex-basis: 520px;
+	}
+	/* A sparse room: its picture stands taller, and what it has is listed beside its controls. */
+	.hero.tall {
+		min-height: clamp(240px, 40dvh, 420px);
+	}
+	/* A short screen (a tablet on its side) keeps the room to one screen first. */
+	@media (max-height: 820px) {
+		.hero.tall {
+			min-height: clamp(150px, 24dvh, 240px);
+		}
+	}
+	.bp.facts {
+		flex: 1 1 280px;
+		max-width: 520px;
+		padding-right: var(--space-3);
+	}
+	.things {
+		list-style: none;
+		margin: 0;
+		padding: 0 var(--space-3) 0 var(--space-4);
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-1);
+	}
+	.thing {
+		width: 100%;
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		min-height: 48px;
+		padding: var(--space-1) var(--space-3);
+		border: 1px solid transparent;
+		border-radius: var(--r-m);
+		background: none;
+		color: var(--ink);
+		font: inherit;
+		text-align: left;
+		cursor: pointer;
+	}
+	.thing:hover {
+		background: color-mix(in srgb, var(--ink) 6%, transparent);
+	}
+	.thing .fi {
+		flex: none;
+		display: grid;
+		place-items: center;
+		width: 32px;
+		height: 32px;
+		border-radius: var(--r-pill);
+		background: color-mix(in srgb, var(--ink) 8%, transparent);
+		color: var(--ink-muted);
+	}
+	.thing.on .fi {
+		background: var(--lit-bg);
+		color: var(--lit-ink);
+	}
+	.thing .ft {
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		font-weight: 600;
+		overflow-wrap: anywhere;
+	}
+	.thing .ft small {
+		font-weight: 400;
+		font-size: var(--text-note);
+		color: var(--ink-muted);
+	}
+	.hint {
+		margin: var(--space-3) var(--space-5) 0;
+		font-size: var(--text-note);
+		color: var(--ink-muted);
+	}
+	.hint a {
+		color: var(--accent);
+		font-weight: 600;
+		text-decoration: none;
 	}
 	/* A column gives way to its panel, so tiles wrap inside it and never poke out. */
 	.bp:not(.lights) :global(.col) {

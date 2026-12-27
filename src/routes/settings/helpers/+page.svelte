@@ -30,6 +30,7 @@
 		descriptorOf,
 		helperKinds,
 		idFor,
+		markOf,
 		isHelper,
 		remaining,
 		valuesFrom,
@@ -42,6 +43,7 @@
 	import SaveBar from '#lib/components/admin/SaveBar.svelte';
 	import SectionForm from '#lib/components/form/SectionForm.svelte';
 	import Toggle from '#lib/components/Toggle.svelte';
+	import HelperMark from '#lib/components/admin/HelperMark.svelte';
 
 	// A second's tick while a timer is shown running.
 	let tick = $state(Date.now());
@@ -231,6 +233,9 @@
 		);
 	};
 	const a = $derived(helper?.attributes ?? {});
+	// A running timer's words count down with its face, by the second; the
+	// house's clock is slower and would read a different time left beside it.
+	const when = (d: CoreDevice) => (d.attributes.state === 'running' ? tick : now.now);
 	const left = $derived(helper ? remaining(a, tick) : null);
 	const isOn = $derived(
 		a.on === true || a.state === 'running' || a.active === true || a.above === true
@@ -307,12 +312,13 @@
 										void open(`?h=${encodeURIComponent(h.device_id)}`);
 									}}
 								>
+									<HelperMark mark={markOf(h.device_type ?? '', at, tick)} />
 									<span class="text">
 										<strong>{displayName(h)}</strong>
 										<span class="hc-small">{r?.name ?? 'No room'}</span>
 									</span>
 									<span class="hc-state" class:on class:off={!on}
-										>{cardFor(h, now.now).stateLine}</span
+										>{cardFor(h, when(h)).stateLine}</span
 									>
 								</a>
 							</li>
@@ -351,7 +357,7 @@
 							</div>
 							{#if helper && !making}
 								<span class="hc-state tag" class:on={isOn} class:off={!isOn}
-									>{cardFor(helper, now.now).stateLine}</span
+									>{cardFor(helper, when(helper)).stateLine}</span
 								>
 							{/if}
 						</div>
@@ -365,6 +371,7 @@
 							{#if helper && !making}
 								<div class="live" class:on={isOn}>
 									{#if kind.type === 'timer'}
+										<HelperMark mark={markOf('timer', a, tick)} size={72} />
 										<span class="big"
 											>{left !== null ? clock(left) : clock(Number(a.duration_secs) || 0)}</span
 										>
@@ -392,6 +399,9 @@
 													onclick={() => command({ command: 'cancel' })}>Cancel</button
 												>
 											{:else}
+												{#if !(Number(a.default_secs ?? a.duration_secs) > 0)}
+													<small class="why">Set how long it runs for first</small>
+												{/if}
 												<button
 													type="button"
 													class="hc-btn go"
@@ -715,6 +725,12 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-2);
+	}
+	/* Why Start is grey, said where a finger can read it. */
+	.why {
+		color: var(--ink-muted);
+		font-size: var(--text-small);
+		text-align: right;
 	}
 	.setto {
 		width: 180px;

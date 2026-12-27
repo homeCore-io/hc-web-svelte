@@ -17,6 +17,9 @@
 	import { live } from '#lib/live.svelte.js';
 	import { devices } from '#lib/devices.svelte.js';
 	import { kindsBy } from '#lib/pluginKinds.js';
+	import { fitDots, glanceBy } from '#lib/pluginGlance.js';
+	import { batteryLow, cardFor } from '#lib/card.js';
+	import Icon from '#lib/components/Icon.svelte';
 	import {
 		heldBy,
 		incomingVersion,
@@ -111,6 +114,24 @@
 	const held = $derived(devices.loaded ? heldBy(Object.values(devices.byId)) : null);
 	// With no description from the registry, a row says what it holds.
 	const holds = $derived(devices.loaded ? kindsBy(Object.values(devices.byId)) : {});
+	// Each plugin's devices as they are now: a dot each, and what is on or wrong.
+	const glance = $derived(
+		devices.loaded
+			? glanceBy(Object.values(devices.byId), (d) => {
+					const c = cardFor(d);
+					return {
+						kind: c.kind,
+						name: c.name,
+						icon: c.icon,
+						tone: c.tone,
+						available: c.available,
+						low: batteryLow(d)
+					};
+				})
+			: {}
+	);
+	/** The most dots a card draws; the rest are counted. */
+	const DOTS = 48;
 	const rows = $derived(
 		list ? withHeld(rowsOf(list, registry, clock.now, core.version), held) : []
 	);
@@ -298,53 +319,73 @@
 					{/if}
 				{/each}
 			</div>
-			<section class="hc-panel">
-				{#if shown.length === 0}
+			{#if shown.length === 0}
+				<section class="hc-panel">
 					<div class="hc-empty">
 						<strong>None like that</strong>
 						<button type="button" class="hc-btn small" onclick={() => (chip = 'all')}
 							>Show them all</button
 						>
 					</div>
-				{:else}
-					<ul class="hc-list" aria-label="Plugins">
-						{#each shown as r (r.id)}
-							<li>
-								<a class="hc-item row" href={href(r.id)}>
-									<span class="hc-item-icon" class:trouble={troubled(r)} aria-hidden="true"
-										><Plug size={16} strokeWidth={1.9} /></span
-									>
-									<span class="hc-item-body who">
-										<span>{r.name}</span>
-										<span class="hc-small what" class:bad={!!r.notice}
-											>{r.notice
-												? r.notice.message
-												: r.what || holds[r.id] || 'No devices yet'}</span
-										>
+				</section>
+			{:else}
+				<ul class="cards" aria-label="Plugins">
+					{#each shown as r (r.id)}
+						{@const g = glance[r.id]}
+						{@const fit = fitDots(g?.dots ?? [], DOTS)}
+						<li>
+							<a
+								class="card"
+								class:trouble={troubled(r)}
+								class:idle={kindOf(r) === 'off'}
+								href={href(r.id)}
+							>
+								<span class="top">
+									<span class={`mark ${kindOf(r)}`} aria-hidden="true">
+										{#if g?.icon}<Icon name={g.icon} size={22} />{:else}<Plug
+												size={22}
+												strokeWidth={1.8}
+											/>{/if}
 									</span>
-									<span class="ver">
-										<span>{r.version ?? 'No version'}</span>
-										{#if arriving.has(r.id)}<span class="hc-state info"
-												>Updating to {arriving.get(r.id)}</span
-											>{:else if r.update}<span class="hc-state on">Update to {r.update}</span
-											>{:else if behind.has(r.id)}<span class="hc-state on"
-												>{updateWord(behind.get(r.id))}</span
-											>{/if}
+									<span class="who">
+										<span class="name">{r.name}</span>
+										<span class="ver">{r.version ?? 'No version'}</span>
 									</span>
-									<span class="num hc-small"
-										>{r.devices === 1 ? 'One device' : `${r.devices} devices`}</span
-									>
 									<span class="state">
 										<span class={`hc-state ${kindOf(r)}`}>{r.state.word}</span>
 										{#if r.state.detail}<span class="hc-small">{r.state.detail}</span>{/if}
 									</span>
+								</span>
+								<span class="hc-small what" class:bad={!!r.notice}
+									>{r.notice ? r.notice.message : r.what || holds[r.id] || 'No devices yet'}</span
+								>
+								{#if fit.shown.length}
+									<span class="dots" aria-hidden="true">
+										{#each fit.shown as d (d.id)}<i class={d.tone} title={d.name}></i>{/each}
+										{#if fit.more}<span class="more">+{fit.more}</span>{/if}
+									</span>
+								{/if}
+								<span class="foot">
+									<span class="hc-small count"
+										>{r.devices === 0
+											? 'No devices'
+											: r.devices === 1
+												? 'One device'
+												: `${r.devices} devices`}{g && g.total ? ` · ${g.words}` : ''}</span
+									>
+									{#if arriving.has(r.id)}<span class="hc-state info"
+											>Updating to {arriving.get(r.id)}</span
+										>{:else if r.update}<span class="hc-state on">Update to {r.update}</span
+										>{:else if behind.has(r.id)}<span class="hc-state on"
+											>{updateWord(behind.get(r.id))}</span
+										>{/if}
 									<ChevronRight size={18} aria-hidden="true" />
-								</a>
-							</li>
-						{/each}
-					</ul>
-				{/if}
-			</section>
+								</span>
+							</a>
+						</li>
+					{/each}
+				</ul>
+			{/if}
 		{/if}
 
 		{#if behind.size}
@@ -362,63 +403,145 @@
 		opacity: 0.7;
 		font-variant-numeric: tabular-nums;
 	}
-	li + li .row {
-		border-top: 1px solid var(--card-line);
+	.cards {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+		gap: var(--space-3);
 	}
-	li:first-child .row {
-		border-top: 0;
-	}
-	.row {
-		flex-wrap: nowrap;
+	.card {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
+		height: 100%;
+		box-sizing: border-box;
+		padding: var(--space-4);
+		border: 1px solid var(--card-line);
+		border-radius: var(--r-l);
+		background: var(--surface);
 		color: var(--ink);
 		text-decoration: none;
 	}
-	.row:hover {
+	.card:hover {
+		border-color: var(--line-strong);
 		background: var(--surface-2);
 	}
-	.row > :global(svg) {
+	.card.trouble {
+		border-color: var(--state-bad);
+	}
+	.card.idle .mark,
+	.card.idle .dots {
+		opacity: 0.55;
+	}
+	.top {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		min-width: 0;
+	}
+	.mark {
 		flex: none;
+		display: grid;
+		place-items: center;
+		width: 44px;
+		height: 44px;
+		border-radius: var(--r-m);
+		background: var(--surface-2);
 		color: var(--ink-muted);
+	}
+	.mark.good {
+		background: var(--state-good-bg);
+		color: var(--state-good-ink);
+	}
+	.mark.bad {
+		background: var(--state-bad-bg);
+		color: var(--state-bad-ink);
 	}
 	.who {
 		display: flex;
 		flex-direction: column;
-		flex: 3 1 200px;
+		flex: 1 1 auto;
+		min-width: 0;
 	}
-	.what {
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-	.what.bad {
-		color: var(--state-bad-ink);
-	}
-	.trouble {
-		background: var(--state-bad-bg);
-		color: var(--state-bad-ink);
+	.name {
+		font-weight: 600;
+		overflow-wrap: anywhere;
 	}
 	.ver {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: 2px;
-		flex: 1 1 130px;
-		min-width: 0;
 		font-family: var(--font-num);
 		font-size: var(--text-note);
-	}
-	.ver .hc-state {
-		font-family: var(--font);
-	}
-	.num {
-		flex: 0 0 90px;
+		color: var(--ink-muted);
 	}
 	.state {
 		display: flex;
 		flex-direction: column;
+		align-items: flex-end;
 		gap: 2px;
-		flex: 1 1 150px;
+		flex: none;
+		max-width: 50%;
+		text-align: right;
+	}
+	.what {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		overflow: hidden;
+	}
+	.what.bad {
+		color: var(--state-bad-ink);
+	}
+	.dots {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 4px;
+		margin-top: auto;
+		padding-top: var(--space-1);
+	}
+	.dots i {
+		width: 12px;
+		height: 12px;
+		border-radius: var(--r-pill);
+		background: var(--track-off);
+	}
+	.dots i.on {
+		background: var(--state-on);
+	}
+	.dots i.neutral {
+		background: var(--ink-muted);
+		opacity: 0.55;
+	}
+	.dots i.alert {
+		background: var(--state-bad);
+	}
+	.dots i.gone {
+		background: none;
+		box-shadow: inset 0 0 0 1.5px var(--state-bad);
+	}
+	.more {
+		font-size: var(--text-small);
+		color: var(--ink-muted);
+		font-variant-numeric: tabular-nums;
+	}
+	.foot {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
 		min-width: 0;
+	}
+	.card:not(:has(.dots)) .foot {
+		margin-top: auto;
+	}
+	.foot .count {
+		flex: 1 1 auto;
+		min-width: 0;
+	}
+	.foot > :global(svg) {
+		flex: none;
+		color: var(--ink-muted);
 	}
 	.raw {
 		margin-top: 6px;
@@ -439,24 +562,5 @@
 		margin: 0;
 		color: var(--ink-muted);
 		font-size: var(--text-note);
-	}
-	@media (max-width: 760px) {
-		.row {
-			flex-wrap: wrap;
-		}
-		.who {
-			flex: 1 1 60%;
-		}
-		.num {
-			display: none;
-		}
-		.ver,
-		.state {
-			flex: 1 1 40%;
-			padding-left: 44px;
-		}
-		.state {
-			padding-left: 0;
-		}
 	}
 </style>

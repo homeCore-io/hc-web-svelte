@@ -11,7 +11,7 @@
 	import SettingsPage from '#lib/components/SettingsPage.svelte';
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
 	import { rotations } from '#lib/rotations.svelte.js';
-	import { summary } from '#lib/rotations.js';
+	import { choiceName, choiceSources, summary } from '#lib/rotations.js';
 	import { devices } from '#lib/devices.svelte.js';
 	import { displayName } from '#lib/devices.js';
 	import { session } from '#lib/me.svelte.js';
@@ -44,8 +44,13 @@
 			.filter(Boolean)
 			.join(' · ')
 	);
-	/** Dots for a rotation's choices: at most this many, the rest said as a number. */
-	const DOTS = 12;
+	/** A rotation's choices as the strip names them: at most this many, the rest said as a number. */
+	const SHOWN = 10;
+	const names = (r: (typeof rotations.list)[number]) => {
+		const d = devices.byId[r.device_id];
+		const sources = d ? choiceSources(d) : [];
+		return r.choices.map((c) => choiceName(c, sources));
+	};
 
 	async function play(id: string) {
 		busy = id;
@@ -105,23 +110,11 @@
 					{#each rotations.list as r (r.id)}
 						{@const now = r.now}
 						{@const gone = !devices.byId[r.device_id] && devices.loaded}
-						<li class="hc-item">
+						<li class="hc-item rot">
 							<span class="hc-item-icon" aria-hidden="true"><Shuffle size={16} /></span>
 							<a href={`/settings/rotations/${r.id}`} class="hc-item-body open">
 								<span>{r.name}</span>
 								<span class="hc-small">{deviceName(r.device_id)} · {summary(r)}</span>
-								<span class="dots" aria-hidden="true">
-									{#each r.choices.slice(0, DOTS) as _, i (i)}
-										<i
-											class:now={now?.current === i}
-											class:next={now?.next === i && now?.current !== i}
-											class:gone={now?.missing.includes(i)}
-										></i>
-									{/each}
-									{#if r.choices.length > DOTS}<span class="hc-small"
-											>and {r.choices.length - DOTS} more</span
-										>{/if}
-								</span>
 								{#if now?.missing_names.length}
 									<span class="warn"
 										><CircleAlert size={14} aria-hidden="true" />
@@ -130,6 +123,22 @@
 									>
 								{/if}
 							</a>
+							<ol class="strip" aria-label={`What ${r.name} plays, in order`}>
+								{#each names(r).slice(0, SHOWN) as n, i (i)}
+									{@const isNow = now?.current === i}
+									{@const isNext = now?.next === i && !isNow}
+									{@const isGone = !!now?.missing.includes(i)}
+									<li class:now={isNow} class:next={isNext} class:gone={isGone}>
+										{#if isNow}<span class="tag">Now</span>{:else if isNext}<span class="tag"
+												>Next</span
+											>{:else if isGone}<span class="tag">Gone</span>{/if}
+										<span class="nm">{n}</span>
+									</li>
+								{/each}
+								{#if r.choices.length > SHOWN}<li class="more">
+										and {r.choices.length - SHOWN} more
+									</li>{/if}
+							</ol>
 							<span class="state">
 								{#if gone}
 									<span class="hc-state bad">Device gone</span>
@@ -178,28 +187,62 @@
 	.open:hover > span:first-child {
 		text-decoration: underline;
 	}
-	.dots {
+	.rot {
+		flex-wrap: wrap;
+	}
+	.strip {
+		order: 5;
+		flex: 1 1 100%;
 		display: flex;
 		flex-wrap: wrap;
+		gap: var(--space-2);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.strip li {
+		display: inline-flex;
 		align-items: center;
-		gap: 4px;
-		margin-top: 4px;
-	}
-	.dots i {
-		width: 14px;
-		height: 6px;
+		gap: var(--space-2);
+		max-width: 100%;
+		padding: 4px var(--space-3);
+		border: 1px solid var(--line);
 		border-radius: var(--r-pill);
-		background: var(--line-strong);
+		background: var(--surface-2);
+		color: var(--ink-muted);
+		font-size: var(--text-small);
 	}
-	.dots i.next {
+	.strip .nm {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.strip .tag {
+		font-weight: 700;
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+		font-size: 0.68rem;
+	}
+	.strip li.now {
+		border-color: var(--state-on);
 		background: var(--state-on-bg);
-		box-shadow: inset 0 0 0 1px var(--state-on);
+		color: var(--state-on-ink);
 	}
-	.dots i.now {
-		background: var(--state-on);
+	.strip li.next {
+		border-color: var(--state-on);
+		border-style: dashed;
+		color: var(--ink);
 	}
-	.dots i.gone {
-		background: var(--state-bad);
+	.strip li.gone {
+		border-color: var(--state-bad);
+		color: var(--state-bad-ink);
+		text-decoration: line-through;
+	}
+	.strip li.gone .tag {
+		text-decoration: none;
+	}
+	.strip li.more {
+		border-style: dashed;
 	}
 	.state {
 		display: flex;

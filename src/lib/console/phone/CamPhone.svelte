@@ -146,7 +146,7 @@
 						aria-pressed={e.key === eventKey}
 						onclick={() => showEvent(e.key, e.cam)}
 					>
-						<EventShot plugin={c?.device.plugin_id} path={e.snapshot} cam={e.cam} />
+						<EventShot plugin={c?.device.plugin_id} path={e.snapshot} cam={e.cam} kind={e.kind} />
 						<span class="et"
 							><b>{kindName(e.kind)}</b>{cams.length > 1 ? ` · ${nameOf(e.cam)}` : ''}<small
 								>{at(e.at)} · {agoWord(e.at, clock.now)}</small

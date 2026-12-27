@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	markOf,
 	clock,
 	configFrom,
 	createBody,
@@ -73,5 +74,46 @@ describe('helpers', () => {
 		expect(remaining({ state: 'idle' }, now)).toBeNull();
 		expect(clock(138)).toBe('2:18');
 		expect(clock(3725)).toBe('1:02:05');
+	});
+});
+
+describe('markOf', () => {
+	const at = Date.parse('2026-12-27T12:00:00Z');
+	it('draws a running timer by what is left', () => {
+		const m = markOf(
+			'timer',
+			{ state: 'running', duration_secs: 100, started_at: '2026-12-27T11:59:35Z' },
+			at
+		);
+		expect(m).toEqual({ kind: 'timer', state: 'running', share: 0.75 });
+	});
+	it('draws a paused or canceled timer where it stopped, a finished one empty, an idle one full', () => {
+		expect(markOf('timer', { state: 'paused', duration_secs: 60, remaining_secs: 15 }, at)).toEqual(
+			{ kind: 'timer', state: 'paused', share: 0.25 }
+		);
+		expect(
+			markOf('timer', { state: 'cancelled', duration_secs: 300, remaining_secs: 300 }, at)
+		).toEqual({ kind: 'timer', state: 'cancelled', share: 1 });
+		expect(markOf('timer', { state: 'finished', duration_secs: 3 }, at)).toEqual({
+			kind: 'timer',
+			state: 'finished',
+			share: 0
+		});
+		expect(markOf('timer', { state: 'idle', duration_secs: 0 }, at)).toEqual({
+			kind: 'timer',
+			state: 'idle',
+			share: 1
+		});
+	});
+	it('takes a state it does not know as idle', () => {
+		expect(markOf('timer', { state: 'odd' }, at).kind).toBe('timer');
+		expect((markOf('timer', { state: 'odd' }, at) as { state: string }).state).toBe('idle');
+	});
+	it('draws a switch, a count and anything else as a light', () => {
+		expect(markOf('switch', { on: true }, at)).toEqual({ kind: 'switch', on: true });
+		expect(markOf('counter', { value: 7 }, at)).toEqual({ kind: 'count', text: '7' });
+		expect(markOf('counter', { value: 12400 }, at)).toEqual({ kind: 'count', text: '12k' });
+		expect(markOf('threshold', { above: true }, at)).toEqual({ kind: 'light', on: true });
+		expect(markOf('group', {}, at)).toEqual({ kind: 'light', on: false });
 	});
 });

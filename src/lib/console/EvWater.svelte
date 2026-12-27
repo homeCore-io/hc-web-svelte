@@ -1,16 +1,19 @@
 <!--
 	Everywhere › Water (the Everywhere board): a sensor finding water comes
 	first, as a pill that shuts the water off; then every valve, its handle
-	across the pipe when shut, with Shut off or Turn water on; then every leak
-	sensor, room by room. Shutting one valve off goes at once and turning it
+	across the pipe when shut and water running through it when open, with
+	Shut off or Turn water on; then every leak sensor, room by room, each a
+	drop that opens the sensor: ticked when dry, blue over a puddle when wet. Shutting one valve off goes at once and turning it
 	back on asks, as in its room's Water tab; "Shut off all water" asks first.
 -->
 <script lang="ts">
-	import Droplet from '@lucide/svelte/icons/droplet';
+	import { page } from '$app/state';
 	import { commands } from '#lib/commands.svelte.js';
 	import { ask } from '#lib/confirm.svelte.js';
 	import { session } from '#lib/me.svelte.js';
 	import type { CoreDevice } from '#lib/devices.js';
+	import { openDevice } from '#lib/popup.js';
+	import EvArt from './EvArt.svelte';
 	import EvHead from './EvHead.svelte';
 	import { shortName } from './room.js';
 	import { valveOpen, valveWant, wet } from './water.js';
@@ -108,6 +111,7 @@
 				<svg class="pipe" class:on viewBox="0 0 160 90" aria-hidden="true">
 					<rect class="tube" x="0" y="34" width="160" height="22" rx="4" />
 					<rect class="flow" x="0" y="38" width="160" height="14" rx="3" />
+					<path class="run" d="M4 45h152" />
 					<circle class="wheel" cx="80" cy="45" r="22" />
 					<rect class="handle" x="62" y="41" width="36" height="8" rx="4" />
 				</svg>
@@ -144,20 +148,25 @@
 				{:else}
 					<div class="evname"><b>{r.place.name}</b></div>
 				{/if}
-				<div class="pills">
+				<div class="tiles">
 					{#each r.sensors as d (d.device_id)}
 						{@const isWet = d.available && wet(d)}
-						<span
-							class="spill"
+						<button
+							type="button"
+							class="stile"
 							class:wet={isWet}
 							class:ok={d.available && !isWet}
 							class:bad={!d.available}
-							><Droplet size={13} strokeWidth={2.4} aria-hidden="true" />{nameOf(d, r.place)}: {!d.available
-								? 'Offline'
-								: isWet
-									? 'Water!'
-									: 'Dry'}</span
+							title={`Open ${d.name_override ?? d.name}`}
+							onclick={() => openDevice(d.device_id, page.url)}
 						>
+							<EvArt kind="drop" ok={!isWet} away={!d.available} />
+							<span class="tw"
+								><b>{nameOf(d, r.place)}</b><small
+									>{!d.available ? 'Offline' : isWet ? 'Water!' : 'Dry'}</small
+								></span
+							>
+						</button>
 					{/each}
 				</div>
 			</div>
@@ -174,11 +183,11 @@
 		margin-top: 14px;
 	}
 	.valve {
-		min-height: 64px;
+		min-height: 80px;
 	}
 	.pipe {
-		width: 80px;
-		height: 45px;
+		width: 112px;
+		height: 63px;
 		flex: none;
 	}
 	.tube {
@@ -191,6 +200,30 @@
 	}
 	.pipe.on .flow {
 		opacity: 0.8;
+	}
+	/* Water on the move: light dashes running along the pipe while it's open. */
+	.run {
+		fill: none;
+		/* style-guard: ok water in the pipe, drawn as the pipe's own colors are */
+		stroke: #cfe3ff;
+		stroke-width: 3;
+		stroke-linecap: round;
+		stroke-dasharray: 10 16;
+		opacity: 0;
+	}
+	.pipe.on .run {
+		opacity: 0.7;
+		animation: run 1.3s linear infinite;
+	}
+	@keyframes run {
+		to {
+			stroke-dashoffset: -26;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.pipe.on .run {
+			animation: none;
+		}
 	}
 	.wheel {
 		fill: #2a2e38;
@@ -226,7 +259,7 @@
 	/* On a phone: the pipe and its name, then how it is and its button. */
 	:global(.ev.phone) .valve {
 		display: grid;
-		grid-template-columns: 80px minmax(0, 1fr);
+		grid-template-columns: 112px minmax(0, 1fr);
 		grid-template-areas:
 			'pipe name'
 			'word btn';

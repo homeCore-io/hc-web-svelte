@@ -192,7 +192,12 @@
 						onclick={() => showEvent(e.key, e.cam)}
 					>
 						<span class="pic"
-							><EventShot plugin={c?.device.plugin_id} path={e.snapshot} cam={e.cam} /></span
+							><EventShot
+								plugin={c?.device.plugin_id}
+								path={e.snapshot}
+								cam={e.cam}
+								kind={e.kind}
+							/></span
 						>
 						<span class="et"
 							>{kindName(e.kind)}{cams.length > 1 ? ` · ${nameOf(e.cam)}` : ''}<small

@@ -93,6 +93,17 @@ describe('the device list', () => {
 		).toEqual(['a']);
 	});
 
+	it('keeps to one kind, where a search for its name finds more', () => {
+		const some = rows.find((r) => !r.scene)!;
+		const only = shownRows(rows, { ...s, filter: 'all', kind: some.kindLabel });
+		expect(only.length).toBeGreaterThan(0);
+		expect(only.every((r) => r.kindLabel === some.kindLabel)).toBe(true);
+		expect(shownRows(rows, { ...s, filter: 'all', kind: '' })).toHaveLength(
+			shownRows(rows, { ...s, filter: 'all' }).length
+		);
+		expect(shownRows(rows, { ...s, filter: 'all', kind: 'No such kind' })).toEqual([]);
+	});
+
 	it('says what is wrong', () => {
 		const a = rows.find((r) => r.id === 'a')!;
 		expect(a.batteryLow && a.warn).toBe(true);
@@ -119,5 +130,23 @@ describe('a copy of a plugin', () => {
 		expect(pluginKind('plugin.lutron-2')).toBe('lutron');
 		expect(pluginKind('plugin.lutron')).toBe('lutron');
 		expect(pluginKind('plugin.my-thing-2')).toBe('my-thing-2');
+	});
+});
+
+describe('segments', () => {
+	it('keeps the biggest and gathers the rest', async () => {
+		const { segments } = await import('./inventory.js');
+		const list = [5, 4, 3, 2, 1, 1, 1].map((count, i) => ({ id: `k${i}`, label: `K${i}`, count }));
+		const parts = segments(list, 4);
+		expect(parts.map((p) => p.id)).toEqual(['k0', 'k1', 'k2', '']);
+		expect(parts.at(-1)).toMatchObject({ label: '4 more', count: 5 });
+		expect(parts.reduce((n, p) => n + p.share, 0)).toBeCloseTo(1);
+	});
+	it('is empty for an empty house, and whole when everything fits', async () => {
+		const { segments } = await import('./inventory.js');
+		expect(segments([])).toEqual([]);
+		expect(segments([{ id: 'a', label: 'A', count: 2 }])).toEqual([
+			{ id: 'a', label: 'A', count: 2, share: 1 }
+		]);
 	});
 });

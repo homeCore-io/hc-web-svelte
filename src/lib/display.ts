@@ -126,3 +126,16 @@ export function reloadDue(reload: string | null | undefined, now: Date): boolean
 	const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 	return hhmm === reload;
 }
+
+/** The tabs a display's small drawing has room for, and how many more it carries. */
+export function tabsShown<T>(tabs: T[], room = 4): { shown: T[]; more: number } {
+	if (tabs.length <= room) return { shown: tabs, more: 0 };
+	return { shown: tabs.slice(0, room - 1), more: tabs.length - (room - 1) };
+}
+
+/** A display counts as in use when it asked for something in the last two minutes. */
+export function inUseAt(lastUsed: string | null, now: number): boolean {
+	if (!lastUsed) return false;
+	const at = Date.parse(lastUsed);
+	return Number.isFinite(at) && Math.round((now - at) / 60_000) < 2;
+}

@@ -41,6 +41,7 @@
 	const filter = $derived((params.get('show') as Filter | null) ?? 'all');
 	const plugin = $derived(params.get('plugin') ?? '');
 	const scenes = $derived(params.has('scenes'));
+	const kind = $derived(params.get('kind') ?? '');
 	let query = $state(page.url.searchParams.get('q') ?? '');
 	function set(key: string, value: string | null) {
 		const next = new URL(page.url.href);
@@ -50,7 +51,7 @@
 	}
 
 	const rows = $derived(rowsOf(devices.byId, rooms.list, clock.now));
-	const shape = $derived({ plugin, scenes, query });
+	const shape = $derived({ plugin, scenes, query, kind });
 	const shown = $derived(shownRows(rows, { ...shape, filter }));
 	// A long house is drawn a hundred at a time; choosing and Export still take all that match.
 	const PAGE = 100;
@@ -68,14 +69,9 @@
 	const whole = $derived(counts(rows, { plugin: '', scenes, query: '' }));
 	const kindParts = $derived(segments(kinds(rows, scenes), 8));
 	const pluginParts = $derived(segments(byPlugin, 8));
-	// A kind is found the way the search box finds it.
-	const kindChosen = $derived(
-		kindParts.find((k) => k.id.toLowerCase() === query.trim().toLowerCase())?.id ?? ''
-	);
-	function pickKind(label: string) {
-		query = label;
-		set('q', label);
-	}
+	// A kind is its own filter: searching for "Light" would also find a switch
+	// named Garage Lights and the lightning sensor.
+	const pickKind = (label: string) => set('kind', label);
 	const facts = $derived(
 		devices.loaded
 			? [
@@ -296,7 +292,7 @@
 				total={whole.all}
 				offline={whole.offline}
 				battery={whole.battery}
-				kind={kindChosen}
+				{kind}
 				{plugin}
 				{filter}
 				onkind={pickKind}
@@ -327,6 +323,14 @@
 					>
 				{/each}
 			</div>
+			{#if kind}
+				<button
+					type="button"
+					class="hc-chip on"
+					aria-label={`Only ${kind}: show every kind`}
+					onclick={() => set('kind', null)}>Only {kind} <X size={14} aria-hidden="true" /></button
+				>
+			{/if}
 			<span class="grow"></span>
 			<!-- On a phone too: the chips wrap, the filters follow below them (#82). -->
 			<label class="pick"

@@ -93,6 +93,17 @@ describe('the device list', () => {
 		).toEqual(['a']);
 	});
 
+	it('keeps to one kind, where a search for its name finds more', () => {
+		const some = rows.find((r) => !r.scene)!;
+		const only = shownRows(rows, { ...s, filter: 'all', kind: some.kindLabel });
+		expect(only.length).toBeGreaterThan(0);
+		expect(only.every((r) => r.kindLabel === some.kindLabel)).toBe(true);
+		expect(shownRows(rows, { ...s, filter: 'all', kind: '' })).toHaveLength(
+			shownRows(rows, { ...s, filter: 'all' }).length
+		);
+		expect(shownRows(rows, { ...s, filter: 'all', kind: 'No such kind' })).toEqual([]);
+	});
+
 	it('says what is wrong', () => {
 		const a = rows.find((r) => r.id === 'a')!;
 		expect(a.batteryLow && a.warn).toBe(true);

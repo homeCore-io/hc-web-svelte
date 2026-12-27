@@ -146,6 +146,8 @@ export interface Shown {
 	plugin: string;
 	scenes: boolean;
 	query: string;
+	/** One kind only, by the name the band shows ("Light"); '' or absent for all. */
+	kind?: string;
 }
 
 const passes = (r: Row, f: Filter) =>
@@ -161,6 +163,7 @@ function base(rows: Row[], s: Omit<Shown, 'filter'>): Row[] {
 		(r) =>
 			(s.scenes || !r.scene) &&
 			(s.plugin === '' || r.plugin === s.plugin) &&
+			(!s.kind || r.kindLabel === s.kind) &&
 			(q === '' ||
 				q
 					.split(/\s+/)

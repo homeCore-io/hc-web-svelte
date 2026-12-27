@@ -97,7 +97,7 @@
 	{#if v === 'yes'}<span class="mk yes"
 			><Check size={16} aria-hidden="true" /><span class="sr">Yes</span></span
 		>
-	{:else if v === 'see'}<span class="mk see"
+	{:else if v === 'see'}<span class="mk see" title="Can see, not change"
 			><Eye size={16} aria-hidden="true" /><span class="seeword">Can see</span></span
 		>
 	{:else if v === 'no'}<span class="mk not"
@@ -340,6 +340,14 @@
 	}
 	.matrix .mk {
 		justify-content: center;
+	}
+	/* In the table the eye stands alone; its words stay for a screen reader, and the phone's list spells them. */
+	.matrix .seeword {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
 	}
 	.allows {
 		display: grid;

@@ -30,6 +30,7 @@
 		descriptorOf,
 		helperKinds,
 		idFor,
+		markOf,
 		isHelper,
 		remaining,
 		valuesFrom,
@@ -42,6 +43,7 @@
 	import SaveBar from '#lib/components/admin/SaveBar.svelte';
 	import SectionForm from '#lib/components/form/SectionForm.svelte';
 	import Toggle from '#lib/components/Toggle.svelte';
+	import HelperMark from '#lib/components/admin/HelperMark.svelte';
 
 	// A second's tick while a timer is shown running.
 	let tick = $state(Date.now());
@@ -307,6 +309,7 @@
 										void open(`?h=${encodeURIComponent(h.device_id)}`);
 									}}
 								>
+									<HelperMark mark={markOf(h.device_type ?? '', at, tick)} />
 									<span class="text">
 										<strong>{displayName(h)}</strong>
 										<span class="hc-small">{r?.name ?? 'No room'}</span>
@@ -365,6 +368,7 @@
 							{#if helper && !making}
 								<div class="live" class:on={isOn}>
 									{#if kind.type === 'timer'}
+										<HelperMark mark={markOf('timer', a, tick)} size={72} />
 										<span class="big"
 											>{left !== null ? clock(left) : clock(Number(a.duration_secs) || 0)}</span
 										>

@@ -242,6 +242,9 @@
 	/* The table scrolls inside its panel when the window is narrower than its columns. */
 	.tablewrap {
 		overflow-x: auto;
+		/* The words kept for screen readers sit out of the flow: without this they
+		   escape the scrolling box and widen the whole page. */
+		position: relative;
 	}
 	.matrix th,
 	.matrix td {

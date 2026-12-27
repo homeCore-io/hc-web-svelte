@@ -493,6 +493,35 @@ export const updateInterpreter = (runtimeId: string, kind: string, series: strin
 		{ kind, series }
 	);
 
+/**
+ * A program a plugin runs beside itself (Zigbee2MQTT for the Zigbee plugin),
+ * delivered by homeCore: the version it has, and a newer one when one waits.
+ */
+export interface EngineUse {
+	runtime_id: string;
+	plugin_id: string;
+	kind: string;
+	/** The major line the plugin was built for, e.g. `2`. */
+	series: string;
+	version: string;
+	/** The newest the registry lists in the series, when newer than `version`. */
+	update?: string | null;
+	available: string[];
+}
+/** homeCore before engines (0.3.20), or without runtimes or a registry: none. */
+export async function loadEngines(): Promise<Answer<EngineUse[]>> {
+	const r = await call<{ engines: EngineUse[] }>('GET', '/plugin-runtimes/engines');
+	if (r.ok) return { ok: true, data: r.data.engines ?? [] };
+	return r.status === 404 || r.status === 405 || r.status === 503 ? { ok: true, data: [] } : r;
+}
+/** Move one plugin's engine to the newest version of its series; the plugin restarts. */
+export const updateEngine = (runtimeId: string, pluginId: string, kind: string) =>
+	call<{ version: string }>(
+		'POST',
+		`/plugin-runtimes/${encodeURIComponent(runtimeId)}/engines/update`,
+		{ plugin_id: pluginId, kind }
+	);
+
 /** One plugin to bring up to a newer version. */
 export interface Pending {
 	id: string;

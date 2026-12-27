@@ -5,6 +5,17 @@
 	weather now comes from (console/weather.ts).
 -->
 <script lang="ts">
+	import StatDraw from '#lib/components/admin/StatDraw.svelte';
+	import {
+		alertPips,
+		backupMeter,
+		diskParts,
+		pluginPips,
+		shareOf,
+		type Draw
+	} from '#lib/statDraw.js';
+	import { nameOf, type PluginRecord } from '#lib/plugins.js';
+	import { BACKUP_DUE_DAYS } from '#lib/settings.js';
 	import { whileShown } from '#lib/refresh.js';
 	import { notAdmin } from '#lib/refusals.js';
 	import { dateOf, momentOf, timeOf } from '#lib/when.js';
@@ -88,6 +99,7 @@
 	let levelMissing = $state(false);
 	// Turned off on purpose isn't trouble: counted apart from the ones meant to run.
 	let plugins = $state<PluginHealth | null>(null);
+	let pluginList = $state.raw<PluginRecord[]>([]);
 
 	let connections = $state<Connection[] | null>(null);
 
@@ -122,7 +134,10 @@
 		if (v.ok) versions = v.data;
 		if (l.ok) level = l.data.level;
 		else levelMissing = true;
-		if (p.ok) plugins = pluginHealth(p.data);
+		if (p.ok) {
+			plugins = pluginHealth(p.data);
+			pluginList = p.data;
+		}
 	}
 	let updates = $state.raw<{ core?: Latest; app?: Latest }>({});
 	// How many things Diagnostics would show: the last count while it is fresh, or gathered once.
@@ -236,8 +251,8 @@
 		detail: string;
 		href?: string;
 		bad?: boolean;
-		/** The memory notes as a line under the value. */
-		spark?: string;
+		/** The small drawing under the value: pips, a meter, the memory line, the disk in parts. */
+		draw?: Draw;
 	}
 	const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
 	const stats = $derived.by((): Stat[] => {
@@ -245,6 +260,8 @@
 		const due = backupDue(status.last_backup_at, clock.now);
 		const pluginsBad = !!plugins && (plugins.running < plugins.all || plugins.trouble > 0);
 		const memory = status.memory_bytes;
+		const total = devices.loaded ? deviceList.length : status.devices_total;
+		const disk = diskParts(status);
 		return [
 			{
 				label: 'Plugins',
@@ -259,21 +276,28 @@
 						: pluginHealthLine(plugins) || 'All well'
 					: '',
 				href: '/settings/plugins',
-				bad: pluginsBad
+				bad: pluginsBad,
+				draw: pluginList.length ? pluginPips(pluginList, (p) => nameOf(p)) : undefined
 			},
 			{
 				label: 'Devices',
 				value: String(devices.loaded ? deviceList.length : status.devices_total),
 				detail: offline ? `${offline} offline` : 'None offline',
 				href: '/settings/devices',
-				bad: offline > 0
+				bad: offline > 0,
+				draw: {
+					kind: 'meter',
+					share: shareOf(total - offline, total),
+					bad: total > 0 && offline === total
+				}
 			},
 			{
 				label: 'Alerts',
 				value: String(alerts.loud.length),
 				detail: alerts.loud.length ? 'Need a look' : 'None now',
 				href: '/alerts',
-				bad: alerts.loud.length > 0
+				bad: alerts.loud.length > 0,
+				draw: alertPips(alerts.loud)
 			},
 			...(typeof memory === 'number'
 				? [
@@ -281,11 +305,14 @@
 							label: 'Memory',
 							value: size(memory),
 							detail: memoryTrend(status.memory_history),
-							spark: sparkPoints(
-								(status.memory_history ?? []).map((m) => m.bytes),
-								120,
-								24
-							)
+							draw: {
+								kind: 'spark' as const,
+								points: sparkPoints(
+									(status.memory_history ?? []).map((m) => m.bytes),
+									120,
+									24
+								)
+							}
 						}
 					]
 				: []),
@@ -298,8 +325,24 @@
 					? `${timeOf(new Date(status.last_backup_at))}${newestBytes !== null ? ` · ${size(newestBytes)}` : ''}${due ? ' · back up now' : ''}`
 					: 'Back up now',
 				href: '/settings/data',
-				bad: due
-			}
+				bad: due,
+				draw: backupMeter(status.last_backup_at, BACKUP_DUE_DAYS, clock.now)
+			},
+			...(disk && status.disk
+				? [
+						{
+							label: 'Storage',
+							value: `${size(status.disk.free_bytes)} free`,
+							detail: `of ${size(status.disk.total_bytes)} · history ${size(status.history_db_bytes)}${
+								typeof status.backups_bytes === 'number'
+									? ` · backups ${size(status.backups_bytes)}`
+									: ''
+							}`,
+							href: '/settings/data',
+							draw: { kind: 'parts' as const, parts: disk }
+						}
+					]
+				: [])
 		];
 	});
 	const facts = $derived(
@@ -492,7 +535,7 @@
 				</div>
 			{/if}
 
-			<div class="hc-stats">
+			<div class="hc-stats even">
 				{#each stats as t (t.label)}
 					<svelte:element
 						this={t.href ? 'a' : 'div'}
@@ -502,11 +545,7 @@
 					>
 						<span class="hc-eyebrow">{t.label}</span>
 						<span class="hc-stat-value">{t.value}</span>
-						{#if t.spark}
-							<svg class="spark" viewBox="0 0 120 24" preserveAspectRatio="none" aria-hidden="true"
-								><polyline points={t.spark} /></svg
-							>
-						{/if}
+						{#if t.draw}<StatDraw draw={t.draw} />{/if}
 						<span class="hc-small">{t.detail}</span>
 					</svelte:element>
 				{/each}
@@ -958,16 +997,14 @@
 	a.hc-stat:hover {
 		border-color: var(--line-strong);
 	}
-	.spark {
-		width: 100%;
-		max-width: 160px;
-		height: 24px;
+	/* Tiles share each row evenly, so the last row is never one narrow tile beside a gap. */
+	.hc-stats.even {
+		display: flex;
+		flex-wrap: wrap;
 	}
-	.spark polyline {
-		fill: none;
-		stroke: var(--state-info);
-		stroke-width: 1.5;
-		vector-effect: non-scaling-stroke;
+	.hc-stats.even > .hc-stat {
+		flex: 1 1 170px;
+		min-width: 0;
 	}
 	.stack {
 		display: flex;

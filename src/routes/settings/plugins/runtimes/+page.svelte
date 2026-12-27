@@ -549,8 +549,8 @@
 									<div>
 										<b>{kindName(e.kind)} {e.update} is available</b>
 										<span class="quiet"
-											>{pluginLabel(e.plugin_id)} runs {e.version}. Updating restarts it; it's back within
-											a minute or two.</span
+											>{pluginLabel(e.plugin_id)} runs {e.version}. Updating restarts it; it's back
+											within a minute or two.</span
 										>
 									</div>
 									<button

@@ -389,6 +389,12 @@
 	// pairing and removing, as only it knows them.
 	const devices_ = $derived(pluginUis.find(id, 'plugin.devices'));
 	let devicesFailed = $state(false);
+	// Tabs of its own (a Zigbee network's map), after Devices.
+	const ownTabs = $derived(pluginUis.tabs(id));
+	// Its own settings screen, in place of the form made from its settings'
+	// description: for a plugin with more to set than a form shows well.
+	const settings_ = $derived(pluginUis.find(id, 'plugin.settings'));
+	let settingsFailed = $state(false);
 	// One with a page of its own and nothing to list (the Assistant) has no Devices tab.
 	// As everywhere a count of devices is shown: its scenes are run, not listed.
 	// With a device screen of its own, its hub is on Overview and not counted either.
@@ -617,12 +623,14 @@
 	const TABS = $derived<PageTab[]>([
 		{ id: 'overview', label: 'Overview' },
 		...(noDevices ? [] : [{ id: 'devices', label: 'Devices', count: listed }]),
+		...ownTabs.map((t) => ({ id: t.id, label: t.label })),
 		...(canWrite ? [{ id: 'settings', label: 'Settings' }] : []),
 		...(session.isAdmin ? [{ id: 'logs', label: 'Log' }] : []),
 		{ id: 'about', label: 'About' }
 	]);
 	// An address for a tab that isn't there (or isn't theirs) shows Overview.
 	const shown = $derived(TABS.some((t) => t.id === tab) ? tab : 'overview');
+	const ownTab = $derived(ownTabs.find((t) => t.id === shown));
 
 	// ---- the frame's title line ----
 	const tag = $derived.by((): { kind: StateKind; word: string } | undefined => {
@@ -767,9 +775,20 @@
 				</section>
 			{/if}
 			<!-- Read again when it restarts: a new version can bring a new form. -->
-			{#key started}
-				<PluginSettings pluginId={id} {name} running={plugin.enabled} runtime={runsOn?.name} />
-			{/key}
+			{#if settings_ && !settingsFailed}
+				<!-- Its own settings screen. It comes from the running plugin, so a
+				     plugin that is stopped or can't draw it gets the form below. -->
+				<PluginSlot
+					pluginId={id}
+					ui={settings_.ui}
+					slot={settings_.slot}
+					onfail={() => (settingsFailed = true)}
+				/>
+			{:else}
+				{#key started}
+					<PluginSettings pluginId={id} {name} running={plugin.enabled} runtime={runsOn?.name} />
+				{/key}
+			{/if}
 		{:else if shown === 'logs'}
 			<div class="hc-toolbar">
 				<div class="hc-seg" role="group" aria-label="Show lines at this level and above">
@@ -902,6 +921,10 @@
 					</section>
 				{/if}
 			{/if}
+		{:else if ownTab}
+			{#key ownTab.id}
+				<PluginSlot pluginId={id} ui={ownTab.ui} slot={ownTab.slot} />
+			{/key}
 		{:else if shown === 'about'}
 			<div class="cols">
 				<section class="hc-panel">

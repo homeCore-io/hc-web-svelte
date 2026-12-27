@@ -51,7 +51,9 @@
 	// in the meantime, so the tab is never just empty. Cards stay silent.
 	let drawn = $state(false);
 	const waiting = $derived(
-		(slot.slot === 'plugin.page' || slot.slot === 'plugin.devices') && !drawn && !failed
+		['plugin.page', 'plugin.devices', 'plugin.tab', 'plugin.settings'].includes(slot.slot) &&
+			!drawn &&
+			!failed
 	);
 	$effect(() => {
 		drawn = false;

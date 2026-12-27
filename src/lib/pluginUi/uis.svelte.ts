@@ -14,12 +14,16 @@ export interface UiSlot {
 	slot:
 		| 'plugin.page'
 		| 'plugin.devices'
+		| 'plugin.tab'
+		| 'plugin.settings'
 		| 'device.panel'
 		| 'rule.step'
 		| 'device.card'
 		| 'dashboard.card'
 		| string;
 	element: string;
+	/** A `plugin.tab`: its name in the page's address (`?tab=network`). */
+	id?: string;
 	device_types?: string[];
 	/** A dashboard card's name in "Add a card". */
 	label?: string;
@@ -52,6 +56,9 @@ export interface LookSlot {
 
 /** A look's id for a plugin's drawing or piece. */
 export const lookSlotId = (pluginId: string, element: string) => `plugin:${pluginId}/${element}`;
+/** The tabs every plugin's page has: a plugin's own tab can't take one of these names. */
+export const OWN_TABS = ['overview', 'devices', 'settings', 'logs', 'about'];
+
 export interface PluginUi {
 	host_api: number;
 	version: string;
@@ -156,6 +163,28 @@ class PluginUis {
 		const ui = this.byPlugin[pluginId];
 		const slot = ui?.slots.find((s) => s.slot === 'dashboard.card' && s.element === element);
 		return ui && slot ? { ui, slot } : undefined;
+	}
+
+	/**
+	 * A plugin's own tabs on its page (`plugin.tab`), in the order it declared
+	 * them. homeCore passes slots on as written, so the app checks what it
+	 * needs: an id for the address that isn't one of the page's own or used
+	 * twice, and a label.
+	 */
+	tabs(pluginId: string | undefined): { ui: PluginUi; slot: UiSlot; id: string; label: string }[] {
+		const ui = pluginId ? this.byPlugin[pluginId] : undefined;
+		const seen = new Set<string>(OWN_TABS);
+		const out: { ui: PluginUi; slot: UiSlot; id: string; label: string }[] = [];
+		for (const slot of ui?.slots ?? []) {
+			if (slot.slot !== 'plugin.tab') continue;
+			const id = slot.id;
+			const label = typeof slot.label === 'string' ? slot.label.trim() : '';
+			if (typeof id !== 'string' || !/^[a-z][a-z0-9_-]{0,31}$/.test(id) || seen.has(id) || !label)
+				continue;
+			seen.add(id);
+			out.push({ ui: ui!, slot, id, label });
+		}
+		return out;
 	}
 
 	/** The element for a slot of a plugin, if it declared one. */

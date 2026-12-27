@@ -13,6 +13,13 @@
 	import KeyRound from '@lucide/svelte/icons/key-round';
 	import Monitor from '@lucide/svelte/icons/monitor';
 	import Info from '@lucide/svelte/icons/info';
+	import Check from '@lucide/svelte/icons/check';
+	import Minus from '@lucide/svelte/icons/minus';
+	import X from '@lucide/svelte/icons/x';
+	import Eye from '@lucide/svelte/icons/eye';
+	import KeySquare from '@lucide/svelte/icons/key-square';
+	import Clock from '@lucide/svelte/icons/clock';
+	import ShieldCheck from '@lucide/svelte/icons/shield-check';
 	import SettingsPage from '#lib/components/SettingsPage.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import { session } from '#lib/me.svelte.js';
@@ -85,6 +92,21 @@
 	);
 </script>
 
+<!-- What a role may do with one thing: a tick, an eye for see only, a dash for no. The word stays for a screen reader. -->
+{#snippet mark(v: string)}
+	{#if v === 'yes'}<span class="mk yes"
+			><Check size={16} aria-hidden="true" /><span class="sr">Yes</span></span
+		>
+	{:else if v === 'see'}<span class="mk see"
+			><Eye size={16} aria-hidden="true" /><span class="seeword">Can see</span></span
+		>
+	{:else if v === 'no'}<span class="mk not"
+			><X size={16} aria-hidden="true" /><span class="sr">No</span></span
+		>
+	{:else}<span class="mk no"><Minus size={16} aria-hidden="true" /><span class="sr">No</span></span
+		>{/if}
+{/snippet}
+
 {#if !session.isAdmin}
 	<p class="quiet">
 		{notAdmin('People and access are for the house’s admins.', 'manage people')}
@@ -113,67 +135,35 @@
 			<div class="hc-notice bad" role="alert"><span class="hc-notice-text">{failed}</span></div>
 		{:else if people === null}
 			<p class="quiet">Loading…</p>
-		{:else if wide.current}
-			<div class="hc-panel tablewrap">
-				<table class="hc-data" aria-label="People" data-wide-only>
-					<thead>
-						<tr>
-							<th>Person</th>
-							<th>Role</th>
-							<th>PIN</th>
-							<th>Last seen</th>
-							<th class="go"><span class="sr">Open</span></th>
-						</tr>
-					</thead>
-					<tbody>
-						{#each people as p (p.id)}
-							<tr>
-								<th scope="row">
-									<a class="who" href={href(p)}>
-										<Avatar person={p.id} name={p.username} size={36} />
-										<span>
-											<span class="nm"
-												>{p.username}{#if me(p)}<span class="hc-state tag info">You</span
-													>{/if}</span
-											>
-											<span class="hc-small">Since {since(p.created_at)}</span>
-										</span>
-									</a>
-								</th>
-								<td>{roleName(p.role)}</td>
-								<td>
-									{#if p.has_pin === undefined}
-										<span class="muted">Not known</span>
-									{:else}
-										<span class="hc-state" class:good={p.has_pin} class:off={!p.has_pin}
-											>{pin(p)}</span
-										>
-									{/if}
-								</td>
-								<td class="muted">{seen[p.id] ? daysAgo(seen[p.id]!) : 'Not seen lately'}</td>
-								<td class="end"
-									><a class="hc-btn icon quiet" href={href(p)} aria-label={`Open ${p.username}`}
-										><ChevronRight size={18} aria-hidden="true" /></a
-									></td
-								>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
-			</div>
 		{:else}
-			<ul class="hc-panel hc-list phone">
+			<ul class="people" aria-label="People">
 				{#each people as p (p.id)}
 					<li>
-						<a class="hc-item" href={href(p)}>
-							<Avatar person={p.id} name={p.username} size={36} />
-							<span class="hc-item-body">
+						<a class="person" class:me={me(p)} href={href(p)} aria-label={`Open ${p.username}`}>
+							<Avatar person={p.id} name={p.username} size={56} />
+							<span class="body">
 								<span class="nm"
 									>{p.username}{#if me(p)}<span class="hc-state tag info">You</span>{/if}</span
 								>
-								<span class="hc-small"
-									>{[roleName(p.role), pin(p), last(p)].filter(Boolean).join(' · ')}</span
-								>
+								<span class="hc-small">Since {since(p.created_at)}</span>
+								<span class="facts">
+									<span class="fact role"
+										><ShieldCheck size={14} aria-hidden="true" />{roleName(p.role)}</span
+									>
+									{#if p.has_pin === undefined}
+										<span class="fact"><KeySquare size={14} aria-hidden="true" />PIN not known</span
+										>
+									{:else}
+										<span class="fact" class:good={p.has_pin}
+											><KeySquare size={14} aria-hidden="true" />{pin(p)}</span
+										>
+									{/if}
+									<span class="fact"
+										><Clock size={14} aria-hidden="true" />{seen[p.id]
+											? `Seen ${daysAgo(seen[p.id]!)}`
+											: 'Not seen lately'}</span
+									>
+								</span>
 							</span>
 							<ChevronRight size={18} aria-hidden="true" />
 						</a>
@@ -211,12 +201,7 @@
 											<span class="hc-small">{ROLE_WORDS[r.role]?.who ?? ''}</span>
 										</th>
 										{#each cellsOf(r.scopes) as v, i (i)}
-											<td>
-												{#if v === 'yes'}<span class="hc-state good">Yes</span>
-												{:else if v === 'no'}<span class="hc-state off">No</span>
-												{:else if v === 'see'}<span class="hc-state info">Can see</span>
-												{:else}<span class="muted">No</span>{/if}
-											</td>
+											<td>{@render mark(v)}</td>
 										{/each}
 									</tr>
 								{/each}
@@ -234,6 +219,11 @@
 											>{/if}</span
 									>
 									<span class="hc-small">{ROLE_WORDS[r.role]?.what ?? r.scopes.join(', ')}</span>
+									<span class="allows">
+										{#each cellsOf(r.scopes) as v, i (i)}
+											<span class="allow">{@render mark(v)}<span>{COLUMNS[i]?.label}</span></span>
+										{/each}
+									</span>
 								</span>
 							</li>
 						{/each}
@@ -249,18 +239,121 @@
 {/if}
 
 <style>
+	/* The table scrolls inside its panel when the window is narrower than its columns. */
 	.tablewrap {
-		overflow: hidden;
+		overflow-x: auto;
 	}
-	.who {
+	.matrix th,
+	.matrix td {
+		padding-inline: var(--space-3);
+	}
+	.matrix thead th {
+		white-space: normal;
+		min-width: 84px;
+	}
+	.people {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+		gap: var(--space-3);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.person {
 		display: flex;
 		align-items: center;
-		gap: var(--space-3);
+		gap: var(--space-4);
+		height: 100%;
+		box-sizing: border-box;
+		padding: var(--space-4);
+		border: 1px solid var(--card-line);
+		border-radius: var(--r-l);
+		background: var(--surface);
 		color: var(--ink);
 		text-decoration: none;
 	}
-	.who:hover .nm {
-		text-decoration: underline;
+	.person:hover {
+		border-color: var(--line-strong);
+	}
+	.person.me {
+		border-color: var(--state-info);
+	}
+	.person > :global(svg) {
+		flex: none;
+		color: var(--ink-muted);
+	}
+	.body {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+	.facts {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+		margin-top: var(--space-2);
+	}
+	.fact {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		padding: 2px var(--space-2);
+		border: 1px solid var(--line);
+		border-radius: var(--r-pill);
+		color: var(--ink-muted);
+		font-size: var(--text-small);
+	}
+	.fact.role {
+		color: var(--ink);
+		font-weight: 600;
+	}
+	.fact.good {
+		color: var(--state-good);
+	}
+	.mk {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		font-size: var(--text-small);
+	}
+	.mk.yes {
+		color: var(--state-good);
+	}
+	.mk.see {
+		color: var(--state-info);
+	}
+	/* A cross where the role could have had it and does not; a dash where it does not apply. */
+	.mk.not {
+		color: var(--ink-2);
+	}
+	.mk.no {
+		color: var(--ink-muted);
+		opacity: 0.55;
+	}
+	.matrix td {
+		text-align: center;
+	}
+	.matrix thead th:not(:first-child) {
+		text-align: center;
+	}
+	.matrix .mk {
+		justify-content: center;
+	}
+	.allows {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+		gap: 4px var(--space-3);
+		margin-top: var(--space-2);
+		width: 100%;
+	}
+	.allow {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-2);
+		font-size: var(--text-small);
+		color: var(--ink-muted);
 	}
 	.nm {
 		display: flex;
@@ -268,9 +361,6 @@
 		flex-wrap: wrap;
 		gap: var(--space-2);
 		font-weight: 600;
-	}
-	th.go {
-		width: 56px;
 	}
 	.sr {
 		position: absolute;
@@ -290,20 +380,6 @@
 	.matrix tr.mine :is(td, th) {
 		background: var(--nav-on);
 	}
-	.phone li + li {
-		border-top: 1px solid var(--card-line);
-	}
-	.phone a {
-		flex-wrap: nowrap;
-		border-top: 0;
-		color: var(--ink);
-		text-decoration: none;
-	}
-	.phone a > :global(svg) {
-		flex: none;
-		color: var(--ink-muted);
-	}
-	.phone .hc-item-body,
 	section .hc-item-body {
 		display: flex;
 		flex-direction: column;

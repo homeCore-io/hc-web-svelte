@@ -304,6 +304,15 @@
 	.menu button:focus-visible {
 		background: var(--surface-2);
 	}
+	/* By touch, the three dots and the menu's rows are a finger wide. */
+	@media (pointer: coarse) {
+		.stile.dots {
+			padding: 0 15px;
+		}
+		.menu button {
+			height: 44px;
+		}
+	}
 	.trouble {
 		margin: 0 0 10px;
 		color: var(--alert);

@@ -390,6 +390,9 @@
 		.ev {
 			height: auto;
 		}
+		.ev :global(.ipill) {
+			height: 44px;
+		}
 		.ev :global(.evlist) {
 			flex: none;
 			overflow: visible;

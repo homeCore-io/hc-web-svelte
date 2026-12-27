@@ -18,10 +18,18 @@
 	import { agoOf } from '#lib/when.js';
 	import { loadBroker, type BrokerStatus } from '#lib/pluginAdmin.js';
 	import TurnOn from '#lib/components/mqtt/TurnOn.svelte';
+	import StatDraw from '#lib/components/admin/StatDraw.svelte';
+	import { shareOf } from '#lib/statDraw.js';
+	import { fitDots } from '#lib/pluginGlance.js';
+	import { cardFor } from '#lib/card.js';
+	import { devices } from '#lib/devices.svelte.js';
+	import { clock } from '#lib/clock.svelte.js';
 	import AddEcosystem from '#lib/components/mqtt/AddEcosystem.svelte';
 	import {
 		addCatalog,
+		ecosystemDots,
 		ecosystemName,
+		ecosystemPips,
 		loadOverview,
 		looksLike,
 		reloadFolder,
@@ -84,6 +92,22 @@
 	const on = $derived((view?.profiles ?? []).filter((p) => p.name));
 	const broken = $derived((view?.profiles ?? []).filter((p) => !p.name));
 	const deviceCount = $derived(on.reduce((n, p) => n + (p.devices ?? 0), 0));
+	// Each ecosystem's devices as they are now: a dot each, toned as their cards are.
+	const DOTS = 24;
+	const dots = $derived.by(() => {
+		const all = Object.values(devices.byId);
+		const out: Record<string, ReturnType<typeof fitDots>> = {};
+		for (const p of on)
+			out[p.file] = fitDots(
+				ecosystemDots(all, p.instance, (d) => {
+					const c = cardFor(d);
+					return { name: c.name, tone: c.available ? c.tone : 'gone' };
+				}),
+				DOTS
+			);
+		return out;
+	});
+	const pips = $derived(ecosystemPips(view?.profiles ?? [], clock.now));
 	const facts = $derived(
 		view
 			? [
@@ -184,11 +208,13 @@
 								? 'Open to the network'
 								: 'This machine only'}</span
 					>
+					<StatDraw draw={{ kind: 'pips', pips }} />
 				</div>
 				<div class="hc-stat" class:bad={!view.catalog.present}>
 					<p class="hc-eyebrow">Device types</p>
 					<span class="hc-stat-value">{view.catalog.present ? view.catalog.types : 'None'}</span>
 					{#if view.catalog.present}
+						<StatDraw draw={{ kind: 'meter', share: 1 }} />
 						<span class="hc-state good">Devices given a type get controls</span>
 					{:else if view.catalog.error}
 						<span class="hc-small">It doesn’t load: {view.catalog.error}</span>
@@ -202,6 +228,15 @@
 				<div class="hc-stat" class:bad={view.untyped > 0}>
 					<p class="hc-eyebrow">Without controls</p>
 					<span class="hc-stat-value">{view.untyped}</span>
+					{#if deviceCount > 0}
+						<StatDraw
+							draw={{
+								kind: 'meter',
+								share: 1 - shareOf(view.untyped, deviceCount),
+								bad: view.untyped > 0
+							}}
+						/>
+					{/if}
 					<span class="hc-small"
 						>{view.untyped === 0
 							? 'Every device says what it is.'
@@ -238,6 +273,13 @@
 												? ` · heard ${agoOf(p.last_heard)}`
 												: ''}{p.shipped ? '' : ' · yours'}</span
 										>
+										{#if dots[p.file]?.shown.length}
+											<span class="dots" aria-hidden="true">
+												{#each dots[p.file]!.shown as d (d.id)}<i class={d.tone} title={d.name}
+													></i>{/each}
+												{#if dots[p.file]!.more}<span class="more">+{dots[p.file]!.more}</span>{/if}
+											</span>
+										{/if}
 									</span>
 									{#if (p.untyped ?? 0) > 0}<span class="hc-state bad"
 											>{p.untyped === 1 ? 'One needs a type' : `${p.untyped} need a type`}</span
@@ -411,6 +453,37 @@
 		font-family: var(--font-num);
 		font-size: var(--text-row);
 		overflow-wrap: anywhere;
+	}
+	.dots {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 4px;
+		margin-top: 4px;
+	}
+	.dots i {
+		width: 10px;
+		height: 10px;
+		border-radius: var(--r-pill);
+		background: var(--track-off);
+	}
+	.dots i.on {
+		background: var(--state-on);
+	}
+	.dots i.neutral {
+		background: var(--ink-muted);
+		opacity: 0.55;
+	}
+	.dots i.alert {
+		background: var(--state-bad);
+	}
+	.dots i.gone {
+		background: none;
+		box-shadow: inset 0 0 0 1.5px var(--state-bad);
+	}
+	.more {
+		font-size: var(--text-small);
+		color: var(--ink-muted);
 	}
 	.hc-stat .hc-btn {
 		align-self: flex-start;

@@ -1,8 +1,8 @@
 <!--
 	Everywhere › Climate (the Everywhere board): every thermostat as a small
 	dial with − and +; every fan, turning at its speed, to turn on or off;
-	then every temperature and humidity reading in the house, as many across
-	as fit (motion sensors and weather stations too, and those with no room
+	then every temperature and humidity reading in the house, a tile each
+	with its last 24 hours as a line, as many across as fit (motion sensors and weather stations too, and those with no room
 	yet, marked). The readings come last, so in a short window what you control
 	stays on screen and the long list scrolls. "Fans off" asks first, like
 	every house-wide action.
@@ -16,6 +16,7 @@
 	import { deg } from '#lib/thermostat.js';
 	import { units } from '#lib/units.js';
 	import EvHead from './EvHead.svelte';
+	import Spark from './Spark.svelte';
 	import ThermoMini from './ThermoMini.svelte';
 	import { fanSpeeds, speedLabel, speedWant, spinOf } from './climate.js';
 	import { shortName } from './room.js';
@@ -169,7 +170,8 @@
 			{#each view.readings as r (r.reading.device.device_id)}
 				{@const d = r.reading.device}
 				{@const bad = r.reading.state === 'cold' || r.reading.state === 'warm'}
-				<div class="trd">
+				{@const attr = d.attributes.temperature !== undefined ? 'temperature' : 'humidity'}
+				<div class="trd" class:bad class:gone={!d.available}>
 					<a
 						class="evname"
 						href={roomHref(r.place, 'sensors') ?? `/rooms/none`}
@@ -191,6 +193,15 @@
 						>{d.available && r.reading.humidity !== undefined
 							? `${Math.round(r.reading.humidity)}%`
 							: ''}</span
+					>
+					<span class="day"
+						><Spark
+							deviceId={d.device_id}
+							{attr}
+							current={typeof d.attributes[attr] === 'number'
+								? (d.attributes[attr] as number)
+								: undefined}
+						/></span
 					>
 				</div>
 			{/each}
@@ -214,22 +225,48 @@
 		flex-wrap: wrap;
 		gap: 14px 10px;
 	}
+	/* A tile a sensor: its name, its reading, and the last day under them. */
 	.temps {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-		gap: 0 26px;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+		gap: var(--space-2);
+		padding-bottom: var(--space-3);
 	}
 	.trd {
-		display: flex;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto auto;
+		grid-template-areas:
+			'name temp hum'
+			'day day day';
 		align-items: center;
-		gap: 10px;
+		gap: 4px 8px;
 		min-width: 0;
-		height: 40px;
-		border-top: 1px solid var(--con-edge);
+		padding: 10px 12px 8px;
+		border: 1px solid var(--con-edge);
+		border-radius: var(--radius);
+		background: color-mix(in srgb, var(--ink) 4%, transparent);
+	}
+	.trd.bad {
+		border-color: color-mix(in srgb, var(--alert) 55%, transparent);
+	}
+	.trd .day {
+		grid-area: day;
+		min-width: 0;
+		/* style-guard: ok the dark look's warm ink has no token, as on the rows above */
+		color: var(--warm-ink, #ffc46b);
+	}
+	.trd.bad .day {
+		color: var(--alert);
+	}
+	.trd.gone .day {
+		opacity: 0.4;
 	}
 	.trd .evname {
-		flex: 1;
+		grid-area: name;
 		width: auto;
+	}
+	:global(.ev.phone) .trd .evname {
+		min-height: 0;
 	}
 	.trd .evname b {
 		font-size: 12.5px;
@@ -241,8 +278,7 @@
 		color: var(--warm-ink, #ffc46b);
 	}
 	.tval {
-		width: 52px;
-		flex: none;
+		grid-area: temp;
 		font-size: 18px;
 		font-weight: 700;
 		font-variant-numeric: tabular-nums;
@@ -257,8 +293,7 @@
 		color: var(--ink-muted);
 	}
 	.hum {
-		width: 36px;
-		flex: none;
+		grid-area: hum;
 		font: 500 12px var(--font-num);
 		color: var(--cool-ink, #8fb8e6);
 		text-align: right;

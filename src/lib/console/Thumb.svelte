@@ -42,8 +42,11 @@
 	});
 	// Asked for only while on screen and not playing large already, at the
 	// size it's shown (measured as it comes on screen).
+	// `cam` is made again each time any device in the house changes; its
+	// stream is not, and a derived only changes when its value does.
+	const stream = $derived(cam.stream);
 	$effect(() => {
-		const s = cam.stream;
+		const s = stream;
 		if (!s || !seen || live) return;
 		return stills.use(s, stillWidth(box?.clientWidth ?? 0, devicePixelRatio));
 	});

@@ -48,10 +48,20 @@
 	/** The end the drawing uses: the one asked for, or now when it was fetched. */
 	let until = $state(Date.now());
 
+	// What is asked for, as plain values. A prop reads through to whatever the
+	// caller built it from (a view made again each time any device changes), so
+	// reading the props in the effect would fetch and redraw on every change in
+	// the house; a derived only changes when its value does.
+	const askId = $derived(deviceId);
+	const askAttr = $derived(attr);
+	const askSpan = $derived(span);
+	const askEnd = $derived(end);
+
 	$effect(() => {
-		const id = deviceId;
-		const name = attr;
-		const back = span;
+		const id = askId;
+		const name = askAttr;
+		const back = askSpan;
+		const end = askEnd;
 		const stop = end ?? Date.now();
 		let gone = false;
 		points = null;

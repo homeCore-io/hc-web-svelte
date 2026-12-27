@@ -121,3 +121,21 @@ describe('a copy of a plugin', () => {
 		expect(pluginKind('plugin.my-thing-2')).toBe('my-thing-2');
 	});
 });
+
+describe('segments', () => {
+	it('keeps the biggest and gathers the rest', async () => {
+		const { segments } = await import('./inventory.js');
+		const list = [5, 4, 3, 2, 1, 1, 1].map((count, i) => ({ id: `k${i}`, label: `K${i}`, count }));
+		const parts = segments(list, 4);
+		expect(parts.map((p) => p.id)).toEqual(['k0', 'k1', 'k2', '']);
+		expect(parts.at(-1)).toMatchObject({ label: '4 more', count: 5 });
+		expect(parts.reduce((n, p) => n + p.share, 0)).toBeCloseTo(1);
+	});
+	it('is empty for an empty house, and whole when everything fits', async () => {
+		const { segments } = await import('./inventory.js');
+		expect(segments([])).toEqual([]);
+		expect(segments([{ id: 'a', label: 'A', count: 2 }])).toEqual([
+			{ id: 'a', label: 'A', count: 2, share: 1 }
+		]);
+	});
+});

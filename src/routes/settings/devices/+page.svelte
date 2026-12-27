@@ -23,7 +23,17 @@
 	import { wide } from '#lib/wide.svelte.js';
 	import { ask } from '#lib/confirm.svelte.js';
 	import { clock } from '#lib/clock.svelte.js';
-	import { counts, pluginLabel, plugins, rowsOf, shownRows, type Filter } from '#lib/inventory.js';
+	import {
+		counts,
+		kinds,
+		pluginLabel,
+		plugins,
+		rowsOf,
+		segments,
+		shownRows,
+		type Filter
+	} from '#lib/inventory.js';
+	import DeviceBand from '#lib/components/admin/DeviceBand.svelte';
 	import { deleteDevices, moveDevices } from '#lib/deviceAdmin.js';
 
 	// The filter lives in the address, so Back returns to the same list.
@@ -54,6 +64,18 @@
 	const tally = $derived(counts(rows, shape));
 	const byPlugin = $derived(plugins(rows, scenes));
 	const sceneCount = $derived(rows.filter((r) => r.scene).length);
+	// The band above the list: the whole house, whatever the list is narrowed to.
+	const whole = $derived(counts(rows, { plugin: '', scenes, query: '' }));
+	const kindParts = $derived(segments(kinds(rows, scenes), 8));
+	const pluginParts = $derived(segments(byPlugin, 8));
+	// A kind is found the way the search box finds it.
+	const kindChosen = $derived(
+		kindParts.find((k) => k.id.toLowerCase() === query.trim().toLowerCase())?.id ?? ''
+	);
+	function pickKind(label: string) {
+		query = label;
+		set('q', label);
+	}
 	const facts = $derived(
 		devices.loaded
 			? [
@@ -267,6 +289,21 @@
 				><Download size={16} aria-hidden="true" />Export</button
 			>
 		{/snippet}
+		{#if devices.loaded && whole.all > 0}
+			<DeviceBand
+				byKind={kindParts}
+				byPlugin={pluginParts}
+				total={whole.all}
+				offline={whole.offline}
+				battery={whole.battery}
+				kind={kindChosen}
+				{plugin}
+				{filter}
+				onkind={pickKind}
+				onplugin={(id) => set('plugin', id)}
+				onshow={(f) => set('show', filter === f ? null : f)}
+			/>
+		{/if}
 		<div class="hc-toolbar">
 			<label class="search">
 				<Search size={18} aria-hidden="true" />

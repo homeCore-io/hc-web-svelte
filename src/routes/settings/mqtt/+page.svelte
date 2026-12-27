@@ -485,6 +485,13 @@
 		font-size: var(--text-small);
 		color: var(--ink-muted);
 	}
+	/* A tile is half a phone wide: its line wraps instead of pushing the tile off the screen. */
+	.hc-stat {
+		min-width: 0;
+	}
+	.hc-stat .hc-state {
+		white-space: normal;
+	}
 	.hc-stat .hc-btn {
 		align-self: flex-start;
 	}

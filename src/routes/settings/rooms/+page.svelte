@@ -27,6 +27,7 @@
 	import ListDetail from '#lib/components/admin/ListDetail.svelte';
 	import RoomIcon, { ROOM_ICONS, type RoomIconName } from '#lib/components/RoomIcon.svelte';
 	import PicturePicker from '#lib/components/PicturePicker.svelte';
+	import RoomThumb from '#lib/components/admin/RoomThumb.svelte';
 	import { isVideo, sized, type Picked } from '#lib/pictures.svelte.js';
 
 	const members = $derived(byRoom(devices.byId, rooms.list));
@@ -247,9 +248,7 @@
 									void open(r.id);
 								}}
 							>
-								<span class="hc-item-icon"
-									><RoomIcon name={household.iconOf(r.id)} size={18} /></span
-								>
+								<RoomThumb room={r} />
 								<span class="text"
 									><strong>{r.name}</strong><span class="hc-small"
 										>{n === 0 ? 'Nothing in it' : n === 1 ? 'One device' : `${n} devices`}</span
@@ -263,6 +262,7 @@
 			{#snippet detail()}
 				{#if room}
 					<section class="hc-panel">
+						<div class="view"><RoomThumb {room} big /></div>
 						<div class="hc-panel-head head">
 							<button
 								type="button"
@@ -503,6 +503,9 @@
 		flex-direction: column;
 		flex: 1;
 		min-width: 0;
+	}
+	.view {
+		padding: var(--space-3) var(--space-3) 0;
 	}
 	.head {
 		flex-wrap: wrap;

@@ -18,10 +18,13 @@
 	import { rotations } from '#lib/rotations.svelte.js';
 	import { alerts } from '#lib/alerts.svelte.js';
 	import { houseDevices, pluginSceneCount } from '#lib/inventory.js';
-	import { isRunning, type PluginRecord } from '#lib/plugins.js';
+	import { isRunning, nameOf, type PluginRecord } from '#lib/plugins.js';
+	import StatDraw from '#lib/components/admin/StatDraw.svelte';
+	import { alertPips, backupMeter, pluginPips, shareOf, type Draw } from '#lib/statDraw.js';
 	import {
 		mayOpen,
 		SETTINGS,
+		BACKUP_DUE_DAYS,
 		backupDue,
 		daysAgo,
 		found,
@@ -50,6 +53,7 @@
 	let people = $state<{ role: string }[] | null>(null);
 	let running = $state<number | null>(null);
 	let pluginsAll = $state<number | null>(null);
+	let pluginList = $state.raw<PluginRecord[]>([]);
 	let displays = $state<number | null>(null);
 	let modes = $state<{ name: string; on: boolean }[] | null>(null);
 	let descriptor = $state<Descriptor | null>(null);
@@ -68,6 +72,7 @@
 		void get<PluginRecord[]>('/plugins').then((p) => {
 			running = p ? p.filter(isRunning).length : null;
 			pluginsAll = p ? p.length : null;
+			pluginList = p ?? [];
 		});
 		void get<{ revoked: boolean }[]>('/displays').then(
 			(d) => (displays = d ? d.filter((x) => !x.revoked).length : null)
@@ -173,6 +178,8 @@
 		detail: string;
 		href: string;
 		bad?: boolean;
+		/** The small drawing under the value. */
+		draw?: Draw;
 	}
 	const stats = $derived.by((): Stat[] => {
 		const out: Stat[] = [];
@@ -186,14 +193,20 @@
 				value: String(deviceList.length),
 				detail: offline ? `${offline} offline` : 'None offline',
 				href: offline ? '/settings/devices?show=offline' : '/settings/devices',
-				bad: offline > 0
+				bad: offline > 0,
+				draw: {
+					kind: 'meter',
+					share: shareOf(deviceList.length - offline, deviceList.length),
+					bad: deviceList.length > 0 && offline === deviceList.length
+				}
 			});
 		out.push({
 			label: 'Alerts',
 			value: String(alerts.loud.length),
 			detail: alerts.loud.length ? 'Need a look' : 'None now',
 			href: '/alerts',
-			bad: alerts.loud.length > 0
+			bad: alerts.loud.length > 0,
+			draw: alertPips(alerts.loud)
 		});
 		if (status && may('automations')) {
 			const off = status.rules_total - status.rules_enabled;
@@ -201,7 +214,8 @@
 				label: 'Automations',
 				value: String(status.rules_total),
 				detail: off ? `${off} turned off` : 'All on',
-				href: '/settings/automations'
+				href: '/settings/automations',
+				draw: { kind: 'meter', share: shareOf(status.rules_enabled, status.rules_total) }
 			});
 		}
 		if (running !== null && may('plugins'))
@@ -210,7 +224,8 @@
 				value: pluginsAll !== null ? `${running} of ${pluginsAll}` : String(running),
 				detail: 'running',
 				href: '/settings/plugins',
-				bad: pluginsAll !== null && running < pluginsAll
+				bad: pluginsAll !== null && running < pluginsAll,
+				draw: pluginList.length ? pluginPips(pluginList, (p) => nameOf(p)) : undefined
 			});
 		if (status && may('data')) {
 			const due = backupDue(status.last_backup_at);
@@ -219,7 +234,8 @@
 				value: status.last_backup_at ? daysAgo(status.last_backup_at) : 'None recorded',
 				detail: due ? 'Back up now' : 'Up to date',
 				href: '/settings/data',
-				bad: due
+				bad: due,
+				draw: backupMeter(status.last_backup_at, BACKUP_DUE_DAYS)
 			});
 		}
 		return out;
@@ -277,11 +293,12 @@
 
 		{#if query === ''}
 			{#if stats.length > 1}
-				<div class="hc-stats">
+				<div class="hc-stats even">
 					{#each stats as t (t.label)}
 						<a class="hc-stat" class:bad={t.bad} href={t.href}>
 							<span class="hc-eyebrow">{t.label}</span>
 							<span class="hc-stat-value">{t.value}</span>
+							{#if t.draw}<StatDraw draw={t.draw} />{/if}
 							<span class="hc-small">{t.detail}</span>
 						</a>
 					{/each}
@@ -434,5 +451,14 @@
 	}
 	.quiet {
 		color: var(--ink-muted);
+	}
+	/* Tiles share each row evenly, so the last row is never one narrow tile beside a gap. */
+	.hc-stats.even {
+		display: flex;
+		flex-wrap: wrap;
+	}
+	.hc-stats.even > .hc-stat {
+		flex: 1 1 170px;
+		min-width: 0;
 	}
 </style>

@@ -972,6 +972,8 @@
 	dd {
 		margin: 0;
 		text-align: right;
+		/* Figures that change keep their width, so nothing beside them moves. */
+		font-variant-numeric: tabular-nums;
 		overflow-wrap: anywhere;
 	}
 	.activity {

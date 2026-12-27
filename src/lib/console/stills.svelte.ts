@@ -7,6 +7,7 @@
  * only streams something on screen shows are asked for, each no wider than
  * the widest place it's shown (go2rtc scales it).
  */
+import { untrack } from 'svelte';
 import { frameUrl } from './cameras.js';
 
 export const ROUND_MS = 8_000;
@@ -35,7 +36,10 @@ class Stills {
 	use(stream: string, width?: number): () => void {
 		const w = width ?? 0;
 		this.#want.set(stream, [...(this.#want.get(stream) ?? []), w]);
-		void this.#run();
+		// Called from effects: what the round reads and writes (`video`,
+		// `shots`) is its own business, not something for the caller's effect
+		// to depend on, or the effect would run again on its own writes.
+		untrack(() => void this.#run());
 		return () => {
 			const ws = [...(this.#want.get(stream) ?? [])];
 			const i = ws.indexOf(w);

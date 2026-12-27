@@ -37,9 +37,15 @@
 	let at = $state<number | null>(null);
 	const shownIds = $derived(ids.slice(0, MAX));
 
+	// The list is made again each time any device changes; its ids are not.
+	// Read the history when they do, not on each change in the house.
+	const wantKey = $derived(shownIds.join('\n'));
+	const wantAttr = $derived(attr);
+	const wantSpan = $derived(span);
 	$effect(() => {
-		const want = shownIds;
-		const from = new Date(Date.now() - span).toISOString();
+		const want = wantKey ? wantKey.split('\n') : [];
+		const attr = wantAttr;
+		const from = new Date(Date.now() - wantSpan).toISOString();
 		let gone = false;
 		void Promise.all(
 			want.map(async (id) => {

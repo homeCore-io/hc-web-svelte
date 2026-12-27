@@ -20,9 +20,14 @@
 	const id = $derived(r.card.device.device_id);
 	let points = $state<{ t: number; v: number }[]>([]);
 
+	// `r` is made again each time any device changes: read its history once
+	// per reading, not once per change in the house.
+	const attr = $derived(r.attr);
+	const wide = $derived(band);
 	$effect(() => {
+		const band = wide;
 		const q = new URLSearchParams({
-			attribute: r.attr,
+			attribute: attr,
 			from: new Date(Date.now() - (band ? 8 : 1) * DAY).toISOString(),
 			limit: band ? '5000' : '1000',
 			max_points: band ? '400' : '60'

@@ -73,7 +73,10 @@
 	let whole = $state<HTMLElement>();
 	let fits = $state(true);
 	let measured = $state(false);
-	const board = $derived(lay.view === 'board' || (lay.view === 'auto' && fits));
+	// A room with next to nothing in it is one page whatever the screen: tabs
+	// would hold a single thing each.
+	const few = $derived(isSparse(arranged.shown));
+	const board = $derived(lay.view === 'board' || (lay.view === 'auto' && (fits || few)));
 	$effect(() => {
 		void id;
 		if (lay.view !== 'auto') return;
@@ -116,7 +119,7 @@
 		return arranged.shown.filter((t) => !(both && t.id === 'switches'));
 	});
 	// A room with next to nothing in it: more of its picture, and what it has listed beside the controls.
-	const sparse = $derived(board && isSparse(arranged.shown));
+	const sparse = $derived(board && few);
 	const withSwitches = $derived(
 		arranged.shown.some((t) => t.id === 'lights') && arranged.shown.some((t) => t.id === 'switches')
 	);
@@ -709,6 +712,12 @@
 	/* A sparse room: its picture stands taller, and what it has is listed beside its controls. */
 	.hero.tall {
 		min-height: clamp(240px, 40dvh, 420px);
+	}
+	/* A short screen (a tablet on its side) keeps the room to one screen first. */
+	@media (max-height: 820px) {
+		.hero.tall {
+			min-height: clamp(150px, 24dvh, 240px);
+		}
 	}
 	.bp.facts {
 		flex: 1 1 280px;

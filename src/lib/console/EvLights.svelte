@@ -14,11 +14,23 @@
 	import type { CoreDevice } from '#lib/devices.js';
 	import EvHead from './EvHead.svelte';
 	import { levelOf } from './room.js';
+	import { colourOf } from '#lib/lit/room.js';
 	import { whereLit } from '#lib/lights.js';
 	import { setLights } from './switchLights.js';
 	import { lightRows, lightsCount, lit, onWord, type LightRow, type Place } from './everywhere.js';
 
 	let { places, phone = false }: { places: Place[]; phone?: boolean } = $props();
+
+	/**
+	 * A light's own color, as "r, g, b", where it reports one (a color or a
+	 * white's temperature); a light that reports neither keeps the page's warm.
+	 */
+	function tintOf(d: CoreDevice): string | undefined {
+		const a = { ...d.attributes, ...want(d) };
+		const colored = a.color_mode === 'xy' && typeof a.color_xy === 'object' && a.color_xy !== null;
+		const white = typeof a.color_temp === 'number' && a.color_temp > 0;
+		return colored || white ? colourOf({ ...d, attributes: a }) : undefined;
+	}
 
 	const rows = $derived(lightRows(places));
 	const count = $derived(lightsCount(rows, commands.pending));
@@ -96,10 +108,13 @@
 			<div class="bulbs" class:named={phone} role="group" aria-label={`${r.place.name} lights`}>
 				{#each r.lights as d (d.device_id)}
 					{@const level = d.available ? levelOf(d, want(d)) : 0}
+					{@const tint = level > 0 ? tintOf(d) : undefined}
 					<button
 						type="button"
 						class="bulb"
 						class:on={level > 0}
+						class:tinted={tint !== undefined}
+						style:--lamp={tint}
 						class:gone={!d.available}
 						aria-busy={commands.pending[d.device_id] ? true : undefined}
 						aria-pressed={level > 0}
@@ -166,6 +181,18 @@
 	.bulb.on {
 		box-shadow: 0 0 12px rgba(255, 180, 90, 0.45);
 	}
+	/* In the light's own color, where it reports one. */
+	.bulb.tinted i {
+		/* style-guard: data */
+		background: linear-gradient(
+			0deg,
+			rgb(var(--lamp)),
+			color-mix(in srgb, rgb(var(--lamp)) 55%, #fff)
+		);
+	}
+	.bulb.tinted.on {
+		box-shadow: 0 0 12px color-mix(in srgb, rgb(var(--lamp)) 55%, transparent);
+	}
 	.bulb.gone {
 		background: transparent;
 		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 18%, transparent);
@@ -224,6 +251,10 @@
 	.named .bulb.on i {
 		background: #ffc46b;
 		box-shadow: 0 0 8px #ffc46b;
+	}
+	.named .bulb.tinted i {
+		background: rgb(var(--lamp));
+		box-shadow: 0 0 8px rgb(var(--lamp));
 	}
 	.pair {
 		flex: none;

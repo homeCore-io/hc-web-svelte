@@ -377,11 +377,8 @@
 		overflow: hidden;
 		clip-path: inset(50%);
 	}
-	.muted,
 	.quiet {
 		color: var(--ink-muted);
-	}
-	.quiet {
 		margin: 0;
 		font-size: var(--text-note);
 	}

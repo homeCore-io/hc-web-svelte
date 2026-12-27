@@ -8,7 +8,11 @@
 	import X from '@lucide/svelte/icons/x';
 	import { devices } from '#lib/devices.svelte.js';
 	import { displayName, type CoreDevice } from '#lib/devices.js';
-	import { kindOf } from '#lib/card.js';
+	import { cardFor, kindOf, type CardSymbol } from '#lib/card.js';
+	import Icon from '#lib/components/Icon.svelte';
+	import ShieldQuestion from '@lucide/svelte/icons/shield-question';
+	import ShieldOff from '@lucide/svelte/icons/shield-off';
+	import Cpu from '@lucide/svelte/icons/cpu';
 	import { household } from '#lib/household.svelte.js';
 	import { session } from '#lib/me.svelte.js';
 	import { withAsk, type Ask } from '#lib/layers.js';
@@ -27,6 +31,21 @@
 		for (const d of all.filter(commandable)) n.set(kindOf(d), (n.get(kindOf(d)) ?? 0) + 1);
 		return [...n.entries()].sort((a, b) => a[0].localeCompare(b[0]));
 	});
+	// A kind's mark is the icon its devices' cards draw: the most common one among them.
+	const kindIcon = $derived.by(() => {
+		const tally = new Map<string, Map<CardSymbol, number>>();
+		for (const d of all.filter(commandable)) {
+			const t = tally.get(kindOf(d)) ?? new Map<CardSymbol, number>();
+			const icon = iconOf(d);
+			t.set(icon, (t.get(icon) ?? 0) + 1);
+			tally.set(kindOf(d), t);
+		}
+		const out: Record<string, CardSymbol> = {};
+		for (const [k, t] of tally) out[k] = [...t.entries()].sort((a, b) => b[1] - a[1])[0][0];
+		return out;
+	});
+	// The icon alone, as the device would draw it off: not its state now, so the row does not change as the house does.
+	const iconOf = (d: CoreDevice) => cardFor({ ...d, attributes: {} }).icon;
 	const byKind = $derived(household.doc.confirm?.kinds ?? {});
 	const byDevice = $derived(household.doc.confirm?.devices ?? {});
 	const overridden = $derived(
@@ -60,10 +79,10 @@
 					: `${changed} choices of your own`
 		}`
 	);
-	const CHOICES: { value: Ask | undefined; label: string }[] = [
-		{ value: undefined, label: 'Device decides' },
-		{ value: 'always', label: 'Always ask' },
-		{ value: 'never', label: 'Never ask' }
+	const CHOICES: { value: Ask | undefined; label: string; tone: string }[] = [
+		{ value: undefined, label: 'Device decides', tone: '' },
+		{ value: 'always', label: 'Always ask', tone: 'ask' },
+		{ value: 'never', label: 'Never ask', tone: 'never' }
 	];
 </script>
 
@@ -73,10 +92,20 @@
 	pick: (a: Ask | undefined) => void,
 	options = CHOICES
 )}
-	<div class="hc-seg" role="group" aria-label={name}>
+	<div class="hc-seg pick" role="group" aria-label={name}>
 		{#each options as c (c.label)}
-			<button type="button" aria-pressed={current === c.value} onclick={() => pick(c.value)}
-				>{c.label}</button
+			<button
+				type="button"
+				class={c.tone}
+				aria-pressed={current === c.value}
+				onclick={() => pick(c.value)}
+				>{#if c.value === 'always'}<ShieldQuestion
+						size={14}
+						aria-hidden="true"
+					/>{:else if c.value === 'never'}<ShieldOff
+						size={14}
+						aria-hidden="true"
+					/>{/if}{c.label}</button
 			>
 		{/each}
 	</div>
@@ -107,7 +136,12 @@
 				{:else}
 					<ul class="hc-list">
 						{#each kinds as [k, n] (k)}
-							<li class="hc-item">
+							<li class="hc-item" class:mine={byKind[k] !== undefined}>
+								<span class="hc-item-icon" aria-hidden="true"
+									>{#if kindIcon[k]}<Icon name={kindIcon[k]} size={18} />{:else}<Cpu
+											size={18}
+										/>{/if}</span
+								>
 								<span class="hc-item-body">
 									{label(k)}
 									<span class="hc-small">{n === 1 ? 'One device' : `${n} devices`}</span>
@@ -132,7 +166,10 @@
 				{:else}
 					<ul class="hc-list">
 						{#each overridden as d (d.device_id)}
-							<li class="hc-item">
+							<li class="hc-item mine">
+								<span class="hc-item-icon" aria-hidden="true"
+									><Icon name={iconOf(d)} size={18} /></span
+								>
 								<span class="hc-item-body">
 									{displayName(d)}
 									<span class="hc-small">{where(d)}</span>
@@ -186,6 +223,25 @@
 	.hc-item-body {
 		display: flex;
 		flex-direction: column;
+	}
+	.pick button {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+	}
+	/* A choice of your own stands out from the rows left alone. */
+	.pick button.ask[aria-pressed='true'] {
+		background: var(--state-on-bg);
+		color: var(--state-on-ink);
+		box-shadow: inset 0 0 0 1px var(--state-on);
+	}
+	.pick button.never[aria-pressed='true'] {
+		background: var(--state-bad-bg, var(--surface-2));
+		color: var(--state-bad-ink);
+		box-shadow: inset 0 0 0 1px var(--state-bad);
+	}
+	.mine .hc-item-icon {
+		color: var(--state-on);
 	}
 	.add {
 		padding: var(--space-3) var(--space-4);

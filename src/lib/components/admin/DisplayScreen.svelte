@@ -82,6 +82,7 @@
 		border-radius: var(--r-pill);
 		background: var(--surface);
 		color: var(--ink-muted);
+		/* style-guard: ok a label inside a small drawing, said in words beside it */
 		font-size: 9px;
 		line-height: 1.5;
 		white-space: nowrap;
@@ -112,7 +113,7 @@
 		min-height: 0;
 	}
 	.body i {
-		border-radius: 4px;
+		border-radius: var(--r-s);
 		background: var(--surface);
 		opacity: 0.7;
 	}

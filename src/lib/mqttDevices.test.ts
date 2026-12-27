@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+	ecosystemDots,
+	ecosystemPips,
 	deviceOf,
 	draftProfile,
 	instanceProblem,
@@ -152,5 +154,62 @@ describe('drafting a profile from a heard topic', () => {
 		expect(instanceProblem('2go')).not.toBeNull();
 		expect(instanceProblem('')).not.toBeNull();
 		expect(instanceProblem('a'.repeat(33))).not.toBeNull();
+	});
+});
+
+describe('ecosystemDots', () => {
+	const see = (d: { device_id: string; tone: 'on' | 'off' | 'gone' }) => ({
+		name: d.device_id,
+		tone: d.tone
+	});
+	it('takes only the devices of that instance, trouble first', () => {
+		const list = [
+			{ device_id: 'tasmota.b', tone: 'off' as const },
+			{ device_id: 'tasmota.a', tone: 'on' as const },
+			{ device_id: 'tasmota2.x', tone: 'on' as const },
+			{ device_id: 'tasmota.c', tone: 'gone' as const }
+		];
+		expect(ecosystemDots(list, 'tasmota', see).map((d) => d.id)).toEqual([
+			'tasmota.c',
+			'tasmota.a',
+			'tasmota.b'
+		]);
+	});
+	it('leaves out a device a plugin owns under the same instance', () => {
+		const list = [
+			{ device_id: 'esphome.a', plugin_id: 'plugin.esphome', tone: 'on' as const },
+			{ device_id: 'esphome.b', plugin_id: 'esphome', tone: 'on' as const }
+		];
+		expect(ecosystemDots(list, 'esphome', see).map((d) => d.id)).toEqual(['esphome.b']);
+	});
+	it('draws nothing for an ecosystem with no instance', () => {
+		expect(ecosystemDots([{ device_id: 'a.b', tone: 'on' as const }], null, see)).toEqual([]);
+	});
+});
+
+describe('ecosystemPips', () => {
+	const now = Date.parse('2026-12-27T12:00:00Z');
+	const p = (over: Record<string, unknown>) =>
+		({
+			file: 'f.toml',
+			name: 'tasmota',
+			description: null,
+			instance: 'tasmota',
+			shipped: true,
+			error: null,
+			...over
+		}) as never;
+	it('tones each by what is wrong first, then by when it was heard', () => {
+		const tones = ecosystemPips(
+			[
+				p({ file: 'a', last_heard: '2026-12-27T11:00:00Z' }),
+				p({ file: 'b', last_heard: '2026-12-20T11:00:00Z' }),
+				p({ file: 'c', last_heard: '2026-12-27T11:00:00Z', untyped: 1 }),
+				p({ file: 'd', name: null, error: 'line 3' }),
+				p({ file: 'e' })
+			],
+			now
+		).map((x) => x.tone);
+		expect(tones).toEqual(['good', 'off', 'warn', 'bad', 'off']);
 	});
 });

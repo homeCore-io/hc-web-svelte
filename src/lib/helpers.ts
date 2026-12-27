@@ -289,3 +289,54 @@ export function remaining(attrs: Record<string, unknown>, now: number): number |
 	const left = Number(attrs.remaining_secs);
 	return Number.isFinite(left) ? left : null;
 }
+
+/** What a helper's small drawing shows: a timer's ring, a switch's rocker, a count, or a plain light. */
+export type HelperMark =
+	| {
+			kind: 'timer';
+			state: 'running' | 'paused' | 'finished' | 'cancelled' | 'idle';
+			share: number;
+	  }
+	| { kind: 'switch'; on: boolean }
+	| { kind: 'count'; text: string }
+	| { kind: 'light'; on: boolean };
+
+/**
+ * The drawing for a helper as it is now. A timer's `share` is how much of its
+ * time is left, 0 to 1: full when idle with nothing running, what remains
+ * while it runs or is paused, empty once finished.
+ */
+export function markOf(type: string, attrs: Record<string, unknown>, now: number): HelperMark {
+	if (type === 'timer') {
+		const said = String(attrs.state ?? 'idle');
+		const state = (
+			['running', 'paused', 'finished', 'cancelled'].includes(said) ? said : 'idle'
+		) as 'running' | 'paused' | 'finished' | 'cancelled' | 'idle';
+		const total = Number(attrs.duration_secs);
+		const left =
+			state === 'running'
+				? remaining(attrs, now)
+				: state === 'paused' || state === 'cancelled'
+					? Number(attrs.remaining_secs)
+					: null;
+		const share =
+			state === 'finished'
+				? 0
+				: left !== null && Number.isFinite(left) && total > 0
+					? Math.max(0, Math.min(1, left / total))
+					: state === 'idle'
+						? 1
+						: 0;
+		return { kind: 'timer', state, share };
+	}
+	if (type === 'switch') return { kind: 'switch', on: attrs.on === true };
+	if (type === 'counter' || type === 'number') {
+		const v = attrs.value ?? attrs.count;
+		if (typeof v === 'number' && Number.isFinite(v))
+			return { kind: 'count', text: Math.abs(v) >= 1000 ? `${Math.round(v / 1000)}k` : String(v) };
+	}
+	return {
+		kind: 'light',
+		on: attrs.on === true || attrs.active === true || attrs.above === true
+	};
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allowedOn, nextTab, reloadDue, tabsFor } from './display.js';
+import { inUseAt, tabsShown, allowedOn, nextTab, reloadDue, tabsFor } from './display.js';
 
 const rooms = [
 	{ id: 'k', name: 'Kitchen' },
@@ -54,5 +54,28 @@ describe('the app’s own pages on a display', () => {
 		expect(tabs.map((t) => t.href)).toEqual(['/cameras', '/', '/everywhere/lights']);
 		expect(allowedOn(tabs, '/cameras')).toBe(true);
 		expect(allowedOn(tabs, '/everywhere/media')).toBe(false);
+	});
+});
+
+describe('tabsShown', () => {
+	it('shows them all when they fit', () => {
+		expect(tabsShown(['a', 'b'], 4)).toEqual({ shown: ['a', 'b'], more: 0 });
+		expect(tabsShown(['a', 'b', 'c', 'd'], 4).more).toBe(0);
+	});
+	it('gives the last place to the count of the rest', () => {
+		expect(tabsShown(['a', 'b', 'c', 'd', 'e', 'f'], 4)).toEqual({
+			shown: ['a', 'b', 'c'],
+			more: 3
+		});
+	});
+});
+
+describe('inUseAt', () => {
+	const now = Date.parse('2026-12-27T12:00:00Z');
+	it('is in use within two minutes, and not before it was ever used', () => {
+		expect(inUseAt('2026-12-27T11:59:10Z', now)).toBe(true);
+		expect(inUseAt('2026-12-27T11:50:00Z', now)).toBe(false);
+		expect(inUseAt(null, now)).toBe(false);
+		expect(inUseAt('not a date', now)).toBe(false);
 	});
 });

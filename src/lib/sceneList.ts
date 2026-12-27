@@ -56,6 +56,43 @@ export interface SceneRow {
 	copies?: SceneRow[];
 	/** The colors it sets, where its plugin says (a `palette` of hex colors). */
 	colors?: string[];
+	/** What to draw for it: its colors, the devices it sets, or the button it is. */
+	art: SceneArt;
+}
+
+/** A device a homeCore scene sets, and whether it leaves it on, off, or neither is said. */
+export interface SceneSet {
+	id: string;
+	on: boolean | null;
+}
+
+export type SceneArt =
+	| { kind: 'palette'; colors: string[] }
+	| { kind: 'sets'; sets: SceneSet[] }
+	| { kind: 'button'; number?: number };
+
+/** What a homeCore scene does to each device: on, off, or something that is neither. */
+export function setsOf(states: Record<string, unknown> | undefined): SceneSet[] {
+	return Object.entries(states ?? {})
+		.map(([id, to]) => {
+			const t = (to && typeof to === 'object' ? to : {}) as Record<string, unknown>;
+			const on =
+				t.on === true || (typeof t.brightness_pct === 'number' && t.brightness_pct > 0)
+					? true
+					: t.on === false || t.brightness_pct === 0
+						? false
+						: null;
+			return { id, on };
+		})
+		.sort((a, b) => Number(b.on === true) - Number(a.on === true) || a.id.localeCompare(b.id));
+}
+
+/** A plugin's scene drawn: its colors, else the button it is (numbered where the device says). */
+export function deviceArt(d: CoreDevice): SceneArt {
+	const colors = paletteOf(d);
+	if (colors) return { kind: 'palette', colors };
+	const n = d.attributes?.phantom_button ?? d.attributes?.button;
+	return typeof n === 'number' ? { kind: 'button', number: n } : { kind: 'button' };
 }
 
 /** A scene device's `palette`, as far as it is a list of hex colors. */
@@ -121,7 +158,8 @@ export function deviceSceneRow(d: CoreDevice, rooms: Room[], home: Set<string>):
 		onHome: home.has(r),
 		href: `/settings/devices/${encodeURIComponent(d.device_id)}`,
 		core: false,
-		colors: paletteOf(d)
+		colors: paletteOf(d),
+		art: deviceArt(d)
 	};
 }
 
@@ -143,7 +181,8 @@ export function coreSceneRow(s: CoreScene, home: Set<string>): SceneRow {
 		now: 'n/a',
 		onHome: home.has(r),
 		href: `/settings/scenes/${encodeURIComponent(s.id)}`,
-		core: true
+		core: true,
+		art: { kind: 'sets', sets: setsOf(s.states) }
 	};
 }
 

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+	deviceArt,
+	setsOf,
 	findPicks,
 	lastRunOf,
 	lastRunText,
@@ -276,5 +278,35 @@ describe('pickable', () => {
 	it('finds by name and label', () => {
 		expect(findPicks(picks, 'hue office').map((p) => p.ref)).toEqual(['device:tt1']);
 		expect(findPicks(picks, '')).toHaveLength(7);
+	});
+});
+
+describe('what a scene is drawn as', () => {
+	it('reads what a homeCore scene sets, the ones it turns on first', () => {
+		expect(
+			setsOf({
+				'b.off': { on: false },
+				'a.dim': { brightness_pct: 40 },
+				'c.act': { actions: [{ action: 'play' }] },
+				'a.on': { on: true },
+				'd.zero': { brightness_pct: 0 }
+			})
+		).toEqual([
+			{ id: 'a.dim', on: true },
+			{ id: 'a.on', on: true },
+			{ id: 'b.off', on: false },
+			{ id: 'c.act', on: null },
+			{ id: 'd.zero', on: false }
+		]);
+		expect(setsOf(undefined)).toEqual([]);
+	});
+	it('draws a plugin scene by its colors, else as the button it is', () => {
+		const d = (attributes: Record<string, unknown>) => ({ device_id: 'x.y', attributes }) as never;
+		expect(deviceArt(d({ palette: ['#ff0000', '#00ff00'] }))).toEqual({
+			kind: 'palette',
+			colors: ['#ff0000', '#00ff00']
+		});
+		expect(deviceArt(d({ phantom_button: 80 }))).toEqual({ kind: 'button', number: 80 });
+		expect(deviceArt(d({}))).toEqual({ kind: 'button' });
 	});
 });

@@ -30,6 +30,16 @@
 	import Plus from '@lucide/svelte/icons/plus';
 	import Bell from '@lucide/svelte/icons/bell';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+	import OctagonAlert from '@lucide/svelte/icons/octagon-alert';
+	import Info from '@lucide/svelte/icons/info';
+	import ChevronDown from '@lucide/svelte/icons/chevron-down';
+	import Droplet from '@lucide/svelte/icons/droplet';
+	import AlarmSmoke from '@lucide/svelte/icons/alarm-smoke';
+	import CloudAlert from '@lucide/svelte/icons/cloud-alert';
+	import WifiOff from '@lucide/svelte/icons/wifi-off';
+	import Lock from '@lucide/svelte/icons/lock';
+	import BatteryLow from '@lucide/svelte/icons/battery-low';
+	import { groupKinds } from '#lib/alertKindGroups.js';
 	import SettingsPage from '#lib/components/SettingsPage.svelte';
 	import { alerts } from '#lib/alerts.svelte.js';
 	import { minutes, spans } from '#lib/modes.js';
@@ -288,6 +298,23 @@
 	const shownKinds = $derived(
 		alertKinds.list.filter((k) => !fromPlugin || k.plugin_id === fromPlugin)
 	);
+	// A header per plugin, with how its kinds are set; folded ones stay folded as settings change.
+	const kindGroups = $derived(groupKinds(shownKinds, pluginName));
+	let folded = $state<Record<string, boolean>>({});
+	const SEVERITY = {
+		error: { word: 'Error', mark: OctagonAlert },
+		warning: { word: 'Warning', mark: TriangleAlert },
+		info: { word: 'Information', mark: Info }
+	} as const;
+	// homeCore's own kinds, each with its mark.
+	const OWN_MARK = {
+		wet: Droplet,
+		smoke: AlarmSmoke,
+		carbon_monoxide: CloudAlert,
+		offline: WifiOff,
+		jammed: Lock,
+		low_battery: BatteryLow
+	} as const;
 	const facts = $derived(
 		[
 			'What becomes an alert, who is told, and what happens next',
@@ -978,7 +1005,13 @@
 					<ul class="hc-panel-body own">
 						{#each OWN_KINDS as k (k)}
 							{@const linked = startsOf(kindSource(k))}
+							{@const Mark = OWN_MARK[k]}
 							<li id={`kind-${k}`} class="hc-choice">
+								<span
+									class="own-mark"
+									class:urgent={k === 'wet' || k === 'smoke' || k === 'carbon_monoxide'}
+									><Mark size={20} aria-hidden="true" /></span
+								>
 								<strong>{OWN[k].label}</strong>
 								{#if linked.length === 0}
 									<span class="hc-small">Starts nothing</span>
@@ -1034,78 +1067,97 @@
 							{/each}
 						</div>
 					</div>
-					<ul class="hc-list">
-						{#each shownKinds as k (k.plugin_id + k.topic)}
-							{@const linked = startsOf(pluginSource(k.plugin_id, k.topic))}
-							<li class="hc-item kind" id={pluginKey(k.plugin_id, k.topic)}>
-								<span class="hc-item-body">
-									<span class:off={!k.enabled}>{k.label}</span>
-									<span class="hc-small"
-										>{pluginName(k.plugin_id)} · {k.severity === 'info'
-											? 'Information'
-											: k.severity === 'error'
-												? 'Error'
-												: 'Warning'}{k.description ? `: ${k.description}` : ''}</span
-									>
+					{#each kindGroups as g (g.id)}
+						<details
+							class="from"
+							open={!folded[g.id]}
+							ontoggle={(e) => (folded[g.id] = !e.currentTarget.open)}
+						>
+							<summary>
+								<ChevronDown size={16} aria-hidden="true" />
+								<strong>{g.label}</strong>
+								<span class="tally">
+									{#if g.alert}<span class="hc-chip t-alert">{g.alert} alert</span>{/if}
+									{#if g.quiet}<span class="hc-chip">{g.quiet} quiet</span>{/if}
+									{#if g.off}<span class="hc-chip t-off">{g.off} off</span>{/if}
 								</span>
-								<div class="hc-seg" role="group" aria-label={`Show ${k.label}`}>
-									{#each [{ on: true, quiet: false, label: 'Alert' }, ...(has318 ? [{ on: true, quiet: true, label: 'Quiet' }] : []), { on: false, quiet: false, label: 'Off' }] as c (c.label)}
-										<button
-											type="button"
-											title={c.quiet
-												? 'Listed with the alerts, but not counted, not on Home and not sent'
-												: undefined}
-											aria-pressed={k.enabled === c.on && (!c.on || !!k.quiet === c.quiet)}
-											onclick={async () =>
+							</summary>
+							<ul class="hc-list">
+								{#each g.kinds as k (k.plugin_id + k.topic)}
+									{@const linked = startsOf(pluginSource(k.plugin_id, k.topic))}
+									{@const sev =
+										SEVERITY[
+											k.severity === 'info' || k.severity === 'error' ? k.severity : 'warning'
+										]}
+									<li class="hc-item kind" id={pluginKey(k.plugin_id, k.topic)}>
+										<span class="sev {k.severity}" class:off={!k.enabled} title={sev.word}
+											><sev.mark size={18} aria-hidden="true" /><span class="sr">{sev.word}</span
+											></span
+										>
+										<span class="hc-item-body">
+											<span class:off={!k.enabled}>{k.label}</span>
+											{#if k.description}<span class="hc-small">{k.description}</span>{/if}
+										</span>
+										<div class="hc-seg" role="group" aria-label={`Show ${k.label}`}>
+											{#each [{ on: true, quiet: false, label: 'Alert' }, ...(has318 ? [{ on: true, quiet: true, label: 'Quiet' }] : []), { on: false, quiet: false, label: 'Off' }] as c (c.label)}
+												<button
+													type="button"
+													title={c.quiet
+														? 'Listed with the alerts, but not counted, not on Home and not sent'
+														: undefined}
+													aria-pressed={k.enabled === c.on && (!c.on || !!k.quiet === c.quiet)}
+													onclick={async () =>
+														(trouble =
+															(await alertKinds.put(k.plugin_id, k.topic, {
+																enabled: c.on,
+																notify: k.notify ?? null,
+																...(has318 ? { quiet: c.quiet } : {})
+															})) ?? '')}>{c.label}</button
+												>
+											{/each}
+										</div>
+										<select
+											class="hc-select send"
+											aria-label={`Also send ${k.label} to`}
+											value={k.notify ?? ''}
+											onchange={async (e) =>
 												(trouble =
 													(await alertKinds.put(k.plugin_id, k.topic, {
-														enabled: c.on,
-														notify: k.notify ?? null,
-														...(has318 ? { quiet: c.quiet } : {})
-													})) ?? '')}>{c.label}</button
+														enabled: k.enabled,
+														...(k.quiet ? { quiet: true } : {}),
+														// For a kind sent by default, "No channel" has
+														// to be said; null would mean the default again.
+														notify: e.currentTarget.value || (k.notify_by_default ? 'none' : null)
+													})) ?? '')}
 										>
-									{/each}
-								</div>
-								<select
-									class="hc-select send"
-									aria-label={`Also send ${k.label} to`}
-									value={k.notify ?? ''}
-									onchange={async (e) =>
-										(trouble =
-											(await alertKinds.put(k.plugin_id, k.topic, {
-												enabled: k.enabled,
-												...(k.quiet ? { quiet: true } : {}),
-												// For a kind sent by default, "No channel" has
-												// to be said; null would mean the default again.
-												notify: e.currentTarget.value || (k.notify_by_default ? 'none' : null)
-											})) ?? '')}
-								>
-									<option value="">No channel</option>
-									<option value="all">Every channel</option>
-									{#each channels as c (c)}<option value={c}>{c}</option>{/each}
-									{#if k.notify && k.notify !== 'all' && !channels.includes(k.notify)}<option
-											value={k.notify}>{k.notify}</option
-										>{/if}
-								</select>
-								{#if alertLinks.known && k.enabled}
-									<button
-										type="button"
-										class="hc-btn small"
-										onclick={() =>
-											(doing = {
-												title: `${pluginName(k.plugin_id)} · ${k.label}`,
-												scopes: scopesForPluginKind(k.plugin_id, k.topic, names),
-												tie: 'plugin',
-												href: `/settings/alerts#${pluginKey(k.plugin_id, k.topic)}`
-											})}>Do something</button
-									>
-								{/if}
-								{#if alertLinks.known}
-									{@render strip(linked, null, k.enabled ? '' : 'waiting while it is off')}
-								{/if}
-							</li>
-						{/each}
-					</ul>
+											<option value="">No channel</option>
+											<option value="all">Every channel</option>
+											{#each channels as c (c)}<option value={c}>{c}</option>{/each}
+											{#if k.notify && k.notify !== 'all' && !channels.includes(k.notify)}<option
+													value={k.notify}>{k.notify}</option
+												>{/if}
+										</select>
+										{#if alertLinks.known && k.enabled}
+											<button
+												type="button"
+												class="hc-btn small"
+												onclick={() =>
+													(doing = {
+														title: `${pluginName(k.plugin_id)} · ${k.label}`,
+														scopes: scopesForPluginKind(k.plugin_id, k.topic, names),
+														tie: 'plugin',
+														href: `/settings/alerts#${pluginKey(k.plugin_id, k.topic)}`
+													})}>Do something</button
+											>
+										{/if}
+										{#if alertLinks.known}
+											{@render strip(linked, null, k.enabled ? '' : 'waiting while it is off')}
+										{/if}
+									</li>
+								{/each}
+							</ul>
+						</details>
+					{/each}
 				</section>
 				{#if alertLinks.known}
 					<p class="hc-small">
@@ -1306,6 +1358,93 @@
 	.plugins {
 		flex-wrap: wrap;
 		gap: var(--space-3);
+	}
+	/* homeCore's own kinds: each tile carries its mark. */
+	.own-mark {
+		display: grid;
+		place-items: center;
+		width: 36px;
+		height: 36px;
+		border-radius: var(--r-m);
+		background: var(--surface-2);
+		color: var(--ink-muted);
+	}
+	.own-mark.urgent {
+		background: var(--alert-bg);
+		color: var(--alert);
+	}
+	/* A plugin's kinds under its own header, which folds them away. */
+	.from + .from {
+		border-top: 1px solid var(--line);
+	}
+	.from summary {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+		min-height: 44px;
+		padding: var(--space-2) var(--space-4);
+		cursor: pointer;
+		list-style: none;
+		background: var(--surface-2);
+	}
+	.from summary::-webkit-details-marker {
+		display: none;
+	}
+	.from summary :global(svg) {
+		flex: none;
+		color: var(--ink-muted);
+		transition: transform 0.15s;
+	}
+	.from:not([open]) summary :global(svg) {
+		transform: rotate(-90deg);
+	}
+	.tally {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-1);
+		margin-left: auto;
+	}
+	.t-alert {
+		color: var(--lit-ink);
+		border-color: var(--line-strong);
+	}
+	.t-off {
+		color: var(--ink-muted);
+	}
+	/* How serious the plugin says it is, drawn: red for an error, amber for a warning, plain for news. */
+	.sev {
+		flex: none;
+		display: grid;
+		place-items: center;
+		width: 32px;
+		height: 32px;
+		border-radius: var(--r-pill);
+		background: var(--lit-bg);
+		color: var(--lit-ink);
+	}
+	.sev.error {
+		background: var(--alert-bg);
+		color: var(--alert);
+	}
+	.sev.info {
+		background: var(--state-info-bg);
+		color: var(--state-info-ink);
+	}
+	.sev.off {
+		opacity: 0.45;
+	}
+	.sr {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.from summary :global(svg) {
+			transition: none;
+		}
 	}
 	.chips {
 		display: flex;

@@ -23,6 +23,7 @@
 	import {
 		addRuntime,
 		loadBroker,
+		loadEngines,
 		loadInterpreters,
 		loadKinds,
 		loadPlacements,
@@ -31,9 +32,11 @@
 		openBroker,
 		removeRuntime,
 		resetRuntime,
+		updateEngine,
 		updateInterpreter,
 		updateRuntime,
 		type BrokerStatus,
+		type EngineUse,
 		type InterpreterUse,
 		type IssuedKey,
 		type Placement,
@@ -58,6 +61,7 @@
 	let runtimes = $state<Runtime[] | null>(null);
 	let placements = $state<Placement[]>([]);
 	let interpreters = $state<InterpreterUse[]>([]);
+	let engines = $state<EngineUse[]>([]);
 	let broker = $state<BrokerStatus | null>(null);
 	let note = $state<string | null>(null);
 	let unlisted = $state(false);
@@ -82,8 +86,9 @@
 	}
 	/** Read from the registry, so less often than the rest. */
 	async function loadInterpreterUses() {
-		const [r, g] = await Promise.all([loadInterpreters(), loadRegistry()]);
+		const [r, g, e] = await Promise.all([loadInterpreters(), loadRegistry(), loadEngines()]);
 		if (r.ok) interpreters = r.data;
+		if (e.ok) engines = e.data;
 		if (g.ok) registry = g.data.plugins;
 	}
 	let registry = $state<RegistryPlugin[]>([]);
@@ -107,6 +112,9 @@
 	});
 	const hosted = (id: string) => placements.filter((p) => p.runtime_id === id);
 	const usesOn = (id: string) => interpreters.filter((u) => u.runtime_id === id);
+	const enginesOn = (id: string) => engines.filter((e) => e.runtime_id === id);
+	const engineOf = (p: Placement) =>
+		engines.filter((e) => e.runtime_id === p.runtime_id && e.plugin_id === p.plugin_id);
 	const names = (ids: string[]) => {
 		const n = ids.map(pluginLabel);
 		return n.length < 2 ? n.join('') : `${n.slice(0, -1).join(', ')} and ${n.at(-1)}`;
@@ -249,6 +257,23 @@
 			: moved.length
 				? `${r.name} is moving ${names(moved)} to ${kindName(u.kind)} ${res.data.version}.`
 				: `Everything on ${r.name} already runs on ${kindName(u.kind)} ${res.data.version}.`;
+		await Promise.all([load(), loadInterpreterUses()]);
+	}
+	// ---- A newer engine (the program a plugin runs beside itself) ----
+	async function updateEngineUse(r: Runtime, e: EngineUse) {
+		const yes = await ask({
+			title: `Update ${kindName(e.kind)} to ${e.update}?`,
+			body: `${r.name} gets ${kindName(e.kind)} ${e.update}, then restarts ${pluginLabel(e.plugin_id)} on it. Settings and devices stay as they are. It's back within a minute or two, and the runtime keeps ${e.version} until the update has worked.`,
+			go: 'Update and restart',
+			stay: 'Not now'
+		});
+		if (!yes) return;
+		updating = `${r.runtime_id}/${e.plugin_id}/${e.kind}`;
+		const res = await updateEngine(r.runtime_id, e.plugin_id, e.kind);
+		updating = null;
+		note = res.ok
+			? `${r.name} is moving ${pluginLabel(e.plugin_id)} to ${kindName(e.kind)} ${res.data.version}.`
+			: res.error;
 		await Promise.all([load(), loadInterpreterUses()]);
 	}
 
@@ -517,6 +542,26 @@
 								</div>
 							{/if}
 						{/each}
+						{#each enginesOn(r.runtime_id) as e (`${e.plugin_id}/${e.kind}`)}
+							{#if e.update}
+								<div class="py update" role="status">
+									<Download size={22} aria-hidden="true" />
+									<div>
+										<b>{kindName(e.kind)} {e.update} is available</b>
+										<span class="quiet"
+											>{pluginLabel(e.plugin_id)} runs {e.version}. Updating restarts it; it's back within
+											a minute or two.</span
+										>
+									</div>
+									<button
+										type="button"
+										class="hc-btn go"
+										disabled={updating === `${r.runtime_id}/${e.plugin_id}/${e.kind}`}
+										onclick={() => updateEngineUse(r, e)}>Update {kindName(e.kind)}</button
+									>
+								</div>
+							{/if}
+						{/each}
 						{#if shown[r.runtime_id]}
 							<dl class="fields two-col">
 								<dt>homeCore address</dt>
@@ -591,6 +636,9 @@
 											{#if p.interpreter}<span class="hc-small py-ver"
 													>{interpreterName(p.interpreter)}</span
 												>{/if}
+											{#each engineOf(p) as e (e.kind)}<span class="hc-small py-ver"
+													>{kindName(e.kind)} {e.version}</span
+												>{/each}
 										</li>
 									{/each}
 								</ul>

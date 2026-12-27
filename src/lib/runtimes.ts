@@ -98,7 +98,9 @@ const KNOWN_NAMES: Record<string, string> = {
 	python: 'Python',
 	node: 'Node.js',
 	dotnet: '.NET',
-	java: 'Java'
+	java: 'Java',
+	// Engines: programs a plugin runs beside itself.
+	zigbee2mqtt: 'Zigbee2MQTT'
 };
 
 /** The language names people know, for a runtime kind. homeCore keeps no list of kinds. */

@@ -198,6 +198,77 @@
 		padding: var(--space-2) 0;
 	}
 
+	/* A device drawn as it is (EvArt), with its name and state: a tile. */
+	:where(.ev) :global(.tiles) {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+		padding: var(--space-2) 0;
+	}
+	:where(.ev) :global(.st) {
+		display: inline-flex;
+		max-width: 100%;
+	}
+	:where(.ev) :global(.stile) {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		min-width: 168px;
+		min-height: 56px;
+		padding: 6px 14px 6px 10px;
+		border: 1px solid var(--con-edge);
+		border-radius: var(--radius);
+		background: color-mix(in srgb, var(--ink) 4%, transparent);
+		color: var(--ink-muted);
+		font: inherit;
+		text-align: left;
+	}
+	:where(.ev) :global(button.stile) {
+		cursor: pointer;
+	}
+	:where(.ev) :global(button.stile:hover) {
+		filter: brightness(1.15);
+	}
+	:where(.ev) :global(.stile .tw) {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+	}
+	:where(.ev) :global(.stile .tw b) {
+		color: var(--ink);
+		font-size: var(--text-note);
+		font-weight: 600;
+		overflow-wrap: anywhere;
+	}
+	:where(.ev) :global(.stile .tw small) {
+		font-size: 12px;
+		font-weight: 600;
+	}
+	:where(.ev) :global(.stile.ok) {
+		/* style-guard: ok as the pills above: the dark look's good ink has no token */
+		color: var(--good-ink, color-mix(in srgb, var(--good, #4fe0a0) 70%, var(--ink)));
+	}
+	:where(.ev) :global(.stile.bad) {
+		border-color: color-mix(in srgb, var(--alert) 55%, transparent);
+		background: color-mix(in srgb, var(--alert) 16%, transparent);
+		color: color-mix(in srgb, var(--alert) 70%, var(--ink));
+	}
+	:where(.ev) :global(.stile.wet) {
+		/* style-guard: ok water's blue, as the wet pill above */
+		border-color: rgba(90, 160, 255, 0.7);
+		/* style-guard: ok water's blue, as the wet pill above */
+		background: rgba(58, 140, 255, 0.22);
+		/* style-guard: ok water's blue, as the wet pill above */
+		color: var(--cool-ink, color-mix(in srgb, #8fbfff 80%, var(--ink)));
+		/* style-guard: ok water's blue, as the wet pill above */
+		box-shadow: 0 0 14px rgba(58, 140, 255, 0.45);
+	}
+	:where(.ev) :global(.stile[aria-busy='true']) {
+		opacity: 0.6;
+	}
+
 	/* What needs attention, first: a pill with the thing to do about it. */
 	:where(.ev) :global(.issues) {
 		display: flex;
@@ -387,8 +458,17 @@
 		justify-content: center;
 	}
 	:where(.ev.phone) :global(.pills),
+	:where(.ev.phone) :global(.tiles),
 	:where(.ev.phone) :global(.issues) {
 		flex-basis: 100%;
+	}
+	/* A tile a line, so they stack evenly under the room's name. */
+	:where(.ev.phone) :global(.st),
+	:where(.ev.phone) :global(.tiles > .stile) {
+		flex: 1 1 100%;
+	}
+	:where(.ev.phone) :global(.st > .stile) {
+		flex: 1;
 	}
 	:where(.ev.phone) :global(.ipill) {
 		min-height: 44px;

@@ -612,6 +612,7 @@
 	}
 	.message {
 		font-weight: 600;
+		overflow-wrap: anywhere;
 	}
 	.where {
 		overflow-wrap: anywhere;

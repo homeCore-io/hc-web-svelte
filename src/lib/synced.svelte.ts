@@ -173,8 +173,17 @@ export class Synced<D extends { version: number }> {
 let events: EventSource | null = null;
 const followers = new Map<string, (version: number) => void>();
 
-function follow(kind: string, heard: (version: number) => void): void {
-	followers.set(kind, heard);
+/**
+ * How long a hidden tab keeps the stream before it lets go. Short, because
+ * the stream is an HTTP request that never ends, and a browser allows six of
+ * those to one address over plain http, shared by every tab: six forgotten
+ * tabs of the house left none for the seventh, whose pages then never loaded.
+ */
+export const LET_GO_AFTER = 30_000;
+let letGo: ReturnType<typeof setTimeout> | null = null;
+let watching = false;
+
+function listen(): void {
 	if (events !== null || typeof EventSource === 'undefined') return;
 	events = new EventSource('/ui/events');
 	events.addEventListener('change', (e) => {
@@ -184,4 +193,34 @@ function follow(kind: string, heard: (version: number) => void): void {
 		};
 		followers.get(change.kind)?.(change.version);
 	});
+}
+
+/** Hidden: let the stream go after a while. Shown: take it up, and ask for what was missed. */
+function shown(): void {
+	if (letGo !== null) clearTimeout(letGo);
+	letGo = null;
+	if (document.hidden) {
+		letGo = setTimeout(() => {
+			letGo = null;
+			if (!document.hidden) return;
+			events?.close();
+			events = null;
+		}, LET_GO_AFTER);
+	} else if (events === null && followers.size > 0) {
+		listen();
+		// Nothing says what changed meanwhile: every document asks again, and
+		// takes the answer only if it is newer than what it has.
+		for (const heard of followers.values()) heard(Infinity);
+	}
+}
+
+function follow(kind: string, heard: (version: number) => void): void {
+	followers.set(kind, heard);
+	if (typeof document !== 'undefined' && !watching) {
+		watching = true;
+		document.addEventListener('visibilitychange', shown);
+	}
+	// A tab opened in the background waits until it is looked at.
+	if (typeof document !== 'undefined' && document.hidden && events === null) return;
+	listen();
 }

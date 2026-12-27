@@ -3,6 +3,10 @@
 	from its files, 16:9. The plugin keeps only its newest few per camera, so
 	an older event's may be gone: then it says so, without asking for it.
 
+	The tile is never blank: until the still arrives, and when there is none,
+	it draws what was seen (a person, a vehicle…) with a line that says which
+	it is: loading, not taken, no longer kept, or couldn't be loaded.
+
 	A still is a full-size picture, so it is asked for only once it comes
 	near the screen, a few at a time for the whole page (queue.ts), and let
 	go of if the page is left first.
@@ -17,13 +21,32 @@
 <script lang="ts">
 	import { fileUrl } from './cameras.js';
 	import { camEvents } from './camEvents.svelte.js';
+	import User from '@lucide/svelte/icons/user';
+	import Car from '@lucide/svelte/icons/car';
+	import PawPrint from '@lucide/svelte/icons/paw-print';
+	import Package from '@lucide/svelte/icons/package';
+	import Activity from '@lucide/svelte/icons/activity';
 
-	let { plugin, path, cam }: { plugin: string | undefined; path: string | undefined; cam: string } =
-		$props();
+	let {
+		plugin,
+		path,
+		cam,
+		kind = ''
+	}: {
+		plugin: string | undefined;
+		path: string | undefined;
+		cam: string;
+		kind?: string;
+	} = $props();
+
+	const MARK = { person: User, vehicle: Car, animal: PawPrint, package: Package } as const;
+	const Mark = $derived(MARK[kind as keyof typeof MARK] ?? Activity);
 
 	const src = $derived(path ? fileUrl(plugin, path) : undefined);
 	const kept = $derived(path ? camEvents.kept(cam, path) : false);
 	let gone = $state<string | undefined>(undefined);
+	// Why it is gone: the plugin no longer has it, or it could not be fetched or drawn.
+	let failed = $state(false);
 	let shown = $state<{ src: string; url: string } | undefined>(undefined);
 
 	let box = $state<HTMLElement>();
@@ -47,6 +70,7 @@
 				const res = await fetch(want, { signal: stop.signal });
 				if (!res.ok) {
 					if (res.status === 404) camEvents.lost(cam, p);
+					failed = res.status !== 404;
 					gone = want;
 					return;
 				}
@@ -56,7 +80,9 @@
 				shown = { src: want, url };
 			}, stop.signal)
 			.catch((e) => {
-				if (!isAbort(e)) gone = want;
+				if (isAbort(e)) return;
+				failed = true;
+				gone = want;
 			});
 		return () => stop.abort();
 	});
@@ -67,10 +93,30 @@
 </script>
 
 <span class="shot" bind:this={box}>
-	{#if src && kept && gone !== src}
-		{#if shown?.src === src}<img src={shown.url} alt="" decoding="async" />{/if}
+	{#if src && kept && gone !== src && shown?.src === src}
+		<!-- A picture that will not draw says so, like one that would not load. -->
+		<img
+			src={shown.url}
+			alt=""
+			decoding="async"
+			onerror={() => {
+				failed = true;
+				gone = src;
+			}}
+		/>
 	{:else}
-		<small>{src ? 'Still not kept' : 'No still'}</small>
+		<span class="none" class:bad={!!src && gone === src && failed}>
+			<Mark size={22} aria-hidden="true" />
+			<small
+				>{!src
+					? 'No still taken'
+					: gone === src && failed
+						? 'Couldn’t load the still'
+						: !kept || gone === src
+							? 'Still no longer kept'
+							: 'Loading the still'}</small
+			>
+		</span>
 	{/if}
 </span>
 
@@ -91,8 +137,21 @@
 		height: 100%;
 		object-fit: cover;
 	}
+	/* style-guard: ok the tile is a dark frame in every look, like the picture it stands in for */
+	.none {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: var(--space-1);
+		padding: var(--space-1);
+		text-align: center;
+		color: #9aa3b2;
+	}
+	.none.bad {
+		color: var(--alert);
+	}
 	small {
-		font-size: 10.5px;
-		color: #7d8594;
+		font-size: var(--text-small);
+		line-height: 1.2;
 	}
 </style>

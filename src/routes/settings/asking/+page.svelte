@@ -229,6 +229,20 @@
 		align-items: center;
 		gap: 4px;
 	}
+	/* On a phone the three choices share one line under the name, a third each. */
+	@media (max-width: 520px) {
+		.pick {
+			display: flex;
+			flex-wrap: nowrap;
+			width: 100%;
+		}
+		.pick button {
+			flex: 1 1 0;
+			justify-content: center;
+			min-height: 40px;
+			padding: 0 var(--space-1);
+		}
+	}
 	/* A choice of your own stands out from the rows left alone. */
 	.pick button.ask[aria-pressed='true'] {
 		background: var(--state-on-bg);

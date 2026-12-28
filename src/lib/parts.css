@@ -283,6 +283,28 @@
 .hc-notice.bad > svg:first-child {
 	color: var(--state-bad-ink);
 }
+/* Lit: an update is ready or under way. It asks for something or is doing
+   it, so it is the one notice that takes the lit color. */
+.hc-notice.lit {
+	border-color: var(--state-on);
+	background: var(--state-on-bg);
+}
+.hc-spin {
+	display: inline-flex;
+	flex: none;
+	color: var(--state-on-ink);
+	animation: hc-spin 900ms linear infinite;
+}
+@keyframes hc-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.hc-spin {
+		animation: none;
+	}
+}
 .hc-notice-text {
 	flex: 1 1 280px;
 	min-width: 0;

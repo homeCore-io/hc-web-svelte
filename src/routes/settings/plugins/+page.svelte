@@ -7,7 +7,10 @@
 	import { whileShown } from '#lib/refresh.js';
 	import { onMount } from 'svelte';
 	import { core } from '#lib/core.svelte.js';
+	import ArrowUpCircle from '@lucide/svelte/icons/circle-arrow-up';
+	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 	import Plug from '@lucide/svelte/icons/plug';
 	import Plus from '@lucide/svelte/icons/plus';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
@@ -205,6 +208,17 @@
 	// ---- every update at once, one plugin at a time ----
 	let updating = $state(false);
 	let said = $state<{ ok: boolean; text: string } | null>(null);
+	/** While updating: which one is being installed, of how many. */
+	let progress = $state<{ at: number; of: number; id: string; name: string } | null>(null);
+	/** What the banner names: up to three, then how many more. */
+	const updateNames = $derived(
+		updatable.length <= 3
+			? updatable.map((r) => `${r.name} ${r.update}`).join(', ')
+			: `${updatable
+					.slice(0, 3)
+					.map((r) => r.name)
+					.join(', ')} and ${updatable.length - 3} more`
+	);
 	async function updateEvery() {
 		const list = updatable.map((r) => ({
 			id: r.id,
@@ -213,18 +227,25 @@
 			version: r.update!
 		}));
 		const yes = await ask({
-			title: `Update ${list.length} plugins?`,
-			body: 'Each is downloaded from the registry, its signature checked, and restarted, one at a time. Their settings stay.',
+			title:
+				list.length === 1
+					? `Update ${list[0]!.name} to ${list[0]!.version}?`
+					: `Update ${list.length} plugins?`,
+			body:
+				list.length === 1
+					? `It is downloaded from the registry, its signature checked, and ${list[0]!.name} restarts. Its settings stay.`
+					: 'Each is downloaded from the registry, its signature checked, and restarted, one at a time. Their settings stay.',
 			lost: updatable.map((r) => `${r.name}${r.version ? ` ${r.version}` : ''} to ${r.update}`),
-			go: 'Update all'
+			go: list.length === 1 ? 'Update' : 'Update all'
 		});
 		if (!yes) return;
 		updating = true;
 		said = null;
 		const done = await updateAll(list, (i, p) => {
-			said = { ok: true, text: `Updating ${i + 1} of ${list.length}: ${p.name}` };
+			progress = { at: i + 1, of: list.length, id: p.id, name: p.name };
 		});
 		updating = false;
+		progress = null;
 		const failed = done.filter((d) => d.error);
 		const sent = done.filter((d) => d.placed).length;
 		const ok = done.length - failed.length - sent;
@@ -256,11 +277,6 @@
 						>{/if}</a
 				>
 			{/if}
-			{#if updates > 1 && session.can('plugins:write')}
-				<button type="button" class="hc-btn" disabled={updating} onclick={updateEvery}
-					>Update all ({updates})</button
-				>
-			{/if}
 			{#if session.isAdmin || session.can('plugins:write')}
 				<a class="hc-btn go" href="/settings/plugins/add"
 					><Plus size={16} aria-hidden="true" />Add a plugin</a
@@ -268,9 +284,49 @@
 			{/if}
 		{/snippet}
 
-		{#if said}
-			<div class="hc-notice" class:bad={!said.ok} role="status">
-				<span class="hc-notice-text">{said.text}</span>
+		{#if progress}
+			<div class="upd busy" role="status" aria-live="polite">
+				<span class="spin" aria-hidden="true"><LoaderCircle size={22} /></span>
+				<span class="upd-text">
+					<strong>Updating {progress.name}</strong>
+					<span class="hc-small"
+						>{progress.of === 1
+							? 'Downloading, checking its signature and restarting it'
+							: `${progress.at} of ${progress.of}. Each is downloaded, checked and restarted in turn`}</span
+					>
+				</span>
+				<span
+					class="bar"
+					role="progressbar"
+					aria-label="Updates done"
+					aria-valuemin="0"
+					aria-valuemax={progress.of}
+					aria-valuenow={progress.at - 1}
+					><i style:width={`${((progress.at - 0.5) / progress.of) * 100}%`}></i></span
+				>
+			</div>
+		{:else if said}
+			<div class="upd" class:done={said.ok} class:bad={!said.ok} role="status">
+				{#if said.ok}<CircleCheck size={22} aria-hidden="true" />{:else}<TriangleAlert
+						size={22}
+						aria-hidden="true"
+					/>{/if}
+				<span class="upd-text"><strong>{said.text}</strong></span>
+				<button type="button" class="hc-btn small" onclick={() => (said = null)}>OK</button>
+			</div>
+		{/if}
+		{#if updates > 0 && !progress}
+			<div class="upd ready" role="status">
+				<ArrowUpCircle size={22} aria-hidden="true" />
+				<span class="upd-text">
+					<strong>{updates === 1 ? 'An update is ready' : `${updates} updates are ready`}</strong>
+					<span class="hc-small">{updateNames}</span>
+				</span>
+				{#if session.can('plugins:write')}
+					<button type="button" class="hc-btn go" disabled={updating} onclick={updateEvery}
+						>{updates === 1 ? 'Update' : `Update all (${updates})`}</button
+					>
+				{/if}
 			</div>
 		{/if}
 		{#if noRegistry}
@@ -338,6 +394,8 @@
 								class="card"
 								class:trouble={troubled(r)}
 								class:idle={kindOf(r) === 'off'}
+								class:updating={progress?.id === r.id || arriving.has(r.id)}
+								class:ready={!!r.update && !arriving.has(r.id) && progress?.id !== r.id}
 								href={href(r.id)}
 							>
 								<span class="top">
@@ -373,7 +431,11 @@
 												? 'One device'
 												: `${r.devices} devices`}{g && g.total ? ` · ${g.words}` : ''}</span
 									>
-									{#if arriving.has(r.id)}<span class="hc-state info"
+									{#if progress?.id === r.id}<span class="hc-state on now"
+											><span class="spin" aria-hidden="true"><LoaderCircle size={14} /></span
+											>Updating now</span
+										>{:else if arriving.has(r.id)}<span class="hc-state on now"
+											><span class="spin" aria-hidden="true"><LoaderCircle size={14} /></span
 											>Updating to {arriving.get(r.id)}</span
 										>{:else if r.update}<span class="hc-state on">Update to {r.update}</span
 										>{:else if behind.has(r.id)}<span class="hc-state on"
@@ -430,6 +492,98 @@
 	}
 	.card.trouble {
 		border-color: var(--state-bad);
+	}
+	.card.ready {
+		border-color: var(--state-on);
+	}
+	.card.updating {
+		border-color: var(--state-on);
+		box-shadow: 0 0 0 2px var(--state-on-bg);
+	}
+	.now {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-1);
+	}
+	/* The spinner stands where the state's dot would. */
+	.now::before {
+		display: none;
+	}
+	/* The update banner: lit, because it asks for something or is doing it. */
+	.upd {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: var(--space-3);
+		padding: var(--space-3) var(--space-4);
+		border-radius: var(--r-l);
+		border: 1px solid var(--state-on);
+		background: var(--state-on-bg);
+		color: var(--ink);
+	}
+	.upd > :global(svg:first-child),
+	.upd > .spin {
+		flex: none;
+		color: var(--state-on-ink);
+	}
+	.upd.done {
+		border-color: var(--state-good);
+		background: var(--state-good-bg);
+	}
+	.upd.done > :global(svg:first-child) {
+		color: var(--state-good);
+	}
+	.upd.bad {
+		border-color: var(--alert-line);
+		background: var(--state-bad-bg);
+	}
+	.upd.bad > :global(svg:first-child) {
+		color: var(--state-bad-ink);
+	}
+	.upd-text {
+		flex: 1 1 260px;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		font-size: var(--text-body);
+		line-height: 20px;
+	}
+	.upd-text .hc-small {
+		color: var(--ink);
+		opacity: 0.85;
+		overflow-wrap: anywhere;
+	}
+	.bar {
+		flex: 1 1 100%;
+		height: 6px;
+		border-radius: var(--r-pill, 999px);
+		background: var(--surface-2);
+		overflow: hidden;
+	}
+	.bar i {
+		display: block;
+		height: 100%;
+		border-radius: inherit;
+		background: var(--state-on);
+		transition: width 400ms ease;
+	}
+	.spin {
+		display: inline-flex;
+		animation: upd-spin 900ms linear infinite;
+	}
+	@keyframes upd-spin {
+		to {
+			transform: rotate(360deg);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.spin {
+			animation: none;
+		}
+		.bar i {
+			transition: none;
+		}
 	}
 	.card.idle .mark,
 	.card.idle .dots {

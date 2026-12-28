@@ -6,6 +6,8 @@
 	off, removing its devices, uninstalling it).
 -->
 <script lang="ts">
+	import CircleArrowUp from '@lucide/svelte/icons/circle-arrow-up';
+	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 	import { whileShown } from '#lib/refresh.js';
 	import { timeOf } from '#lib/when.js';
 	import { fieldsOf, tidyLog } from '#lib/system.js';
@@ -461,10 +463,13 @@
 	}
 	// Refused as from another publisher: said on the page, replaced only on purpose.
 	let refused = $state<{ conflict: Conflict; version: string } | null>(null);
+	/** The version being installed right now, while the request is out. */
+	let updatingTo = $state<string | null>(null);
 	async function updateTo(version: string, replacePublisher = false) {
 		busy = true;
+		updatingTo = version;
 		refused = null;
-		note = `Updating ${name}…`;
+		note = null;
 		// On a runtime it stays on that runtime, even where another could run it.
 		const r = await install(
 			plugin ? packageOf(plugin) : id,
@@ -474,6 +479,7 @@
 			{ instance: id }
 		);
 		busy = false;
+		updatingTo = null;
 		const conflict = publisherConflict(r, id);
 		if (conflict) {
 			refused = { conflict, version };
@@ -1138,8 +1144,18 @@
 				</section>
 			{/if}
 		{:else}
-			{#if incoming}
-				<div class="hc-notice" role="status">
+			{#if updatingTo}
+				<div class="hc-notice lit" role="status" aria-live="polite">
+					<span class="hc-spin" aria-hidden="true"><LoaderCircle size={20} /></span>
+					<span class="hc-notice-text"
+						>Updating {name} to {updatingTo}
+						<span class="more">Downloading it, checking its signature and restarting it.</span
+						></span
+					>
+				</div>
+			{:else if incoming}
+				<div class="hc-notice lit" role="status">
+					<span class="hc-spin" aria-hidden="true"><LoaderCircle size={20} /></span>
 					<span class="hc-notice-text"
 						>Updating to {incoming} in {runsOn?.name ?? 'its runtime'}.
 						<span class="more"
@@ -1151,13 +1167,14 @@
 					>
 				</div>
 			{:else if update}
-				<div class="hc-notice">
+				<div class="hc-notice lit">
+					<CircleArrowUp size={20} aria-hidden="true" />
 					<span class="hc-notice-text"
-						>Version {update} is in the registry.
+						>Version {update} is ready.
 						<span class="more">You have {versionOf(plugin)}. {name} restarts to update.</span></span
 					>
 					{#if canWrite}
-						<button type="button" class="hc-btn go small" disabled={busy} onclick={doUpdate}
+						<button type="button" class="hc-btn go" disabled={busy} onclick={doUpdate}
 							>Update</button
 						>
 					{/if}

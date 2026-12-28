@@ -62,7 +62,8 @@
 			Object.values(views),
 			devices.byId,
 			kindOptions.of('home', 'room', ref.room(card.id), ROOM_BUILT_IN),
-			houseNow.lightIds
+			houseNow.lightIds,
+			household.doc.roomTemperature?.[card.id]
 		)
 	);
 	// The room's lights on, as Home, the sidebar and Everywhere count them (lights.ts).

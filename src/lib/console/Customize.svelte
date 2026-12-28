@@ -53,6 +53,12 @@
 	import { fits, PICTURES, roomPicture } from './pictures.js';
 	import { GLOW_SIZES, kindFor, nudgeSpot, photoGlow, photoSpots } from './photo.js';
 	import { audioChoices, roomAudioOf, withRoomAudio } from './media.js';
+	import {
+		choiceLabel,
+		roomChoice,
+		temperatureChoices,
+		withRoomTemperature
+	} from '#lib/roomBox.js';
 	import { KINDS, pillPrefsOf, withHousePills, type EventKind } from './cameras.js';
 	import {
 		brandOf,
@@ -124,7 +130,7 @@
 	const lit = $derived(roomPicture(name, list, clock.now, undefined, view.links, devices.byId));
 
 	// ---- every change can be undone: what it changed, as it was ----
-	type HouseSnap = Pick<HouseDoc, 'console' | 'roomAudio' | 'photos'>;
+	type HouseSnap = Pick<HouseDoc, 'console' | 'roomAudio' | 'photos' | 'roomTemperature'>;
 	type MeSnap = Pick<PersonDoc, 'console' | 'favourites' | 'roomAudio'>;
 	type Step = { house: HouseSnap } | { me: MeSnap };
 	let history = $state<Step[]>([]);
@@ -138,7 +144,14 @@
 	};
 	function toHouse(edit: (d: HouseDoc) => HouseDoc) {
 		const d = $state.snapshot(household.doc) as HouseDoc;
-		history.push({ house: { console: d.console, roomAudio: d.roomAudio, photos: d.photos } });
+		history.push({
+			house: {
+				console: d.console,
+				roomAudio: d.roomAudio,
+				photos: d.photos,
+				roomTemperature: d.roomTemperature
+			}
+		});
 		void household.change(edit);
 	}
 	function toMe(edit: (d: PersonDoc) => PersonDoc) {
@@ -169,7 +182,7 @@
 		>(
 			d: D
 		) => withRoomAudio(withConsoleOf(d, withoutRoom(d.console, id)), id, undefined);
-		if (forAll) toHouse(edit);
+		if (forAll) toHouse((d) => withRoomTemperature(edit(d), id, undefined));
 		else toMe(edit);
 	}
 
@@ -318,6 +331,13 @@
 			withRoomAudio(d, id, choice);
 		if (forAll) toHouse(edit);
 		else toMe(edit);
+	}
+
+	// ---- the household's alone: where the room's temperature comes from ----
+	const thermometers = $derived(temperatureChoices(list));
+	const tempFrom = $derived(roomChoice(household.doc.roomTemperature?.[id], list));
+	function temperatureFrom(v: string) {
+		toHouse((d) => withRoomTemperature(d, id, v));
 	}
 
 	// ---- the household's alone: the picture and the header pills ----
@@ -845,6 +865,35 @@
 						</select></label
 					>
 					<p class="note">Room volume, mute and the bottom bar follow this device.</p>
+				</div>
+			{/if}
+
+			{#if thermometers.length > 0}
+				<div class="sec">
+					<p class="sh">ROOM TEMPERATURE <span class="scope">everyone</span></p>
+					<label class="via"
+						><small>Temperature from</small>
+						<select
+							aria-label={`Where ${name}'s temperature comes from`}
+							value={tempFrom}
+							disabled={!forAll}
+							onchange={(e) => temperatureFrom(e.currentTarget.value)}
+						>
+							<option value="auto">Automatic</option>
+							{#each thermometers as d (d.device_id)}
+								<option value={d.device_id}>{choiceLabel(d)}</option>
+							{/each}
+							<option value="none">Don’t show</option>
+						</select></label
+					>
+					<p class="note">
+						{onlyAll ??
+							(tempFrom === 'auto'
+								? 'The room’s thermostat if it has one, else its temperature sensors.'
+								: tempFrom === 'none'
+									? 'This room shows no temperature.'
+									: 'Home, the sidebar and the room’s header show this reading.')}
+					</p>
 				</div>
 			{/if}
 

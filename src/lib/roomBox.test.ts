@@ -20,8 +20,12 @@ import {
 	outsideTemperature,
 	readingOf,
 	roomBox,
+	roomChoice,
+	roomReadings,
 	sourced,
+	temperatureChoices,
 	troubleOf,
+	withRoomTemperature,
 	type Box
 } from './roomBox.js';
 import { homeStyle, styleChanges, styleOf, shellRooms } from './styles.js';
@@ -142,20 +146,38 @@ describe('a room’s temperature: only what reads the air', () => {
 	);
 	const floor = (t: number) =>
 		dev('floor', 'thermostat', { temperature: t, setpoint: 20 }, { plugin_id: 'plugin.nuheat' });
+	const sensors = [
+		dev('a', 'temperature_sensor', { temperature: 6.7 }),
+		dev('b', 'temperature_sensor', { temperature: 10.6 })
+	];
 	const stat = dev('stat', 'thermostat', { temperature: 6.7, setpoint: 10 });
 	const t = (near: CoreDevice[]) => sourced('auto', 'temperature', {}, near);
 
-	it('leaves out leak sensors, freezer probes and fridges: a garage reads its thermometers', () => {
-		const garage = [
-			dev('a', 'temperature_sensor', { temperature: 6.7 }),
-			dev('b', 'temperature_sensor', { temperature: 10.6 }),
-			freezer,
-			fridge,
-			leak('l'),
-			stat
-		];
+	it('reads the room’s thermostat first: what it measures, never what it’s set to', () => {
+		const garage = [...sensors, freezer, fridge, leak('l'), stat];
+		expect(airReaders(garage).map((d) => d.device_id)).toEqual(['stat']);
+		expect(t(garage)).toBe(6.7);
+		// Whichever plugin it came from: a room with only a floor thermostat reads it.
+		expect(t([floor(22.9)])).toBe(22.9);
+		// Two thermostats are averaged, as two sensors are.
+		expect(t([floor(22), stat, ...sensors])).toBeCloseTo(14.35, 5);
+	});
+
+	it('without a thermostat, its thermometers: never a leak sensor, a freezer probe or a fridge', () => {
+		const garage = [...sensors, freezer, fridge, leak('l')];
 		expect(airReaders(garage).map((d) => d.device_id)).toEqual(['a', 'b']);
 		expect(t(garage)).toBeCloseTo(8.65, 5);
+	});
+
+	it('passes over a thermostat that’s offline or has no reading, for the sensors', () => {
+		const off = { ...stat, available: false };
+		expect(t([off, ...sensors])).toBeCloseTo(8.65, 5);
+		const blank = dev('blank', 'thermostat', { temperature: null, setpoint: 20 });
+		expect(t([blank, ...sensors])).toBeCloseTo(8.65, 5);
+		// And an offline sensor, for whatever else reads the air.
+		const out = sensors.map((d) => ({ ...d, available: false }));
+		expect(t([off, ...out, dev('m', 'motion_sensor', { temperature: 22 })])).toBe(22);
+		expect(t([off, ...out])).toBeUndefined();
 	});
 
 	it('shows nothing rather than a leak sensor’s own temperature', () => {
@@ -163,11 +185,7 @@ describe('a room’s temperature: only what reads the air', () => {
 		expect(t([freezer])).toBeUndefined();
 	});
 
-	it('never reads a heated floor; a thermostat’s room reading when there is no thermometer', () => {
-		expect(t([floor(22.9)])).toBeUndefined();
-		expect(t([floor(22.9), stat])).toBe(6.7);
-		expect(t([floor(22.9), dev('den', 'temperature_sensor', { temperature: 14 })])).toBe(14);
-		// With only a motion sensor that reads the air, its reading.
+	it('with only a motion sensor that reads the air, its reading', () => {
 		expect(t([leak('l'), dev('m', 'motion_sensor', { temperature: 22 })])).toBe(22);
 	});
 
@@ -180,6 +198,101 @@ describe('a room’s temperature: only what reads the air', () => {
 			resolve([], ROOM_BUILT_IN)
 		);
 		expect(b.temperature).toBeUndefined();
+	});
+});
+
+describe('where a room’s temperature comes from', () => {
+	const stat = dev('stat', 'thermostat', { temperature: 20, setpoint: 23, humidity: 33 });
+	const sensor = dev('sensor', 'temperature_sensor', { temperature: 18, humidity: 44 });
+	const leak = dev('leak', 'water_sensor', { temperature: 25, water_detected: false });
+	const room = [sensor, leak, stat];
+	const all = fromList([...room, dev('far', 'temperature_sensor', { temperature: 30 })]);
+	const read = (chosen?: string, near = room, o = {}) => roomReadings(near, all, o, chosen);
+
+	it('automatic: the thermostat, and its humidity with it', () => {
+		expect(read()).toEqual({ temperature: 20, humidity: 33 });
+		expect(read('auto')).toEqual({ temperature: 20, humidity: 33 });
+	});
+
+	it('automatic without a thermostat: the sensors', () => {
+		expect(read(undefined, [sensor, leak])).toEqual({ temperature: 18, humidity: 44 });
+	});
+
+	it('automatic with the thermostat offline: the sensors', () => {
+		const off = { ...stat, available: false };
+		expect(read(undefined, [sensor, leak, off])).toEqual({ temperature: 18, humidity: 44 });
+	});
+
+	it('a device chosen: its reading, and its humidity if it has one', () => {
+		expect(read('sensor')).toEqual({ temperature: 18, humidity: 44 });
+		// Any device in the room that reports one, a leak sensor too; the humidity is then the room’s.
+		expect(read('leak')).toEqual({ temperature: 25, humidity: 38.5 });
+	});
+
+	it('a device chosen that’s offline shows nothing rather than another’s', () => {
+		const off = { ...sensor, available: false };
+		expect(read('sensor', [off, leak, stat]).temperature).toBeUndefined();
+	});
+
+	it('a choice that’s gone, or moved to another room, is automatic again', () => {
+		expect(roomChoice('gone', room)).toBe('auto');
+		expect(read('gone')).toEqual({ temperature: 20, humidity: 33 });
+		// `far` is still in the house, in another room.
+		expect(roomChoice('far', room)).toBe('auto');
+		expect(read('far').temperature).toBe(20);
+	});
+
+	it('“Don’t show”: no temperature; the humidity is still the room’s', () => {
+		expect(roomChoice('none', room)).toBe('none');
+		expect(read('none')).toEqual({ temperature: undefined, humidity: 38.5 });
+	});
+
+	it('a box’s own sensors win; ones the house no longer has fall back to the room’s', () => {
+		expect(read('sensor', room, { temperature: ['far'] }).temperature).toBe(30);
+		expect(read('sensor', room, { temperature: 'none' }).temperature).toBeUndefined();
+		expect(read('sensor', room, { temperature: ['gone'] }).temperature).toBe(18);
+	});
+
+	it('leaves a freezer’s humidity out of the room’s', () => {
+		const freezer = dev('probe', 'temperature_sensor', {
+			temperature: -14,
+			humidity: 80,
+			temp_limit_high: -5
+		});
+		const bare = dev('bare', 'thermostat', { temperature: 8, setpoint: 10 });
+		expect(read(undefined, [bare, sensor, freezer])).toEqual({ temperature: 8, humidity: 44 });
+	});
+
+	it('offers each device in the room that reports a temperature, thermostats first', () => {
+		const lamp = dev('lamp', 'light', { on: true });
+		expect(temperatureChoices([lamp, ...room]).map((d) => d.device_id)).toEqual([
+			'stat',
+			'sensor',
+			'leak'
+		]);
+	});
+
+	it('keeps the choice by room, and clears it for automatic', () => {
+		const a = withRoomTemperature<{ version: number; roomTemperature?: Record<string, string> }>(
+			{ version: 1 },
+			'living',
+			'stat'
+		);
+		expect(a).toEqual({ version: 1, roomTemperature: { living: 'stat' } });
+		const b = withRoomTemperature(a, 'den', 'none');
+		expect(b.roomTemperature).toEqual({ living: 'stat', den: 'none' });
+		expect(withRoomTemperature(withRoomTemperature(b, 'den', 'auto'), 'living', undefined)).toEqual(
+			{ version: 1 }
+		);
+	});
+
+	it('the box shows what the room chose', () => {
+		const cards = room.map((d) => cardFor(d, NOW));
+		const o = resolve([], ROOM_BUILT_IN);
+		expect(roomBox(room, cards, all, o).big).toBe('20°');
+		expect(roomBox(room, cards, all, o, undefined, 'sensor').big).toBe('18°');
+		expect(roomBox(room, cards, all, o, undefined, 'none').big).toBeUndefined();
+		expect(roomBox(room, cards, all, o, undefined, 'gone').big).toBe('20°');
 	});
 });
 
@@ -392,8 +505,7 @@ describe('the big numbers', () => {
 	it('average the house inside from what reads the air, never a leak sensor or a freezer', () => {
 		const odd = [
 			dev('sink', 'water_sensor', { temperature: 2, water_detected: false }),
-			dev('probe', 'temperature_sensor', { temperature: -14, temp_limit_high: -5 }),
-			dev('floor', 'thermostat', { temperature: 30, setpoint: 28 }, { plugin_id: 'plugin.nuheat' })
+			dev('probe', 'temperature_sensor', { temperature: -14, temp_limit_high: -5 })
 		];
 		const cellar = { name: 'Cellar', devices: odd, cards: odd.map((d) => cardFor(d, NOW)) };
 		const inside = bigNumbers({ ...h, rooms: [...rooms, cellar] }, SUMMARY_BUILT_IN)[0];

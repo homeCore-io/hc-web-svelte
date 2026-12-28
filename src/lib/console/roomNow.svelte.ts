@@ -141,7 +141,8 @@ export class RoomNow {
 			this.list.map((d) => cardFor(d, clock.now)),
 			devices.byId,
 			kindOptions.of('home', 'room', ref.room(this.id), ROOM_BUILT_IN),
-			houseNow.lightIds
+			houseNow.lightIds,
+			household.doc.roomTemperature?.[this.id]
 		)
 	);
 	temperature = $derived(this.#box.bigIs === 'lights' ? undefined : this.#box.big);

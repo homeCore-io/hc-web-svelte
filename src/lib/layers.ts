@@ -156,6 +156,12 @@ export interface HouseDoc {
 	 * for none. Unset, the room's first screen, else its first speaker (console/media.ts).
 	 */
 	roomAudio?: Record<string, string>;
+	/**
+	 * Where each room's temperature comes from, by room id: a device id, or
+	 * `none` to show none. Unset, automatic: its thermostat, else its sensors
+	 * (roomBox.ts, `roomReadings`).
+	 */
+	roomTemperature?: Record<string, string>;
 	/** Home's choices for everyone: the scenes row (homeScenes.ts). */
 	home?: HomeChoices;
 	/** How the house writes things for anyone who hasn't chosen their own: the clock (units.ts). */

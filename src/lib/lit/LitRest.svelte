@@ -8,6 +8,7 @@
 	import { hour12 } from '../units.js';
 	import { houseNow } from '#lib/houseNow.svelte.js';
 	import { devices } from '#lib/devices.svelte.js';
+	import { household } from '#lib/household.svelte.js';
 	import { rooms } from '#lib/rooms.svelte.js';
 	import { alerts } from '#lib/alerts.svelte.js';
 	import { clock } from '#lib/clock.svelte.js';
@@ -44,7 +45,8 @@
 						here.map((d) => cardFor(d, clock.now)),
 						devices.byId,
 						kindOptions.of('home', 'room', ref.room(r.id), ROOM_BUILT_IN),
-						houseNow.lightIds
+						houseNow.lightIds,
+						household.doc.roomTemperature?.[r.id]
 					);
 					return { id: r.id, name: r.name, box, size: here.length };
 				})

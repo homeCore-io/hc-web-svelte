@@ -29,6 +29,14 @@
 	import PicturePicker from '#lib/components/PicturePicker.svelte';
 	import RoomThumb from '#lib/components/admin/RoomThumb.svelte';
 	import { isVideo, sized, type Picked } from '#lib/pictures.svelte.js';
+	import {
+		choiceLabel,
+		degrees,
+		roomChoice,
+		roomReadings,
+		temperatureChoices,
+		withRoomTemperature
+	} from '#lib/roomBox.js';
 
 	const members = $derived(byRoom(devices.byId, rooms.list));
 	const countOf = (id: string) => members.get(id)?.length ?? 0;
@@ -159,6 +167,25 @@
 	// ---- what's in it, at a glance ----
 	const inRoom = $derived(room ? (members.get(room.id) ?? []) : []);
 	const offline = $derived(inRoom.filter((d) => !d.available).length);
+
+	// ---- where its temperature comes from: its thermostat, its sensors, or one chosen ----
+	const thermometers = $derived(temperatureChoices(inRoom));
+	const tempFrom = $derived(
+		room ? roomChoice(household.doc.roomTemperature?.[room.id], inRoom) : 'auto'
+	);
+	const tempNow = $derived(
+		room
+			? degrees(
+					roomReadings(inRoom, devices.byId, {}, household.doc.roomTemperature?.[room.id])
+						.temperature
+				)
+			: undefined
+	);
+	function temperatureFrom(v: string) {
+		if (!room) return;
+		const id = room.id;
+		void household.change((d) => withRoomTemperature(d, id, v));
+	}
 	const kinds = $derived.by(() => {
 		const by = new Map<string, number>();
 		for (const d of inRoom) {
@@ -390,6 +417,34 @@
 								/>
 							{/if}
 
+							{#if thermometers.length > 0}
+								<div class="photo-row">
+									<span class="temp-now" aria-hidden="true">{tempNow ?? '··'}</span>
+									<div class="photo-words">
+										<strong>Temperature</strong>
+										<span class="hc-small"
+											>{tempFrom === 'auto'
+												? 'Automatic: its thermostat if it has one, else its temperature sensors.'
+												: tempFrom === 'none'
+													? 'This room shows no temperature.'
+													: 'Home and the room’s header show this reading, for everyone.'}</span
+										>
+									</div>
+									<select
+										class="hc-select temp-from"
+										aria-label={`Where ${room.name}’s temperature comes from`}
+										value={tempFrom}
+										onchange={(e) => temperatureFrom(e.currentTarget.value)}
+									>
+										<option value="auto">Automatic</option>
+										{#each thermometers as d (d.device_id)}
+											<option value={d.device_id}>{choiceLabel(d)}</option>
+										{/each}
+										<option value="none">Don’t show</option>
+									</select>
+								</div>
+							{/if}
+
 							<dl class="hc-kv">
 								<dt>Short name</dt>
 								<dd><code>{room.slug}</code></dd>
@@ -584,6 +639,21 @@
 		height: 60px;
 		border-radius: var(--r-s);
 		object-fit: cover;
+	}
+	.temp-now {
+		width: 96px;
+		flex: none;
+		font-family: var(--font-num);
+		font-size: 28px;
+		font-weight: 600;
+		line-height: 60px;
+		text-align: center;
+		border-radius: var(--r-s);
+		background: var(--surface-2);
+	}
+	.temp-from {
+		flex: 0 1 240px;
+		min-width: 0;
 	}
 	.photo-words {
 		display: flex;

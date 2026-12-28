@@ -9,10 +9,11 @@
 	import { cardFor } from '#lib/card.js';
 	import { clock } from '#lib/clock.svelte.js';
 	import { devices } from '#lib/devices.svelte.js';
+	import { household } from '#lib/household.svelte.js';
 	import { kindOptions } from '#lib/kindOptions.svelte.js';
 	import { ROOM_BUILT_IN, roomDescriptor } from '#lib/options.js';
 	import type { Card } from '#lib/page.js';
-	import { airReaders, roomBox } from '#lib/roomBox.js';
+	import { roomBox, roomReadings } from '#lib/roomBox.js';
 	import { view } from '#lib/view.svelte.js';
 	import KindSettings from './KindSettings.svelte';
 	import RoomBox from './RoomBox.svelte';
@@ -41,7 +42,9 @@
 	);
 	// The preview: the busiest room that follows these settings, one with a
 	// temperature if any has, so the big number shows.
-	const warm = (r: Room) => airReaders(r.devices).length > 0;
+	const warm = (r: Room) =>
+		roomReadings(r.devices, devices.byId, {}, household.doc.roomTemperature?.[r.id]).temperature !==
+		undefined;
 	const sample = $derived(
 		[...rooms]
 			.filter((r) => !own.some((o) => o.ref === r.ref) && r.id !== 'none')
@@ -72,7 +75,8 @@
 						sample.devices.map((d) => cardFor(d, clock.now)),
 						devices.byId,
 						o,
-						houseNow.lightIds
+						houseNow.lightIds,
+						household.doc.roomTemperature?.[sample.id]
 					)}
 					devices={[]}
 				/>

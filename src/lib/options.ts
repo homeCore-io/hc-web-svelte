@@ -144,15 +144,8 @@ export function roomDescriptor(near?: string): Descriptor {
 				id: 'readings',
 				title: 'Readings',
 				fields: [
-					s(
-						sensor(
-							'temperature',
-							'Temperature from',
-							'Average of the room’s sensors',
-							'temperature'
-						)
-					),
-					s(sensor('humidity', 'Humidity from', 'Average of the room’s sensors', 'humidity'))
+					s(sensor('temperature', 'Temperature from', 'As the room is set', 'temperature')),
+					s(sensor('humidity', 'Humidity from', 'Same as the temperature', 'humidity'))
 				]
 			},
 			{

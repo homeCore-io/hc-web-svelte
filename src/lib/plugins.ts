@@ -389,6 +389,14 @@ export function nameOf(p: PluginRecord, r?: RegistryPlugin): string {
 	return base ?? pluginLabel(p.plugin_id);
 }
 
+/**
+ * Whether a plugin id is a runtime's own (`plugin.node-rt35154d31`): a
+ * runtime signs in to homeCore as a plugin does, but it is no plugin. It has
+ * its card on the Runtimes page.
+ */
+export const isRuntimeHost = (id: string): boolean =>
+	/^plugin\.[a-z0-9-]+-rt[0-9a-z]{6,}$/.test(id);
+
 export function rowsOf(
 	list: PluginRecord[],
 	registry: RegistryPlugin[] = [],
@@ -396,6 +404,7 @@ export function rowsOf(
 	core?: string | null
 ): Row[] {
 	return list
+		.filter((p) => !isRuntimeHost(p.plugin_id))
 		.map((p) => {
 			const r = registryOf(p, registry);
 			const notices = [...noticesOf(p)].sort((a, b) => NOTICE_RANK[a.level] - NOTICE_RANK[b.level]);

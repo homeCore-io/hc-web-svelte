@@ -8,6 +8,7 @@
 	import { cardFor } from '#lib/card.js';
 	import { clock } from '#lib/clock.svelte.js';
 	import { devices } from '#lib/devices.svelte.js';
+	import { household } from '#lib/household.svelte.js';
 	import type { CoreDevice } from '#lib/devices.js';
 	import { kindOptions } from '#lib/kindOptions.svelte.js';
 	import { ref } from '#lib/layers.js';
@@ -22,7 +23,8 @@
 			cards,
 			devices.byId,
 			kindOptions.of('home', 'room', ref.room(room), ROOM_BUILT_IN),
-			houseNow.lightIds
+			houseNow.lightIds,
+			household.doc.roomTemperature?.[room]
 		)
 	);
 	// What's wrong, a lock left unlocked too, as Home's tile rings it.

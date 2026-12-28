@@ -7,7 +7,15 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { createHost } from './host.svelte.js';
-	import { elementFor, isStale, loadModule, type PluginUi, type UiSlot } from './uis.svelte.js';
+	import {
+		elementFor,
+		isStale,
+		loadModule,
+		retryDelay,
+		SLOW_AFTER,
+		type PluginUi,
+		type UiSlot
+	} from './uis.svelte.js';
 	import type { PluginElement } from './types.js';
 	import { watchTables } from './tableLabels.js';
 
@@ -50,6 +58,10 @@
 	// A plugin's page draws nothing until it has read its plugin: say so
 	// in the meantime, so the tab is never just empty. Cards stay silent.
 	let drawn = $state(false);
+	// Never silent: a screen that has not shown after a few seconds says so,
+	// and one that failed to load says why and that it is trying again.
+	let slow = $state(false);
+	let trying = $state('');
 	const waiting = $derived(
 		['plugin.page', 'plugin.devices', 'plugin.tab', 'plugin.settings'].includes(slot.slot) &&
 			!drawn &&
@@ -64,6 +76,20 @@
 		seen.observe(el);
 		return () => seen.disconnect();
 	});
+	$effect(() => {
+		slow = false;
+		if (!waiting) return;
+		const t = setTimeout(() => (slow = true), SLOW_AFTER);
+		return () => clearTimeout(t);
+	});
+	const waitingText = $derived(
+		trying ||
+			(!slow
+				? 'Reading from the plugin'
+				: el
+					? 'Its screen has loaded but shows nothing yet. Still waiting.'
+					: 'Its screens are taking a while to load. Still waiting.')
+	);
 	// The plugin was updated while the app was open: its old screens stay until a reload.
 	const stale = $derived(isStale(element ?? slot.element, ui) && !!el);
 
@@ -87,31 +113,53 @@
 			onchange?.((e as CustomEvent<Record<string, unknown>>).detail ?? {});
 		let gone = false;
 		let unwatch: (() => void) | undefined;
+		let failures = 0;
+		let again: ReturnType<typeof setTimeout> | undefined;
 		failed = '';
-		loadModule(pluginId, ui, tag)
-			.then(() => {
-				if (gone || !box) return;
-				const made = document.createElement(elementFor(pluginId, tag)) as PluginElement;
-				made.host = createHost(pluginId);
-				if (deviceId !== undefined) made.deviceId = deviceId;
-				if (form !== undefined) made.form = form;
-				if (config !== undefined) made.config = config;
-				for (const [k, v] of Object.entries(untrack(() => props) ?? {}))
-					(made as unknown as Record<string, unknown>)[k] = v;
-				for (const name of Object.keys(untrack(() => on) ?? {})) made.addEventListener(name, heard);
-				made.addEventListener('change', listen);
-				box.replaceChildren(made);
-				el = made;
-				// Its tables' cells carry their headings, for a phone (kit.css).
-				unwatch = watchTables(made);
-			})
-			.catch((e: unknown) => {
-				if (gone) return;
-				failed = `Its screens didn’t load (${String((e as Error)?.message ?? e).slice(0, 160)}).`;
-				onfail?.(failed);
-			});
+		trying = '';
+		const load = () =>
+			loadModule(pluginId, ui, tag)
+				.then(() => {
+					if (gone || !box) return;
+					trying = '';
+					const made = document.createElement(elementFor(pluginId, tag)) as PluginElement;
+					made.host = createHost(pluginId);
+					if (deviceId !== undefined) made.deviceId = deviceId;
+					if (form !== undefined) made.form = form;
+					if (config !== undefined) made.config = config;
+					for (const [k, v] of Object.entries(untrack(() => props) ?? {}))
+						(made as unknown as Record<string, unknown>)[k] = v;
+					for (const name of Object.keys(untrack(() => on) ?? {}))
+						made.addEventListener(name, heard);
+					made.addEventListener('change', listen);
+					box.replaceChildren(made);
+					el = made;
+					// Its tables' cells carry their headings, for a phone (kit.css).
+					unwatch = watchTables(made);
+				})
+				.catch((e: unknown) => {
+					if (gone) return;
+					const why = `Its screens didn’t load (${String((e as Error)?.message ?? e).slice(0, 160)}).`;
+					// Tried again by itself: a few times where the caller has something
+					// else to show instead, for as long as it is on screen where not.
+					const wait = retryDelay(++failures, onfail !== undefined);
+					if (wait === undefined) {
+						trying = '';
+						failed = why;
+						onfail?.(failed);
+						return;
+					}
+					console.warn(
+						`${pluginId}: <${tag}> didn't load (${String((e as Error)?.message ?? e)}); trying again in ${wait / 1000} s`
+					);
+					trying = `${why} Trying again.`;
+					again = setTimeout(() => void load(), wait);
+				});
+		void load();
 		return () => {
 			gone = true;
+			clearTimeout(again);
+			trying = '';
 			unwatch?.();
 			el?.removeEventListener('change', listen);
 			for (const name of Object.keys(untrack(() => on) ?? {})) el?.removeEventListener(name, heard);
@@ -144,7 +192,7 @@
 		>
 	</p>
 {/if}
-{#if waiting}<p class="quiet" role="status">Reading from the plugin</p>{/if}
+{#if waiting}<p class="quiet" role="status">{waitingText}</p>{/if}
 <div class="slot" bind:this={box}></div>
 {#if failed && !quiet}<p class="quiet" role="status">{failed}</p>{/if}
 

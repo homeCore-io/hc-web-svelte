@@ -81,6 +81,8 @@ class PluginUis {
 	/** Each plugin's `rule.step` class, once its module has loaded. */
 	steps = $state<Record<string, StepClass>>({});
 	#started = false;
+	#reading: Promise<void> | null = null;
+	#again = false;
 
 	ensure(): void {
 		if (this.#started) return;
@@ -98,7 +100,27 @@ class PluginUis {
 		});
 	}
 
-	async load(): Promise<void> {
+	/**
+	 * Read the list. Asked again while one read is under way (a plugin says
+	 * several things as it starts), it is read once more afterwards, not once
+	 * per asking.
+	 */
+	load(): Promise<void> {
+		if (this.#reading) {
+			this.#again = true;
+			return this.#reading;
+		}
+		const run = async (): Promise<void> => {
+			do {
+				this.#again = false;
+				await this.#read();
+			} while (this.#again);
+		};
+		this.#reading = run().finally(() => (this.#reading = null));
+		return this.#reading;
+	}
+
+	async #read(): Promise<void> {
 		try {
 			const r = await fetch('/api/v1/plugins/ui');
 			const list = r.ok ? ((await r.json()) as { plugin_id: string; ui: PluginUi }[]) : [];
@@ -308,9 +330,43 @@ export function loadModule(pluginId: string, ui: PluginUi, element: string): Pro
 		p.catch(() => loading.delete(url));
 		loading.set(url, p);
 	}
-	return p
-		.then(() => customElements.whenDefined(elementFor(pluginId, element)))
-		.then(() => undefined);
+	return p.then(() => defined(elementFor(pluginId, element)));
+}
+
+/** How long a loaded module has to define the element its plugin named. */
+export const DEFINE_WAIT = 4000;
+
+/**
+ * Resolved once `name` is defined. A module that loaded and never defines it
+ * (the plugin named an element its screens don't have) is a failure with a
+ * reason, not a screen that waits for ever.
+ */
+function defined(name: string): Promise<void> {
+	if (customElements.get(name)) return Promise.resolve();
+	return new Promise((resolve, reject) => {
+		const t = setTimeout(
+			() => reject(new Error(`its screens loaded but have no <${name}>`)),
+			DEFINE_WAIT
+		);
+		void customElements.whenDefined(name).then(() => {
+			clearTimeout(t);
+			resolve();
+		});
+	});
+}
+
+/** A screen still not shown after this long says so (PluginSlot). */
+export const SLOW_AFTER = 5000;
+
+/**
+ * How long to wait before loading a plugin's screens again after try number
+ * `failures` failed (1 for the first). A slot whose caller shows something
+ * else instead (`gives up`) is handed over after three more tries; one with
+ * nothing else to show keeps trying, every half minute.
+ */
+export function retryDelay(failures: number, givesUp: boolean): number | undefined {
+	const waits = [1500, 4000, 10_000];
+	return waits[failures - 1] ?? (givesUp ? undefined : 30_000);
 }
 
 /** Every device a step sets — a SetDeviceState, or a Parallel of them — or null. */

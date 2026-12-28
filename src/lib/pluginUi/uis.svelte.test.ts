@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { pluginUis, type PluginUi, type UiSlot } from './uis.svelte.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { pluginUis, retryDelay, type PluginUi, type UiSlot } from './uis.svelte.js';
 
 const ui = (slots: UiSlot[]): PluginUi => ({ slots }) as unknown as PluginUi;
 
@@ -40,5 +40,43 @@ describe("a plugin's own tabs", () => {
 		};
 		expect(pluginUis.find('plugin.x', 'plugin.settings')?.slot.element).toBe('hc-x-settings');
 		expect(pluginUis.find('plugin.x', 'plugin.page')).toBeUndefined();
+	});
+});
+
+describe('screens that did not load', () => {
+	it('are tried again sooner at first, then handed over where something else can show', () => {
+		expect([1, 2, 3, 4].map((n) => retryDelay(n, true))).toEqual([1500, 4000, 10_000, undefined]);
+	});
+
+	it('are tried for as long as it takes where nothing else can show', () => {
+		expect([1, 2, 3, 4, 9].map((n) => retryDelay(n, false))).toEqual([
+			1500, 4000, 10_000, 30_000, 30_000
+		]);
+	});
+});
+
+describe('reading which plugins have screens', () => {
+	afterEach(() => vi.unstubAllGlobals());
+
+	it('asked five times at once, reads twice: now, and once more for what was said meanwhile', async () => {
+		let asked = 0;
+		let answer!: () => void;
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(() => {
+				asked += 1;
+				return new Promise<Response>((resolve) => {
+					answer = () => resolve(new Response('[]', { status: 200 }));
+				});
+			})
+		);
+		const all = [1, 2, 3, 4, 5].map(() => pluginUis.load());
+		expect(asked).toBe(1);
+		answer();
+		await vi.waitFor(() => expect(asked).toBe(2));
+		answer();
+		await Promise.all(all);
+		expect(asked).toBe(2);
+		expect(pluginUis.loaded).toBe(true);
 	});
 });

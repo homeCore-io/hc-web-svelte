@@ -15,6 +15,7 @@ import {
 	paramDefaults,
 	paramFields,
 	rowsOf,
+	isRuntimeHost,
 	noticesOf,
 	runAfter,
 	startRun,
@@ -126,6 +127,22 @@ describe('how it is, in words', () => {
 			detail: 'restarting it',
 			tone: 'bad'
 		});
+	});
+
+	test('a runtime is not in the list of plugins', () => {
+		const rows = rowsOf(
+			[
+				rec({ plugin_id: 'plugin.node-rt35154d31' }),
+				rec({ plugin_id: 'plugin.python-rta83c4d9d' }),
+				rec({ plugin_id: 'plugin.zigbee-2' }),
+				rec({ plugin_id: 'plugin.smart' })
+			],
+			REGISTRY,
+			NOW
+		);
+		expect(rows.map((r) => r.id).sort()).toEqual(['plugin.smart', 'plugin.zigbee-2']);
+		expect(isRuntimeHost('plugin.dotnet-rt0a1b2c3d')).toBe(true);
+		expect(isRuntimeHost('plugin.art')).toBe(false);
 	});
 
 	test('the list: names from the registry, worst notice, updates', () => {

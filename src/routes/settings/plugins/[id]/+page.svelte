@@ -24,7 +24,14 @@
 	import type { PageTab, StateKind } from '#lib/components/PageHead.svelte';
 	import { displayName } from '#lib/devices.js';
 	import { ago, cap, kindOf } from '#lib/card.js';
-	import { kindLabel, knownPluginName, pluginLabel, rowOf, type Row } from '#lib/inventory.js';
+	import {
+		kindLabel,
+		knownPluginName,
+		placeOf,
+		pluginLabel,
+		rowOf,
+		type Row
+	} from '#lib/inventory.js';
 	import { rooms } from '#lib/rooms.svelte.js';
 	import {
 		LEVELS,
@@ -317,7 +324,7 @@
 		const kinds: Record<string, (r: DevRow) => boolean> = {};
 		for (const r of devRows) kinds[r.kind] ??= (x) => x.kind === r.kind;
 		return {
-			text: (r) => [r.name, r.kindLabel, r.room?.name ?? 'no room', r.model],
+			text: (r) => [r.name, r.kindLabel, placeOf(r), r.model],
 			all: (r) => !r.scene,
 			chips: {
 				...kinds,
@@ -886,7 +893,7 @@
 											></td
 										>
 										<td data-label="Kind" class="muted">{r.kindLabel}</td>
-										<td data-label="Room" class="muted">{r.room?.name ?? 'No room'}</td>
+										<td data-label="Room" class="muted">{placeOf(r)}</td>
 										<td data-label="Now">
 											{#if r.offline}
 												<span class="hc-state bad">Offline</span>

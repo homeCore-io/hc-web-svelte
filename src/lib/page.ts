@@ -12,7 +12,7 @@ import { cardFor, kindOf } from './card.js';
 import { displayName, type CoreDevice, type Devices } from './devices.js';
 import type { Room } from './house.js';
 import { apply, cardRef, kindRef, ref, type Change, type Form, type Layered } from './layers.js';
-import { byRoom, roomSections, type Chip } from './summary.js';
+import { byRoom, isSystemDevice, roomSections, type Chip } from './summary.js';
 import { stacked } from './stack.js';
 
 /**
@@ -399,7 +399,10 @@ export interface RoomInput {
  * `id` is a room's id, or `none` for the devices in no room.
  */
 export function roomPage(id: string, h: RoomInput): Page {
-	const inRoom = byRoom(h.devices, h.rooms).get(id === 'none' ? '' : id) ?? [];
+	// "No room" is for things that could be in one: not homeCore's modes.
+	const inRoom = (byRoom(h.devices, h.rooms).get(id === 'none' ? '' : id) ?? []).filter(
+		(d) => id !== 'none' || !isSystemDevice(d)
+	);
 	const scene = (d: CoreDevice) =>
 		kindOf(d) === 'scene' && (d.schema?.actions?.some((a) => a.id === 'activate') ?? false);
 	const asCard = (d: CoreDevice, extra: Partial<Base> = {}): Card => ({

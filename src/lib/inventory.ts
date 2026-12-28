@@ -5,7 +5,7 @@
  */
 import { cardFor, kindOf, ago, type CardSymbol } from './card.js';
 import { displayName, type CoreDevice, type Devices } from './devices.js';
-import { roomOf } from './summary.js';
+import { isSystemDevice, roomOf, SYSTEM_PLACE } from './summary.js';
 import type { Room } from './house.js';
 
 export type Filter = 'all' | 'noroom' | 'battery' | 'offline';
@@ -16,6 +16,8 @@ export interface Row {
 	kind: string;
 	kindLabel: string;
 	room: Room | undefined;
+	/** One of homeCore's own that has no room by nature (a mode): never "No room". */
+	system: boolean;
 	plugin: string;
 	pluginLabel: string;
 	/** How it is now, or what's wrong. */
@@ -111,6 +113,7 @@ export function rowOf(d: CoreDevice, rooms: Room[], now = Date.now()): Row {
 		kind,
 		kindLabel: kindLabel(kind),
 		room: roomOf(d, rooms),
+		system: isSystemDevice(d),
 		plugin: d.plugin_id ?? '',
 		pluginLabel: pluginLabel(d.plugin_id),
 		now: offline
@@ -150,9 +153,12 @@ export interface Shown {
 	kind?: string;
 }
 
+/** Where a row is, in words: its room, "System", or "No room". */
+export const placeOf = (r: Row): string => r.room?.name ?? (r.system ? SYSTEM_PLACE : 'No room');
+
 const passes = (r: Row, f: Filter) =>
 	f === 'all' ||
-	(f === 'noroom' && r.room === undefined) ||
+	(f === 'noroom' && r.room === undefined && !r.system) ||
 	(f === 'battery' && r.batteryLow) ||
 	(f === 'offline' && r.offline);
 
@@ -168,7 +174,7 @@ function base(rows: Row[], s: Omit<Shown, 'filter'>): Row[] {
 				q
 					.split(/\s+/)
 					.every((w) =>
-						`${r.name} ${r.room?.name ?? 'no room'} ${r.kindLabel} ${r.id} ${r.pluginLabel}`
+						`${r.name} ${placeOf(r)} ${r.kindLabel} ${r.id} ${r.pluginLabel}`
 							.toLowerCase()
 							.includes(w)
 					))

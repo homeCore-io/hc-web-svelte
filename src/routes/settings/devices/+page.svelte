@@ -26,6 +26,7 @@
 	import {
 		counts,
 		kinds,
+		placeOf,
 		pluginLabel,
 		plugins,
 		rowsOf,
@@ -35,6 +36,7 @@
 	} from '#lib/inventory.js';
 	import DeviceBand from '#lib/components/admin/DeviceBand.svelte';
 	import { deleteDevices, moveDevices } from '#lib/deviceAdmin.js';
+	import { isSystemDevice } from '#lib/summary.js';
 
 	// The filter lives in the address, so Back returns to the same list.
 	const params = $derived(page.url.searchParams);
@@ -179,12 +181,23 @@
 
 	async function moveTo(roomId: string) {
 		const room = rooms.list.find((r) => r.id === roomId) ?? null;
+		// A mode has no room to be in: it is left where it is, and said so.
+		const movable = selected.filter((id) => !isSystemDevice(devices.byId[id]!));
+		const left = selected.length - movable.length;
+		const skip =
+			left > 0
+				? ` ${left === 1 ? 'One is' : `${left} are`} homeCore’s own and ${left === 1 ? 'has' : 'have'} no room, so ${left === 1 ? 'it was' : 'they were'} left as ${left === 1 ? 'it is' : 'they are'}.`
+				: '';
+		if (movable.length === 0) {
+			note = `Nothing moved.${skip}`;
+			return;
+		}
 		busy = true;
-		const err = await moveDevices(selected, room?.name ?? null);
+		const err = await moveDevices(movable, room?.name ?? null);
 		busy = false;
 		note =
 			err ??
-			`${selected.length === 1 ? 'One device' : `${selected.length} devices`} moved to ${room?.name ?? 'no room'}.`;
+			`${movable.length === 1 ? 'One device' : `${movable.length} devices`} moved to ${room?.name ?? 'no room'}.${skip}`;
 		if (!err) picked = {};
 	}
 
@@ -467,7 +480,11 @@
 								>
 								<td class="muted">{r.kindLabel}</td>
 								<td
-									>{#if r.room}{r.room.name}{:else if roomNames.length > 0}<select
+									>{#if r.room}{r.room.name}{:else if r.system}<span
+											class="muted"
+											title="One of homeCore’s own. It belongs to the house, not a room."
+											>{placeOf(r)}</span
+										>{:else if roomNames.length > 0}<select
 											class="hc-select setroom"
 											aria-label={`Set a room for ${r.name}`}
 											value=""
@@ -495,9 +512,7 @@
 							<span class="hc-item-body">
 								{r.name}
 								<span class="hc-small"
-									>{r.room?.name ?? 'No room'} · {r.pluginLabel}{r.now && !r.warn
-										? ` · ${r.now}`
-										: ''}</span
+									>{placeOf(r)} · {r.pluginLabel}{r.now && !r.warn ? ` · ${r.now}` : ''}</span
 								>
 								{#if r.warn}<span class="hc-state bad">{r.now}</span>{/if}
 							</span>

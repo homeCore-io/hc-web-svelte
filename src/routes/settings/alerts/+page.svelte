@@ -47,7 +47,7 @@
 	import { devices } from '#lib/devices.svelte.js';
 	import { displayName } from '#lib/devices.js';
 	import { rooms } from '#lib/rooms.svelte.js';
-	import { roomOf } from '#lib/summary.js';
+	import { placeName } from '#lib/summary.js';
 	import { session } from '#lib/me.svelte.js';
 	import { ask } from '#lib/confirm.svelte.js';
 	import {
@@ -146,7 +146,7 @@
 			.sort((a, b) => displayName(a).localeCompare(displayName(b)))
 	);
 	const label = (d: (typeof all)[number]) =>
-		`${displayName(d)} · ${roomOf(d, rooms.list)?.name ?? 'no room'}`;
+		`${displayName(d)} · ${placeName(d, rooms.list, 'no room')}`;
 	const nameOf = (id: string) => (devices.byId[id] ? displayName(devices.byId[id]) : id);
 
 	/** A rule's state, in the device's words. */

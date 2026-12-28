@@ -18,7 +18,7 @@
 	import { withAsk, type Ask } from '#lib/layers.js';
 	import { kindLabel } from '#lib/inventory.js';
 	import { rooms } from '#lib/rooms.svelte.js';
-	import { roomOf } from '#lib/summary.js';
+	import { placeName } from '#lib/summary.js';
 	import SettingsPage from '#lib/components/SettingsPage.svelte';
 
 	const all = $derived(Object.values(devices.byId));
@@ -66,7 +66,7 @@
 	// A device that says no kind still takes commands: it is named, not left blank.
 	const label = (k: string) => (k === '' ? 'Devices of no kind' : kindLabel(k));
 	const where = (d: CoreDevice) =>
-		`${kindLabel(kindOf(d))} · ${roomOf(d, rooms.list)?.name ?? 'no room'}`;
+		`${kindLabel(kindOf(d))} · ${placeName(d, rooms.list, 'no room')}`;
 	const changed = $derived(
 		kinds.filter(([k]) => byKind[k] !== undefined).length + overridden.length
 	);
@@ -204,7 +204,7 @@
 					>
 						<option value="" disabled>Add a device…</option>
 						{#each addable as d (d.device_id)}<option value={d.device_id}
-								>{displayName(d)} · {roomOf(d, rooms.list)?.name ?? 'no room'}</option
+								>{displayName(d)} · {placeName(d, rooms.list, 'no room')}</option
 							>{/each}
 					</select>
 				</div>

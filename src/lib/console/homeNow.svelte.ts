@@ -100,7 +100,8 @@ export class HomeNow {
 				cards,
 				devices.byId,
 				kindOptions.of('home', 'room', ref.room(room.id), ROOM_BUILT_IN),
-				houseNow.lightIds
+				houseNow.lightIds,
+				household.doc.roomTemperature?.[room.id]
 			);
 			const lay = roomIn(household.doc.console?.rooms, room.id);
 			const lit = roomPicture(room.name, list, clock.now, wants, lay.links, devices.byId);

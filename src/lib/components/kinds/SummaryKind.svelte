@@ -8,6 +8,7 @@
 	import { clock } from '#lib/clock.svelte.js';
 	import { devices } from '#lib/devices.svelte.js';
 	import { rooms } from '#lib/rooms.svelte.js';
+	import { household } from '#lib/household.svelte.js';
 	import { kindOptions } from '#lib/kindOptions.svelte.js';
 	import type { KindProps } from '#lib/kinds.js';
 	import { SUMMARY_BUILT_IN } from '#lib/options.js';
@@ -25,7 +26,12 @@
 				all: devices.byId,
 				rooms: rooms.list.map((r) => {
 					const list = grouped.get(r.id) ?? [];
-					return { name: r.name, devices: list, cards: list.map((d) => cardFor(d, now)) };
+					return {
+						name: r.name,
+						devices: list,
+						cards: list.map((d) => cardFor(d, now)),
+						from: household.doc.roomTemperature?.[r.id]
+					};
 				}),
 				cards: all.map((d) => cardFor(d, now)),
 				now

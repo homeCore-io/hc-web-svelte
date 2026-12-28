@@ -12,6 +12,7 @@
 	import { cardFor, kindOf as typeOf } from '#lib/card.js';
 	import { clock } from '#lib/clock.svelte.js';
 	import { devices } from '#lib/devices.svelte.js';
+	import { household } from '#lib/household.svelte.js';
 	import { displayName } from '#lib/devices.js';
 	import { deviceDescriptor, typeWords } from '#lib/deviceOptions.js';
 	import { kindOf } from '#lib/kinds.js';
@@ -122,7 +123,8 @@
 								card.devices.map((d) => cardFor(d, clock.now)),
 								devices.byId,
 								o,
-								houseNow.lightIds
+								houseNow.lightIds,
+								household.doc.roomTemperature?.[card.id]
 							)}
 							devices={[]}
 						/>

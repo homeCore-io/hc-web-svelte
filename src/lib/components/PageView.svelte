@@ -31,6 +31,7 @@
 	import { cardFor } from '#lib/card.js';
 	import { clock } from '#lib/clock.svelte.js';
 	import { devices } from '#lib/devices.svelte.js';
+	import { household } from '#lib/household.svelte.js';
 	import { ROOM_BUILT_IN } from '#lib/options.js';
 	import { readStack, stackable, stackBase, stackRows } from '#lib/stack.js';
 	import { grouped, putIn, setStack, takeOut } from '#lib/stacking.js';
@@ -176,7 +177,8 @@
 								c.devices.map((d) => cardFor(d, clock.now)),
 								devices.byId,
 								kindOptions.of(key, 'room', c.ref, ROOM_BUILT_IN),
-								houseNow.lightIds
+								houseNow.lightIds,
+								household.doc.roomTemperature?.[c.id]
 							)
 						: undefined
 			}))

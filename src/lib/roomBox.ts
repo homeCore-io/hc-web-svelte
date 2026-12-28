@@ -15,7 +15,6 @@ import { isCameraLight } from './cameraLights.js';
 import { playingNow } from './playing.js';
 import { cardOpen, cardUnlocked, openWords } from './security.js';
 import { shownUnit, toShown, type Units } from './units.js';
-import { pluginKind } from './inventory.js';
 
 /** Readings in homeCore's own units, to compare against a fixed °C. */
 const CELSIUS: Units = { temperature: 'C', measures: 'metric', clock: '24h' };
@@ -42,8 +41,6 @@ const mean = (xs: number[]) =>
 const THERMOMETERS = new Set(['temperature_sensor', 'weather_station']);
 /** Kinds whose temperature is the device's own, never the room's: a leak sensor's. */
 const NOT_AIR = new Set(['water_sensor', 'leak_sensor']);
-/** Plugins whose thermostats read a heated floor, not the air above it. */
-const FLOOR_HEAT = new Set(['nuheat']);
 /** Names that say a sensor sits in something cold. */
 const COLD_STORE = /freez|fridge|refrigerat|cooler/i;
 
@@ -58,25 +55,26 @@ function inColdStore(d: CoreDevice): boolean {
 	return toShown(high, unitOf(d, 'temperature') ?? '°C', CELSIUS) < 10;
 }
 
+/** Whether a device's temperature is its own, not the room's: a leak sensor's, a freezer probe's. */
+function notTheRoom(d: CoreDevice): boolean {
+	return NOT_AIR.has(kindOf(d)) || NOT_AIR.has(d.device_type ?? '') || inColdStore(d);
+}
+
 /**
- * The devices whose temperature is the room's air, best first: its
- * thermometers and weather stations if it has any, else its thermostats'
- * own readings, else anything else that reads the air (a motion sensor's).
- * Never a leak sensor's, a freezer probe's or a heated floor's, so a room
- * with only those shows no temperature rather than theirs.
+ * The devices a room's temperature comes from when nothing is chosen: its
+ * thermostats' own readings (what they measure, never what they're set to),
+ * else its thermometers and weather stations, else anything else that reads
+ * the air (a motion sensor's). A device that's offline or has no reading
+ * now is passed over, so a room whose thermostat dropped out reads its
+ * sensors. Several of a kind are averaged. Never a leak sensor's or a
+ * freezer probe's, so a room with only those shows no temperature.
  */
 export function airReaders(near: CoreDevice[]): CoreDevice[] {
-	const air = near.filter((d) => {
-		if (typeof d.attributes.temperature !== 'number') return false;
-		const kind = kindOf(d);
-		if (NOT_AIR.has(kind) || NOT_AIR.has(d.device_type ?? '')) return false;
-		if (kind === 'thermostat' && FLOOR_HEAT.has(pluginKind(d.plugin_id ?? ''))) return false;
-		return !inColdStore(d);
-	});
-	const thermometers = air.filter((d) => THERMOMETERS.has(kindOf(d)));
-	if (thermometers.length > 0) return thermometers;
+	const air = near.filter((d) => readingOf(d, 'temperature') !== undefined && !notTheRoom(d));
 	const thermostats = air.filter((d) => kindOf(d) === 'thermostat');
-	return thermostats.length > 0 ? thermostats : air;
+	if (thermostats.length > 0) return thermostats;
+	const thermometers = air.filter((d) => THERMOMETERS.has(kindOf(d)));
+	return thermometers.length > 0 ? thermometers : air;
 }
 
 /**
@@ -98,6 +96,110 @@ export function sourced(
 				: near
 			: source.flatMap((id) => all[id] ?? []);
 	return mean(from.flatMap((d) => readingOf(d, attr) ?? []));
+}
+
+// ---- a room's temperature and humidity ----
+
+/**
+ * Where a room's temperature comes from, as the household chose in the
+ * room's settings (`HouseDoc.roomTemperature`, by room id): a device id,
+ * `none` for no temperature, or nothing for automatic.
+ */
+export type RoomChoices = Record<string, string>;
+
+/** The devices in a room that could be chosen: each that reports a temperature, thermostats first. */
+export function temperatureChoices(near: CoreDevice[]): CoreDevice[] {
+	const can = near.filter((d) => reads(d, 'temperature'));
+	const rank = (d: CoreDevice) =>
+		kindOf(d) === 'thermostat' ? 0 : THERMOMETERS.has(kindOf(d)) && !notTheRoom(d) ? 1 : 2;
+	return [...can].sort((a, b) => rank(a) - rank(b));
+}
+
+/**
+ * The room's choice as it stands: a device still in the room that still
+ * reports a temperature, `none`, or `auto`. A device since removed or moved
+ * to another room is automatic again, with nothing said.
+ */
+export function roomChoice(chosen: string | undefined, near: CoreDevice[]): string {
+	if (chosen === 'none') return 'none';
+	return chosen && near.some((d) => d.device_id === chosen && reads(d, 'temperature'))
+		? chosen
+		: 'auto';
+}
+
+/** A choice as its picker names it: "Hallway thermostat · 68°", or that it's offline. */
+export const choiceLabel = (d: CoreDevice): string =>
+	`${displayName(d)} · ${degrees(readingOf(d, 'temperature')) ?? (d.available ? 'no reading' : 'offline')}`;
+
+/** A document with a room's temperature choice changed; `auto` or nothing clears it. */
+export function withRoomTemperature<D extends { roomTemperature?: RoomChoices }>(
+	doc: D,
+	roomId: string,
+	choice: string | undefined
+): D {
+	const { roomTemperature: was, ...rest } = doc;
+	const next: RoomChoices = { ...was };
+	if (choice === undefined || choice === 'auto') delete next[roomId];
+	else next[roomId] = choice;
+	return (Object.keys(next).length > 0 ? { ...rest, roomTemperature: next } : rest) as D;
+}
+
+export interface RoomReadings {
+	/** In the person's units. */
+	temperature?: number;
+	humidity?: number;
+}
+
+/**
+ * A room's temperature and humidity: the one place every screen reads them.
+ *
+ * The temperature is the box's own setting when it names sensors or none
+ * (`o.temperature`); else the room's choice (`chosen`); else automatic
+ * (`airReaders`). A device chosen for the room that's offline shows nothing,
+ * since it was chosen over the others. Sensors named on a box that the house
+ * no longer has fall back to the room's.
+ *
+ * The humidity follows the temperature: from the same devices when any of
+ * them reports it, else the average of the room's that do, cold stores apart.
+ */
+export function roomReadings(
+	near: CoreDevice[],
+	all: Devices,
+	o: { temperature?: unknown; humidity?: unknown },
+	chosen?: string
+): RoomReadings {
+	const live = (s: Source) => (Array.isArray(s) ? s.flatMap((id) => all[id] ?? []) : []);
+	const of = (from: CoreDevice[], attr: string) =>
+		mean(from.flatMap((d) => readingOf(d, attr) ?? []));
+
+	const t = sourceOf(o.temperature);
+	const named = live(t);
+	const room = roomChoice(chosen, near);
+	const from =
+		t === 'none'
+			? []
+			: named.length > 0
+				? named
+				: room === 'none'
+					? []
+					: room === 'auto'
+						? airReaders(near)
+						: near.filter((d) => d.device_id === room);
+	const temperature = of(from, 'temperature');
+
+	const h = sourceOf(o.humidity);
+	const namedH = live(h);
+	const humidity =
+		h === 'none'
+			? undefined
+			: namedH.length > 0
+				? of(namedH, 'humidity')
+				: (of(from, 'humidity') ??
+					of(
+						near.filter((d) => !inColdStore(d)),
+						'humidity'
+					));
+	return { temperature, humidity };
 }
 
 /** A reading outside older than this is no longer the weather: an hour. */
@@ -255,13 +357,16 @@ function wrong(cards: CardView[], all: Devices): { lines: Line[]; alarm: boolean
  * the house's (a chosen sensor may be elsewhere), `o` the settings that apply.
  * `lightIds` are the house's lights as every place counts them (lights.ts,
  * `houseNow.lightIds`); without them, its lights that aren't a camera's spotlight.
+ * `from` is the room's own choice of where its temperature comes from
+ * (`HouseDoc.roomTemperature`); see `roomReadings`.
  */
 export function roomBox(
 	devices: CoreDevice[],
 	cards: CardView[],
 	all: Devices,
 	o: Options,
-	lightIds?: ReadonlySet<string>
+	lightIds?: ReadonlySet<string>,
+	from?: string
 ): Box {
 	const { lines, alarm } = wrong(cards, all);
 	const lights = cards.filter(
@@ -270,8 +375,9 @@ export function roomBox(
 			(lightIds ? lightIds.has(c.id) : LIGHT(c) && !isCameraLight({ device_id: c.id }, all))
 	);
 	const on = lights.filter((c) => c.tone === 'on');
-	const temperature = degrees(sourced(sourceOf(o.temperature), 'temperature', all, devices));
-	const humidity = percent(sourced(sourceOf(o.humidity), 'humidity', all, devices));
+	const now = roomReadings(devices, all, o, from);
+	const temperature = degrees(now.temperature);
+	const humidity = percent(now.humidity);
 	const big =
 		o.big === 'temperature'
 			? temperature
@@ -528,7 +634,13 @@ const names = (xs: string[]) =>
 export interface HouseIn {
 	all: Devices;
 	/** Each room's name and devices, rooms only (not "No room"). */
-	rooms: { name: string; devices: CoreDevice[]; cards: CardView[] }[];
+	rooms: {
+		name: string;
+		devices: CoreDevice[];
+		cards: CardView[];
+		/** The room's own choice of where its temperature comes from (`roomReadings`). */
+		from?: string;
+	}[];
 	cards: CardView[];
 	/** Now (ms): outside, a station that hasn't reported in an hour is passed over. */
 	now?: number;
@@ -536,8 +648,10 @@ export interface HouseIn {
 
 /** The big numbers, in the order chosen. A number with nothing to say reads "—". */
 export function bigNumbers(h: HouseIn, o: Options): BigNumber[] {
-	const temps = h.rooms.flatMap((r) => sourced('auto', 'temperature', h.all, r.devices) ?? []);
-	const humids = h.rooms.flatMap((r) => sourced('auto', 'humidity', h.all, r.devices) ?? []);
+	// Each room as it reads itself: a room that shows no temperature isn't averaged in.
+	const each = h.rooms.map((r) => roomReadings(r.devices, h.all, {}, r.from));
+	const temps = each.flatMap((r) => r.temperature ?? []);
+	const humids = each.flatMap((r) => r.humidity ?? []);
 	// Outside: the house's own station, measured; else a weather plugin's place.
 	const station = outdoorStation(h.all, h.now);
 	const inside = sourceOf(o.inside);

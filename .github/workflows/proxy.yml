@@ -3,7 +3,7 @@ name: Proxy image
 # Builds ghcr.io/homecore-io/hc-proxy (proxy/) without pushing it, and runs it:
 # a self-signed certificate made and served on the app's port and on an extra
 # route, status.json clean, and Let's Encrypt settings (dns, with each
-# provider) accepted by Caddy. release.yml publishes it with the app's tags.
+# provider) accepted by Caddy. proxy-release.yml runs this before it publishes.
 
 on:
   pull_request:
@@ -17,6 +17,7 @@ on:
       - 'proxy/**'
       - '.github/workflows/proxy.yml'
   workflow_dispatch: {}
+  workflow_call: {}
 
 permissions:
   contents: read

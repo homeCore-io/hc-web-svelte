@@ -1,20 +1,61 @@
-# hc-web
+# hc-web-svelte
 
-The homeCore web app, and the UI server it runs in.
+The homeCore web app: the house on a phone, a tablet, a desktop and a wall
+display, in a light and a dark look.
 
-This is the redesign: a from-scratch client built from the design in
-[`docs/design/`](docs/design/) — start with
-[`decisions.md`](docs/design/decisions.md).
+![Home: the weather, what is on, and every room as a picture](docs/readme/home.png)
 
-## What is here
+It ships as one container, `ghcr.io/homecore-io/hc-web-svelte`, that runs
+beside homeCore. How to use the app is in the docs:
+https://homecore.io/docs/web-ui/overview
 
-- **The app** (`src/`) — Svelte 5 and SvelteKit, for phone, tablet, desktop
-  and wall displays, in a light and a dark theme.
-- **The UI server** (`server/`, and `src/routes/ui/`) — serves the app, passes
-  homeCore's API and event stream through on one origin, keeps the sign-in in
-  httpOnly cookies, and (from R4) stores the UI's own data: pages, layouts,
-  preferences, files. homeCore keeps the house; the UI server keeps how it is
-  shown (decision M1).
+## A look around
+
+|                                                                                                                                                |                                                                                                                                |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| ![A room](docs/readme/room.png) **A room.** Its lights, scenes, readings and keypads on one page, with tabs only when they don't fit.          | ![Lights](docs/readme/lights.png) **Lights.** Every room's lights in the colors they show, with one switch per room.           |
+| ![Climate](docs/readme/climate.png) **Climate.** A dial per thermostat, then fans and every temperature and humidity sensor with its last day. | ![Security](docs/readme/security.png) **Security.** What needs a look first, then every lock and door drawn as it stands.      |
+| ![Scenes](docs/readme/scenes.png) **Scenes.** A card per scene in its own colors, from homeCore and from plugins.                              | ![Devices](docs/readme/devices.png) **Devices.** The whole house by kind and by plugin, and what is offline or low on battery. |
+
+## What it does
+
+- **Home and rooms.** Home shows the weather, what needs attention, what is
+  on, and every room. A room shows what is in it, laid out to fit the screen
+  it is on.
+- **Across the house.** Lights, Media, Climate, Security, Water and Cameras
+  each gather one kind of thing from every room.
+- **Cameras.** Live video and the day's detections, through
+  [go2rtc](https://github.com/AlexxIT/go2rtc).
+- **Alerts.** What is wrong, grouped by kind and by where it comes from, and
+  rules for what counts as an alert and who is told.
+- **Automations, scenes, modes and helpers.** Made and changed in the app.
+- **Plugins.** Install, update and set up each one. A plugin brings its own
+  screens and cards, and the app only gives them a place: it holds no code
+  for any one plugin.
+- **The Assistant.** Ask about the house or ask it to do something, when the
+  [hc-mcp](https://github.com/homeCore-io/hc-mcp) plugin is installed.
+- **Displays.** Open `/display` on a tablet and it shows a six-character
+  code and a QR code. Approve it from Settings › Displays on your phone or
+  computer and the tablet becomes a display, with nothing typed on it.
+- **Looks, pictures and extensions.** Choose a look, give rooms and people
+  photos, and add drawings and cards from
+  [hc-extensions](https://github.com/homeCore-io/hc-extensions).
+- **Settings for the whole system.** People and roles, backups, logs,
+  events, the audit trail and homeCore's configuration.
+
+## What is in this repository
+
+- **The app** (`src/`): Svelte 5 and SvelteKit.
+- **The UI server** (`server/` and `src/routes/ui/`): serves the app, passes
+  homeCore's API and event stream through on one origin, keeps the sign-in
+  in httpOnly cookies, and stores the app's own data: pages, layouts,
+  looks, pictures, displays and extensions. homeCore keeps the house; the UI
+  server keeps how it is shown.
+- **hc-proxy** (`proxy/`): https in front of the app. It has its own version
+  and release; see [proxy/README.md](proxy/README.md) and
+  https://homecore.io/docs/getting-started/https.
+- **The design** ([`docs/design/`](docs/design/)): start with
+  [`decisions.md`](docs/design/decisions.md).
 
 ## Running it
 
@@ -45,7 +86,7 @@ docker run -d --name hc-web-svelte --restart unless-stopped \
   ghcr.io/homecore-io/hc-web-svelte:latest
 ```
 
-`HC_CORE_URL` is how the container reaches homeCore — a compose service name,
+`HC_CORE_URL` is how the container reaches homeCore: a compose service name,
 or the host's address (`http://192.168.1.50:8080`). `/data` holds the UI
 server's documents (pages, themes, displays): keep it on a volume, and back it
 up with the house. `GET /ui/health` answers `{"ok":true}`.
@@ -65,7 +106,7 @@ own API, whose streams hold the cameras' passwords, stays out of reach.
 Extensions (drawings and cards the looks can choose, from
 [hc-extensions](https://github.com/homeCore-io/hc-extensions)) are installed by
 the UI server itself into `extensions/` under its data directory, from
-Settings › Plugins › Catalog or from a file; homeCore never sees them. The
+Settings › Extensions or from a file; homeCore never sees them. The
 Catalog reads the registry's signed `extensions.json`:
 
 - `HC_EXTENSIONS_INDEX`: its address (default
@@ -79,22 +120,35 @@ install from the Catalog; adding from a file works offline.
 
 ## Checks
 
-The same steps CI runs (`hc-scripts`' node-ci):
+The steps CI runs (`hc-scripts`' node-ci):
 
 ```sh
-npm run typecheck     # types (svelte-check)
-npm run lint          # svelte-check, failing on warnings
+npm run lint          # types, then the phone guard and the style guard; warnings fail
 npm run format:check  # prettier
-npm test              # unit tests — never send commands to a real house
-npm run build && npm run budget   # the home's JavaScript must stay ≤ 250 KB compressed
+npm test              # unit tests; they never send a command to a real house
+npm run build && npm run budget   # the home's JavaScript must stay at or under 250 KB compressed
 ```
+
+Before a release, with the app running against a sandbox homeCore:
+
+```sh
+npm run check:phone   # every page at 360 and 390 px, none scrolling sideways
+```
+
+## Releasing
+
+Tag `v<version>` on `main` once CI is green there. The release run publishes
+`ghcr.io/homecore-io/hc-web-svelte:<version>` and `:latest`. It does not
+publish hc-proxy, which is released by its own `hc-proxy-v<version>` tag.
+Every release gets an entry in the
+[release notes](https://homecore.io/docs/release-notes).
 
 ## Security notes
 
 - The UI server **never passes on a request that carries no credential**,
   except signing in. homeCore makes requests from whitelisted addresses admin
   without a token, and every request through the UI server comes from the UI
-  server's address — so if that address is whitelisted, forwarding anonymous
+  server's address, so if that address is whitelisted, forwarding anonymous
   requests would make anybody who can reach the UI server an admin.
 - Session cookies are `HttpOnly` and `SameSite=Strict`, and requests that
   change anything must come from the app's own origin.
@@ -106,6 +160,6 @@ npm run build && npm run budget   # the home's JavaScript must stay ≤ 250 KB c
   so the UI server makes at most one refresh per token, however many requests
   arrive with it at once.
 
-## Licence
+## License
 
 MIT OR Apache-2.0.

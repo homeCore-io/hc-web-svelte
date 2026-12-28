@@ -72,6 +72,15 @@ class Live {
 		if (!this.#watching && typeof document !== 'undefined') {
 			this.#watching = true;
 			document.addEventListener('visibilitychange', () => this.#shown());
+			// Left for another page, which the browser may keep whole to come
+			// back to (its back/forward cache): a kept page lets go at once,
+			// and connects again if it is come back to.
+			if (typeof window !== 'undefined') {
+				window.addEventListener('pagehide', () => this.#park(true));
+				window.addEventListener('pageshow', (e) => {
+					if ((e as PageTransitionEvent).persisted) this.#shown();
+				});
+			}
 		}
 		this.#open();
 		this.#shown();
@@ -104,8 +113,10 @@ class Live {
 		}
 	}
 
-	#park(): void {
-		if (!this.#wanted || !document.hidden) return;
+	#park(left = false): void {
+		if (!this.#wanted || (!left && !document.hidden)) return;
+		if (this.#parkTimer !== null) clearTimeout(this.#parkTimer);
+		this.#parkTimer = null;
 		this.#parked = true;
 		if (this.#timer !== null) clearTimeout(this.#timer);
 		const socket = this.#socket;

@@ -30,6 +30,7 @@ class Sock {
 }
 
 let doc: Doc;
+let win: EventTarget;
 const fresh = async () => {
 	vi.resetModules();
 	return (await import('./live.svelte.js')).live;
@@ -41,6 +42,8 @@ beforeEach(() => {
 	Sock.made = [];
 	doc = new Doc();
 	vi.stubGlobal('document', doc);
+	win = new EventTarget();
+	vi.stubGlobal('window', win);
 	vi.stubGlobal('location', { href: 'http://home.test/' });
 	vi.stubGlobal('sessionStorage', { getItem: () => 'tab1', setItem: () => {} });
 	vi.stubGlobal('WebSocket', Sock);
@@ -117,6 +120,44 @@ describe('a tab nobody looks at', () => {
 		doc.show(true);
 		vi.advanceTimersByTime(10 * 60_000);
 		expect(last().closed).toBe(false);
+		expect(Sock.made).toHaveLength(1);
+		live.stop();
+	});
+});
+
+describe('a page left for another', () => {
+	// Kept whole by the browser to come back to, it would keep its connection.
+	const leave = () => win.dispatchEvent(new Event('pagehide'));
+	const comeBack = (persisted: boolean) =>
+		win.dispatchEvent(Object.assign(new Event('pageshow'), { persisted }));
+
+	it('lets go at once, and does not try again while it is kept', async () => {
+		const live = await fresh();
+		live.start();
+		const first = last();
+		first.onopen?.();
+		leave();
+		expect(first.closed).toBe(true);
+		vi.advanceTimersByTime(10 * 60_000);
+		expect(Sock.made).toHaveLength(1);
+		live.stop();
+	});
+
+	it('connects again when it is come back to', async () => {
+		const live = await fresh();
+		live.start();
+		last().onopen?.();
+		leave();
+		comeBack(true);
+		expect(Sock.made).toHaveLength(2);
+		expect(last().closed).toBe(false);
+		live.stop();
+	});
+
+	it('a first showing is not a return: no second connection', async () => {
+		const live = await fresh();
+		live.start();
+		comeBack(false);
 		expect(Sock.made).toHaveLength(1);
 		live.stop();
 	});

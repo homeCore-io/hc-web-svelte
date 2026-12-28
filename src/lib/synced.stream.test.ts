@@ -22,6 +22,7 @@ class FakeSource {
 
 let hidden = false;
 let onVisibility: (() => void) | undefined;
+let win: EventTarget;
 let gets = 0;
 
 beforeEach(() => {
@@ -31,6 +32,8 @@ beforeEach(() => {
 	hidden = false;
 	gets = 0;
 	vi.stubGlobal('EventSource', FakeSource);
+	win = new EventTarget();
+	vi.stubGlobal('window', win);
 	vi.stubGlobal('document', {
 		get hidden() {
 			return hidden;
@@ -98,6 +101,34 @@ describe('the change stream and hidden tabs', () => {
 		await new Synced<Doc>('/ui/prefs', 'person').load();
 		expect(FakeSource.open).toHaveLength(0);
 		show(true);
+		expect(FakeSource.open).toHaveLength(1);
+	});
+
+	// A page left by a full load may be kept whole by the browser to come back
+	// to, stream and all: six of those and the next page loads nothing.
+	it('lets go at once when the page is left for another', async () => {
+		const { Synced } = await import('./synced.svelte.js');
+		await new Synced<Doc>('/ui/prefs', 'person').load();
+		win.dispatchEvent(new Event('pagehide'));
+		expect(FakeSource.open).toHaveLength(0);
+	});
+
+	it('takes it up when the page is come back to, and asks for what it missed', async () => {
+		const { Synced } = await import('./synced.svelte.js');
+		const s = new Synced<Doc>('/ui/prefs', 'person');
+		await s.load();
+		win.dispatchEvent(new Event('pagehide'));
+		const before = gets;
+		win.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+		expect(FakeSource.open).toHaveLength(1);
+		await vi.waitFor(() => expect(gets).toBe(before + 1));
+		await vi.waitFor(() => expect(s.saved.version).toBe(gets));
+	});
+
+	it('a first showing opens nothing more', async () => {
+		const { Synced } = await import('./synced.svelte.js');
+		await new Synced<Doc>('/ui/prefs', 'person').load();
+		win.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: false }));
 		expect(FakeSource.open).toHaveLength(1);
 	});
 });

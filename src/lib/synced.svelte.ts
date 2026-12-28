@@ -214,11 +214,34 @@ function shown(): void {
 	}
 }
 
+/**
+ * Leaving for another page: let the stream go at once. A browser may keep the
+ * page it left whole, to come back to in an instant (its back/forward cache),
+ * and a page kept that way keeps its stream: five pages left behind by full
+ * loads and the sixth had no connection for anything, so its screens sat
+ * unloaded for half a minute.
+ */
+function left(): void {
+	if (letGo !== null) clearTimeout(letGo);
+	letGo = null;
+	events?.close();
+	events = null;
+}
+
+/** Come back to from that cache: take the stream up again, as a shown tab does. */
+function back(e: Event): void {
+	if ((e as PageTransitionEvent).persisted) shown();
+}
+
 function follow(kind: string, heard: (version: number) => void): void {
 	followers.set(kind, heard);
 	if (typeof document !== 'undefined' && !watching) {
 		watching = true;
 		document.addEventListener('visibilitychange', shown);
+		if (typeof window !== 'undefined') {
+			window.addEventListener('pagehide', left);
+			window.addEventListener('pageshow', back);
+		}
 	}
 	// A tab opened in the background waits until it is looked at.
 	if (typeof document !== 'undefined' && document.hidden && events === null) return;

@@ -21,7 +21,7 @@
 	import { clock } from '#lib/clock.svelte.js';
 	import { ask } from '#lib/confirm.svelte.js';
 	import { SYMBOLS, cardFor, kindOf } from '#lib/card.js';
-	import { roomOf } from '#lib/summary.js';
+	import { isSystemDevice, roomOf, SYSTEM_PLACE } from '#lib/summary.js';
 	import { kindLabel, pluginLabel, seenText } from '#lib/inventory.js';
 	import { chartable, readingsOf, usesOf } from '#lib/deviceView.js';
 	import type { RuleRef } from '#lib/uses.js';
@@ -47,6 +47,8 @@
 	const device = $derived(devices.byId[id]);
 	const card = $derived(device ? cardFor(device, clock.now) : null);
 	const room = $derived(device ? roomOf(device, rooms.list) : undefined);
+	// One of homeCore's own that has no room by nature (a mode).
+	const system = $derived(device ? isSystemDevice(device) : false);
 	const name = $derived(device ? displayName(device) : id);
 	const fromPlugin = $derived(!!device && !device.plugin_id?.startsWith('core.'));
 
@@ -112,7 +114,7 @@
 		device
 			? [
 					kindLabel(card?.kind ?? ''),
-					room?.name ?? 'No room',
+					room?.name ?? (system ? SYSTEM_PLACE : 'No room'),
 					pluginLabel(device.plugin_id),
 					`heard ${seenText(device, clock.now)}`
 				]
@@ -189,7 +191,11 @@
 	// Where it lands by itself, with the console laid out as wide as a laptop's.
 	const own = $derived(room ? ownTab(devicesIn(devices.byId, room), id, choices) : undefined);
 	const sortsTo = $derived(
-		!room ? 'in no room' : (TABS.find((t) => t.id === own)?.name ?? 'not shown')
+		!room
+			? system
+				? 'it has no room'
+				: 'in no room'
+			: (TABS.find((t) => t.id === own)?.name ?? 'not shown')
 	);
 	let tabNote = $state<string | null>(null);
 	async function setTab(el: HTMLSelectElement) {
@@ -427,19 +433,28 @@
 							>
 						</p>
 					{/if}
-					<label class="hc-field">
-						<span class="hc-label">Room</span>
-						<select
-							class="hc-select"
-							value={roomId}
-							onchange={(e) => (draftRoom = e.currentTarget.value)}
-						>
-							<option value="">No room</option>
-							{#each [...rooms.list].sort((a, b) => a.name.localeCompare(b.name)) as r (r.id)}
-								<option value={r.id}>{r.name}</option>
-							{/each}
-						</select>
-					</label>
+					{#if system && !room}
+						<div class="hc-field">
+							<span class="hc-label">Room</span>
+							<p class="hc-small">
+								{SYSTEM_PLACE}. This is one of homeCore’s own and belongs to the house, not a room.
+							</p>
+						</div>
+					{:else}
+						<label class="hc-field">
+							<span class="hc-label">Room</span>
+							<select
+								class="hc-select"
+								value={roomId}
+								onchange={(e) => (draftRoom = e.currentTarget.value)}
+							>
+								<option value="">No room</option>
+								{#each [...rooms.list].sort((a, b) => a.name.localeCompare(b.name)) as r (r.id)}
+									<option value={r.id}>{r.name}</option>
+								{/each}
+							</select>
+						</label>
+					{/if}
 					<label class="hc-field">
 						<span class="hc-label">Shown as</span>
 						<select

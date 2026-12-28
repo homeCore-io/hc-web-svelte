@@ -20,7 +20,7 @@
 	import { ask } from '#lib/confirm.svelte.js';
 	import { clock as now } from '#lib/clock.svelte.js';
 	import { cardFor } from '#lib/card.js';
-	import { roomOf } from '#lib/summary.js';
+	import { placeName, roomOf } from '#lib/summary.js';
 	import { FormState } from '#lib/form.svelte.js';
 	import { describe, valuesOf } from '#lib/descriptor.js';
 	import {
@@ -69,7 +69,7 @@
 			.filter((d) => d.device_type !== 'scene' && d.device_id !== asked)
 			.map((d) => ({
 				value: d.device_id,
-				label: `${displayName(d)} · ${roomOf(d, rooms.list)?.name ?? 'no room'}`
+				label: `${displayName(d)} · ${placeName(d, rooms.list, 'no room')}`
 			}))
 			.sort((a, b) => a.label.localeCompare(b.label))
 	);

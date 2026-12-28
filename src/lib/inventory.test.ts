@@ -4,6 +4,7 @@ import {
 	houseDevices,
 	pluginSceneCount,
 	kindLabel,
+	placeOf,
 	pluginKind,
 	pluginLabel,
 	plugins,
@@ -147,6 +148,42 @@ describe('segments', () => {
 		expect(segments([])).toEqual([]);
 		expect(segments([{ id: 'a', label: 'A', count: 2 }])).toEqual([
 			{ id: 'a', label: 'A', count: 2, share: 1 }
+		]);
+	});
+});
+
+describe('homeCore’s modes', () => {
+	const mode = {
+		device_id: 'core.mode_night',
+		name: 'Night',
+		plugin_id: 'core',
+		device_type: 'mode',
+		available: true,
+		attributes: { on: false }
+	} as unknown as CoreDevice;
+	const lamp = {
+		device_id: 'hue.lamp',
+		name: 'Lamp',
+		plugin_id: 'plugin.hue',
+		device_type: 'light',
+		available: true,
+		attributes: { on: true }
+	} as unknown as CoreDevice;
+	const rows = rowsOf({ [mode.device_id]: mode, [lamp.device_id]: lamp }, []);
+	const s = { plugin: '', scenes: false, query: '' };
+
+	it('are in System, not in no room', () => {
+		expect(rows.map((r) => [r.id, placeOf(r)])).toEqual([
+			['hue.lamp', 'No room'],
+			['core.mode_night', 'System']
+		]);
+		expect(counts(rows, s).noroom).toBe(1);
+		expect(shownRows(rows, { ...s, filter: 'noroom' }).map((r) => r.id)).toEqual(['hue.lamp']);
+	});
+
+	it('are found by the word system', () => {
+		expect(shownRows(rows, { ...s, filter: 'all', query: 'system' }).map((r) => r.id)).toEqual([
+			'core.mode_night'
 		]);
 	});
 });

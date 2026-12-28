@@ -222,6 +222,23 @@ export function roomOf(d: CoreDevice, rooms: Room[]): Room | undefined {
 	return s === undefined ? undefined : roomIndex(rooms).get(s);
 }
 
+/**
+ * homeCore's modes are the house's own, not things in a room: they are never
+ * asked for a room and never counted as missing one.
+ */
+export const isSystemDevice = (d: CoreDevice): boolean => d.device_type === 'mode';
+
+/** The word for where a system device is, in place of a room's name. */
+export const SYSTEM_PLACE = 'System';
+
+/**
+ * Where a device is, in words: its room's name, "System" for one that has no
+ * room by nature, otherwise "No room" (`none` to word that differently).
+ */
+export function placeName(d: CoreDevice, rooms: Room[], none = 'No room'): string {
+	return roomOf(d, rooms)?.name ?? (isSystemDevice(d) ? SYSTEM_PLACE : none);
+}
+
 let grouped: { devices: Devices; rooms: Room[]; out: Map<string, CoreDevice[]> } | undefined;
 
 /**

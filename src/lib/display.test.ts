@@ -79,3 +79,13 @@ describe('inUseAt', () => {
 		expect(inUseAt('not a date', now)).toBe(false);
 	});
 });
+
+describe('a page a plugin adds under Everywhere', () => {
+	it('is a tab while its plugin offers it, and gone when it does not', () => {
+		const doc = { version: 1, pages: ['home', 'everywhere:weather'] };
+		const added = [{ id: 'weather', label: 'Weather' }];
+		expect(tabsFor(doc, [], [], added).map((t) => t.href)).toEqual(['/', '/everywhere/weather']);
+		expect(allowedOn(tabsFor(doc, [], [], added), '/everywhere/weather')).toBe(true);
+		expect(tabsFor(doc, [], []).map((t) => t.href)).toEqual(['/']);
+	});
+});

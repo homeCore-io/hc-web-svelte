@@ -38,6 +38,7 @@
 	import { pictures } from '#lib/pictures.svelte.js';
 	import { displayPages } from '#lib/built.js';
 	import { household } from '#lib/household.svelte.js';
+	import { pluginUis } from '#lib/pluginUi/uis.svelte.js';
 	import { core } from '#lib/core.svelte.js';
 	import { page } from '$app/state';
 	import { browserOf } from '#lib/systemAdmin.js';
@@ -240,7 +241,12 @@
 		);
 	}
 	const tabsOf = (id: string) =>
-		tabsFor(id === open ? doc : docs[id], rooms.list, displayPages(household.doc));
+		tabsFor(
+			id === open ? doc : docs[id],
+			rooms.list,
+			displayPages(household.doc),
+			pluginUis.everywhere()
+		);
 	const restWord = (id: string) => {
 		const at = restOf(id === open ? doc : docs[id]);
 		return at.after === 0
@@ -274,11 +280,14 @@
 
 	const choices = $derived([
 		...FIXED_PAGES.map(({ key, label }) => ({ key, label })),
+		...pluginUis.everywhere().map((p) => ({ key: `everywhere:${p.id}`, label: p.label })),
 		...rooms.list.map((r) => ({ key: `room:${r.id}`, label: r.name })),
 		// The house's own pages, never a person's (G31).
 		...displayPages(household.doc).map((p) => ({ key: `page:${p.id}`, label: p.name }))
 	]);
-	const chosen = $derived(tabsFor(doc, rooms.list, displayPages(household.doc)));
+	const chosen = $derived(
+		tabsFor(doc, rooms.list, displayPages(household.doc), pluginUis.everywhere())
+	);
 	const setPages = (pages: string[]) => save({ ...doc, pages });
 	// At rest (design 15): its picture frame comes from the household's albums.
 	onMount(() => void pictures.load());

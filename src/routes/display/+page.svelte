@@ -14,6 +14,7 @@
 	import { household } from '#lib/household.svelte.js';
 	import { displayPages } from '#lib/built.js';
 	import { FIXED_PAGES } from '#lib/display.js';
+	import { pluginUis } from '#lib/pluginUi/uis.svelte.js';
 	import QrCode from '#lib/components/QrCode.svelte';
 	import DisplayNew from '#lib/components/DisplayNew.svelte';
 	import { becomeDisplay, leftOf, ranOut, spoken, type PairState } from '#lib/pairing.js';
@@ -104,6 +105,7 @@
 	let makeTrouble = $state<string | null>(null);
 	const choices = $derived([
 		...FIXED_PAGES.map(({ key, label }) => ({ key, label })),
+		...pluginUis.everywhere().map((p) => ({ key: `everywhere:${p.id}`, label: p.label })),
 		...rooms.list.map((r) => ({ key: `room:${r.id}`, label: r.name })),
 		...displayPages(household.doc).map((p) => ({ key: `page:${p.id}`, label: p.name }))
 	]);

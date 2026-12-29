@@ -21,6 +21,7 @@
 	} from '#lib/built.js';
 	import { tabsFor, type DisplayDoc } from '#lib/display.js';
 	import { household } from '#lib/household.svelte.js';
+	import { pluginUis } from '#lib/pluginUi/uis.svelte.js';
 	import { personal } from '#lib/personal.svelte.js';
 	import { rooms } from '#lib/rooms.svelte.js';
 	import { session } from '#lib/me.svelte.js';
@@ -106,7 +107,9 @@
 		);
 	}
 	const pagesOf = (d: Display) =>
-		tabsFor(d.doc, rooms.list, displayPages(household.doc)).map((t) => t.key);
+		tabsFor(d.doc, rooms.list, displayPages(household.doc), pluginUis.everywhere()).map(
+			(t) => t.key
+		);
 	async function toggleDisplay(d: Display, tries = 0): Promise<void> {
 		const on = !pagesOf(d).includes(key);
 		const next = { ...d.doc, pages: withPageOnDisplay(pagesOf(d), p.id, on) };
@@ -241,7 +244,7 @@
 					<div class="row">
 						<span class="text"
 							><b>{d.name}</b><small
-								>{tabsFor(d.doc, rooms.list, displayPages(household.doc))
+								>{tabsFor(d.doc, rooms.list, displayPages(household.doc), pluginUis.everywhere())
 									.map((t) => t.label)
 									.join(' · ')}</small
 							></span

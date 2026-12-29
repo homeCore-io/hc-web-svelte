@@ -8,8 +8,18 @@
 	import Everywhere from '../Everywhere.svelte';
 	import { VIEWS, type ViewId } from '../everywhere.js';
 	import PhoneTop from './PhoneTop.svelte';
+	import PluginSlot from '#lib/pluginUi/PluginSlot.svelte';
+	import { pluginUis } from '#lib/pluginUi/uis.svelte.js';
 
-	let { view }: { view: ViewId } = $props();
+	let { view }: { view: ViewId | string } = $props();
+	// Pages the plugins add under Everywhere (Weather), after the house's own.
+	const added = $derived(
+		pluginUis.pages(
+			'everywhere',
+			VIEWS.map((v) => v.id)
+		)
+	);
+	const own = $derived(added.find((p) => p.id === view));
 </script>
 
 <PhoneTop title="Everywhere">
@@ -23,13 +33,33 @@
 				data-sveltekit-noscroll>{v.name}</a
 			>
 		{/each}
+		{#each added as p (p.id)}
+			<a
+				href={`/everywhere/${p.id}`}
+				class:on={p.id === view}
+				aria-current={p.id === view ? 'page' : undefined}
+				data-sveltekit-replacestate
+				data-sveltekit-noscroll>{p.label}</a
+			>
+		{/each}
 	</nav>
 </PhoneTop>
-<Everywhere {view} phone />
+{#if own}
+	{#key own.id}
+		<div class="own"><PluginSlot pluginId={own.pluginId} ui={own.ui} slot={own.slot} /></div>
+	{/key}
+{:else}
+	<Everywhere {view} phone />
+{/if}
 
 <style>
+	.own {
+		padding: var(--space-3) var(--space-3) var(--space-6);
+	}
 	.seg {
 		display: flex;
+		overflow-x: auto;
+		scrollbar-width: none;
 		gap: var(--space-1);
 		margin-top: var(--space-3);
 		padding: var(--space-1);
@@ -37,12 +67,12 @@
 		background: color-mix(in srgb, var(--ink) 5%, transparent);
 	}
 	.seg a {
-		flex: 1 1 0;
+		flex: 1 0 auto;
 		min-width: 0;
 		min-height: 44px;
 		display: grid;
 		place-items: center;
-		padding: 0 2px;
+		padding: 0 var(--space-2);
 		border-radius: var(--r-m);
 		color: var(--ink-muted);
 		font-size: 12.5px;

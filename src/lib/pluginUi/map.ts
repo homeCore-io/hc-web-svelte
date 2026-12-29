@@ -235,12 +235,6 @@ export function defineMap() {
 				map.setStyle(this.#plain());
 				this.#fail(`the street map could not be loaded: ${e.error?.message ?? 'no answer'}`);
 			});
-			// The credit opens by itself and covers a small map: it starts
-			// folded, behind its (i), as it is after the first touch.
-			map.once('load', () => {
-				box.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
-				box.querySelector('.maplibregl-ctrl-attrib')?.removeAttribute('open');
-			});
 			map.on('style.load', () => {
 				this.#styled = true;
 				this.#legible();

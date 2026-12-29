@@ -82,7 +82,9 @@ export function tabsFor(
 	doc: DisplayDoc | undefined,
 	rooms: { id: string; name: string }[],
 	/** The house's own pages. */
-	pages: { id: string; name: string }[] = []
+	pages: { id: string; name: string }[] = [],
+	/** Pages the plugins add under Everywhere (Weather), while their plugin runs. */
+	added: { id: string; label: string }[] = []
 ): Tab[] {
 	const out: Tab[] = [];
 	for (const key of doc?.pages ?? []) {
@@ -95,6 +97,9 @@ export function tabsFor(
 		} else if (key.startsWith('page:')) {
 			const page = pages.find((p) => p.id === key.slice(5));
 			if (page) out.push({ key, label: page.name, href: `/pages/${page.id}` });
+		} else if (key.startsWith('everywhere:')) {
+			const page = added.find((p) => p.id === key.slice(11));
+			if (page) out.push({ key, label: page.label, href: `/everywhere/${page.id}` });
 		}
 	}
 	return out.length > 0 ? out : [{ key: 'home', label: 'Home', href: '/' }];

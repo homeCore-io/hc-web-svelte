@@ -14,6 +14,7 @@
 	import Lock from '@lucide/svelte/icons/lock-keyhole';
 	import Bell from '@lucide/svelte/icons/bell';
 	import { allowedOn, nextTab, reloadDue, restOf, tabsFor, type DisplayDoc } from '#lib/display.js';
+	import { pluginUis } from '#lib/pluginUi/uis.svelte.js';
 	import { NIGHT_MODE } from '#lib/coreIds.js';
 	import DisplayRest from './DisplayRest.svelte';
 	import { rooms } from '#lib/rooms.svelte.js';
@@ -48,7 +49,9 @@
 		return () => (look.display = undefined);
 	});
 
-	const tabs = $derived(tabsFor(doc, rooms.list, household.doc.built ?? []));
+	const tabs = $derived(
+		tabsFor(doc, rooms.list, household.doc.built ?? [], pluginUis.everywhere())
+	);
 	const pathname = $derived(page.url.pathname);
 
 	// Only its own pages: anywhere else goes to its first. Opened at the

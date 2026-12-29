@@ -248,6 +248,11 @@ class PluginUis {
 		return out;
 	}
 
+	/** The pages plugins add under Everywhere, beside the house's own views. */
+	everywhere(): { pluginId: string; ui: PluginUi; slot: UiSlot; id: string; label: string }[] {
+		return this.pages('everywhere', ['lights', 'media', 'climate', 'security', 'water']);
+	}
+
 	/** The element for a slot of a plugin, if it declared one. */
 	find(
 		pluginId: string | undefined,

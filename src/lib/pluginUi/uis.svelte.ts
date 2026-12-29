@@ -4,6 +4,7 @@
  * stops or says something new about itself.
  */
 import { defineListTools } from './listTools.svelte.js';
+import { defineMap } from './map.js';
 import { definePickers } from './pickers.svelte.js';
 import { live } from '../live.svelte.js';
 
@@ -21,10 +22,18 @@ export interface UiSlot {
 		| 'rule.step'
 		| 'device.card'
 		| 'dashboard.card'
+		| 'app.page'
 		| string;
 	element: string;
-	/** A `plugin.tab`: its name in the page's address (`?tab=network`). */
+	/**
+	 * A `plugin.tab`: its name in the page's address (`?tab=network`). An
+	 * `app.page`: its name in the app's (`/everywhere/weather`).
+	 */
 	id?: string;
+	/** An `app.page`: where the app lists it. Only `everywhere` for now. */
+	section?: string;
+	/** An `app.page`: its symbol in the app's navigation (`weather`). */
+	icon?: string;
 	device_types?: string[];
 	/** A dashboard card's name in "Add a card". */
 	label?: string;
@@ -210,6 +219,35 @@ class PluginUis {
 		return out;
 	}
 
+	/**
+	 * Pages the plugins add to the app itself (`app.page`), in a section of
+	 * its navigation: Weather under Everywhere, say. As with tabs, the app
+	 * checks what it needs: an id for the address, not one of the section's
+	 * own (`taken`) or used twice, and a label. The first plugin to name an
+	 * id has it.
+	 */
+	pages(
+		section: 'everywhere',
+		taken: readonly string[] = []
+	): { pluginId: string; ui: PluginUi; slot: UiSlot; id: string; label: string }[] {
+		const seen = new Set<string>(taken);
+		const out: { pluginId: string; ui: PluginUi; slot: UiSlot; id: string; label: string }[] = [];
+		for (const [pluginId, ui] of Object.entries(this.byPlugin).sort(([a], [b]) =>
+			a.localeCompare(b)
+		)) {
+			for (const slot of ui.slots) {
+				if (slot.slot !== 'app.page' || slot.section !== section) continue;
+				const id = slot.id;
+				const label = typeof slot.label === 'string' ? slot.label.trim() : '';
+				if (typeof id !== 'string' || !/^[a-z][a-z0-9_-]{0,31}$/.test(id) || seen.has(id) || !label)
+					continue;
+				seen.add(id);
+				out.push({ pluginId, ui, slot, id, label });
+			}
+		}
+		return out;
+	}
+
 	/** The element for a slot of a plugin, if it declared one. */
 	find(
 		pluginId: string | undefined,
@@ -288,6 +326,7 @@ function importFor(pluginId: string, url: string): Promise<void> {
 	const run = async () => {
 		// The app's own elements first, so a plugin's screen finds them.
 		definePickers();
+		defineMap();
 		defineListTools();
 		const registry = window.customElements;
 		const define = registry.define.bind(registry);

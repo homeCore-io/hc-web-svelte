@@ -25,6 +25,12 @@
 	import Droplets from '@lucide/svelte/icons/droplets';
 	import DoorOpen from '@lucide/svelte/icons/door-open';
 	import Cctv from '@lucide/svelte/icons/cctv';
+	import CloudSun from '@lucide/svelte/icons/cloud-sun';
+	import AppWindow from '@lucide/svelte/icons/app-window';
+	import { pluginUis } from '#lib/pluginUi/uis.svelte.js';
+	// A plugin's page under Everywhere (`app.page`, Weather say) names its
+	// symbol; any other gets a plain one.
+	const PAGE_ICONS: Record<string, typeof CloudSun> = { weather: CloudSun };
 	import PanelLeftClose from '@lucide/svelte/icons/panel-left-close';
 	import PanelLeftOpen from '@lucide/svelte/icons/panel-left-open';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
@@ -379,6 +385,18 @@
 						{#if seeing}<span class="seeing" aria-label="One sees something now"></span>{/if}
 					</a>
 				{/if}
+				{#each pluginUis.pages( 'everywhere', EVERYWHERE.map((v) => v.id) ) as p (p.id)}
+					{@const Drawn = PAGE_ICONS[String(p.slot.icon ?? '')] ?? AppWindow}
+					<a
+						class="si"
+						href={`/everywhere/${p.id}`}
+						aria-current={pathname === `/everywhere/${p.id}` ? 'page' : undefined}
+						title={p.label}
+					>
+						<Drawn size={17} strokeWidth={1.9} aria-hidden="true" />
+						<span class="lbl">{p.label}</span>
+					</a>
+				{/each}
 				<span class="sep" aria-hidden="true"></span>
 				{#if folded}
 					<button class="si" aria-label="Rooms" title="Rooms" onclick={fold}>

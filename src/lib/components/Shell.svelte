@@ -44,6 +44,11 @@
 	import Thermometer from '@lucide/svelte/icons/thermometer';
 	import Lock from '@lucide/svelte/icons/lock';
 	import Droplets from '@lucide/svelte/icons/droplets';
+	import CloudSun from '@lucide/svelte/icons/cloud-sun';
+	import AppWindow from '@lucide/svelte/icons/app-window';
+	// A plugin's page under Everywhere (`app.page`) names its symbol; any
+	// other gets a plain one.
+	const PAGE_ICONS: Record<string, typeof CloudSun> = { weather: CloudSun };
 	const EV_ICONS = {
 		light: Lightbulb,
 		speaker: Speaker,
@@ -54,6 +59,7 @@
 	import Avatar from './Avatar.svelte';
 	import SideRoomStatus from './SideRoomStatus.svelte';
 	import { kindOptions } from '#lib/kindOptions.svelte.js';
+	import { pluginUis } from '#lib/pluginUi/uis.svelte.js';
 	import { devices } from '#lib/devices.svelte.js';
 	import { byRoom } from '#lib/summary.js';
 	import { homeStyle } from '#lib/styles.js';
@@ -184,6 +190,17 @@
 					aria-current={pathname === `/everywhere/${v.id}` ? 'page' : undefined}
 					><Drawn size={16} strokeWidth={1.8} aria-hidden="true" /><span class="room-name"
 						>{v.label}</span
+					></a
+				>
+			{/each}
+			{#each pluginUis.pages( 'everywhere', EVERYWHERE_VIEWS.map((v) => v.id) ) as p (p.id)}
+				{@const Drawn = PAGE_ICONS[String(p.slot.icon ?? '')] ?? AppWindow}
+				<a
+					class="room"
+					href={`/everywhere/${p.id}`}
+					aria-current={pathname === `/everywhere/${p.id}` ? 'page' : undefined}
+					><Drawn size={16} strokeWidth={1.8} aria-hidden="true" /><span class="room-name"
+						>{p.label}</span
 					></a
 				>
 			{/each}

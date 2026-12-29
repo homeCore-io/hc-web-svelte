@@ -4,6 +4,7 @@
 	first. Adding one, and the plugin runtimes.
 -->
 <script lang="ts">
+	import { installWord } from '#lib/installProgress.js';
 	import { whileShown } from '#lib/refresh.js';
 	import { onMount } from 'svelte';
 	import { core } from '#lib/core.svelte.js';
@@ -148,6 +149,17 @@
 			})
 		)
 	);
+	// Where each of those is, in a few words (core 0.3.23), read every two
+	// seconds while any is on its way.
+	const arrivingWord = (id: string, name: string) => {
+		const p = placed.find((x) => x.plugin_id === id);
+		return p ? installWord(name, 'its runtime', p) : undefined;
+	};
+	$effect(() => {
+		if (!arriving.size) return;
+		const t = setInterval(() => void load(), 2000);
+		return () => clearInterval(t);
+	});
 	const updatable = $derived(rows.filter((r) => r.update && !arriving.has(r.id)));
 	const updates = $derived(updatable.length);
 	const href = (id: string) => `/settings/plugins/${encodeURIComponent(id)}`;
@@ -436,7 +448,9 @@
 											>Updating now</span
 										>{:else if arriving.has(r.id)}<span class="hc-state on now"
 											><span class="spin" aria-hidden="true"><LoaderCircle size={14} /></span
-											>Updating to {arriving.get(r.id)}</span
+											>Updating to {arriving.get(r.id)}{arrivingWord(r.id, r.name)
+												? ` · ${arrivingWord(r.id, r.name)}`
+												: ''}</span
 										>{:else if r.update}<span class="hc-state on">Update to {r.update}</span
 										>{:else if behind.has(r.id)}<span class="hc-state on"
 											>{updateWord(behind.get(r.id))}</span

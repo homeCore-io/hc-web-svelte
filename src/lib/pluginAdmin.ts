@@ -2,6 +2,7 @@
  * Plugins' calls to homeCore (A4): list, start and stop, settings, actions
  * and their streams, logs, install and uninstall, runtimes.
  */
+import type { InstallProgress } from '#lib/installProgress.js';
 import type { Descriptor } from './descriptor.js';
 import type { LogLine, PluginRecord, RegistryPlugin, StreamEvent } from './plugins.js';
 
@@ -456,6 +457,10 @@ export interface Placement {
 	placed_at: string;
 	/** The Python it runs on, as `python 3.13.18`. Absent before core 0.1.119. */
 	interpreter?: string | null;
+	/** The engines it runs beside itself, as `zigbee2mqtt 2.14.4` (core 0.3.20). */
+	engines?: string[];
+	/** Where its runtime is with installing it (core 0.3.23); absent once it runs. */
+	progress?: InstallProgress | null;
 }
 export async function loadPlacements(): Promise<Answer<Placement[]>> {
 	const r = await call<{ placements: Placement[] }>('GET', '/plugin-runtimes/placements');

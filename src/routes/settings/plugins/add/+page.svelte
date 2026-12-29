@@ -51,6 +51,7 @@
 		type Placement,
 		type Runtime
 	} from '#lib/pluginAdmin.js';
+	import InstallSteps from '#lib/components/plugins/InstallSteps.svelte';
 	import { installsAtOnce, kindName, runtimeNeeds, type Needs } from '#lib/runtimes.js';
 	import Search from '@lucide/svelte/icons/search';
 	import Plug from '@lucide/svelte/icons/plug';
@@ -198,7 +199,9 @@
 		choices = [];
 		runOn = '';
 	});
-	let placed = $state<{ id: string; name: string; on: string; now: boolean } | null>(null);
+	let placed = $state<{ id: string; runs: string; name: string; on: string; now: boolean } | null>(
+		null
+	);
 	// A runtime installs a placed plugin the next time it checks in, about
 	// every 30 seconds. Look for it until it runs, then open it the same way a
 	// direct install does.
@@ -212,19 +215,22 @@
 	onDestroy(stopWatching);
 	function watchFor(id: string) {
 		stopWatching();
-		const until = Date.now() + 5 * 60_000;
+		let until = Date.now() + 5 * 60_000;
 		looking = true;
 		watching = setInterval(async () => {
 			if (Date.now() > until) return stopWatching();
 			const [s, pl] = await Promise.all([loadStatus(), loadPlacements()]);
 			if (pl.ok) placements = pl.data;
+			// A runtime that says where it is gets as long as it needs.
+			if (pl.ok && pl.data.some((p) => p.plugin_id === id && p.progress))
+				until = Date.now() + 5 * 60_000;
 			if (!s.ok) return;
 			have = s.data;
 			if (s.data.some((p) => p.plugin_id === id && p.status === 'active')) {
 				stopWatching();
 				void goto(`/settings/plugins/${encodeURIComponent(id)}?new`);
 			}
-		}, 3000);
+		}, 1000);
 	}
 	// Another plugin, or another version, is a new question.
 	$effect(() => {
@@ -243,6 +249,7 @@
 		if (!on || have.some((p) => p.plugin_id === chosen.id && p.status === 'active')) return;
 		placed = {
 			id: chosen.id,
+			runs: chosen.id,
 			name: chosen.name,
 			on: runtimeName(
 				runtimes.find((x) => x.runtime_id === on.runtime_id),
@@ -256,6 +263,12 @@
 		watchFor(chosen.id);
 	});
 	const waiting = $derived(!!placed && placed.id === chosen?.id && looking);
+	// Its steps, once homeCore can say them (0.3.23); in words before that.
+	const steps = $derived(
+		placed && core.since('0.3.23')
+			? placements.find((p) => p.plugin_id === placed?.runs)
+			: undefined
+	);
 	// Refused as from another publisher than the one installed: said in full,
 	// with replacing it as a separate, confirmed step.
 	let refused = $state<PublisherConflict | null>(null);
@@ -302,6 +315,8 @@
 			const id = r.data.placed_on;
 			placed = {
 				id: chosen.id,
+				// A copy runs under its own id (`plugin.zwave-2`).
+				runs: r.data.plugin_id || chosen.id,
 				name: chosen.name,
 				on: runtimeName(
 					runtimes.find((x) => x.runtime_id === id),
@@ -314,7 +329,6 @@
 			};
 			choices = [];
 			note = null;
-			// A copy runs under its own id (`plugin.zwave-2`).
 			watchFor(r.data.plugin_id || chosen.id);
 			return;
 		}
@@ -648,13 +662,22 @@
 								/>
 							{/if}
 							{#if placed}
-								<p class="note" role="status">
-									{placed.name} is going to <strong>{placed.on}</strong>, which {placed.now
-										? 'is installing and starting it now'
-										: 'installs and starts it the next time it checks in, usually within a minute'}.
-									This page opens it once it’s running;
-									<a href="/settings/plugins/runtimes">Plugin runtimes</a> shows what each one runs.
-								</p>
+								{#if steps && waiting}
+									<InstallSteps name={placed.name} runtime={placed.on} placed={steps} />
+									<p class="quiet">
+										This page opens {placed.name} once it’s running. You can leave; it keeps installing,
+										and
+										<a href="/settings/plugins/runtimes">Plugin runtimes</a> shows what each one runs.
+									</p>
+								{:else}
+									<p class="note" role="status">
+										{placed.name} is going to <strong>{placed.on}</strong>, which {placed.now
+											? 'is installing and starting it now'
+											: 'installs and starts it the next time it checks in, usually within a minute'}.
+										This page opens it once it’s running;
+										<a href="/settings/plugins/runtimes">Plugin runtimes</a> shows what each one runs.
+									</p>
+								{/if}
 							{/if}
 							{#if note}<p class="note" role="status">{note}</p>{/if}
 						</div>

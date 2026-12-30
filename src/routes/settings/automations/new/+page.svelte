@@ -119,7 +119,7 @@
 				members.map((m) => m.id),
 				false
 			);
-			if (!off.ok) note = `Saved, but the rules it replaces are still on: ${off.error}`;
+			if (off.error) note = `Saved, but the rules it replaces are still on: ${off.error}`;
 		}
 		busy = false;
 		dropDraft(keepKey);

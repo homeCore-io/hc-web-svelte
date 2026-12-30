@@ -9,7 +9,10 @@ import type { Rule } from './ruleWords.js';
 import type { Record_, TestResult } from './ruleRuns.js';
 import type { Vocabulary } from './ruleEdit.js';
 
-export type Answer<T> = { ok: true; data: T } | { ok: false; error: string };
+export type Answer<T> =
+	| { ok: true; data: T }
+	/** `said`: what homeCore sent with its refusal, when that was JSON. */
+	| { ok: false; error: string; said?: unknown };
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<Answer<T>> {
 	let res: Response;
@@ -35,7 +38,8 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<An
 	const said = data as { error?: unknown } | null;
 	return {
 		ok: false,
-		error: typeof said?.error === 'string' ? said.error : `homeCore said no (${res.status}).`
+		error: typeof said?.error === 'string' ? said.error : `homeCore said no (${res.status}).`,
+		said: data
 	};
 }
 
@@ -75,9 +79,45 @@ export const runRule = (id: string, checks: boolean) =>
 export const setEnabled = (id: string, enabled: boolean) =>
 	call<Rule>('PATCH', one(id), { enabled });
 
+/** An automation homeCore would not turn on, and why (homeCore 0.3.24). */
+export interface NotTurnedOn {
+	id: string;
+	name: string;
+	error: string;
+}
+
+/**
+ * What turning several on or off did: how many changed, and those homeCore
+ * left off because they can't run as they are. `error` only when the request
+ * itself failed; every one being refused is `updated: 0` with them in `failed`.
+ */
+export interface Turned {
+	updated: number;
+	failed: NotTurnedOn[];
+	error?: string;
+}
+
+/**
+ * homeCore's answer to a bulk turn on or off, as `Turned`. It decides rule by
+ * rule: 200 with `failed` when some were refused, 422 with the same fields
+ * when all were. An older homeCore sends no `failed`, and a bare 422.
+ */
+export function turnedOf(res: Answer<unknown>): Turned {
+	const body = (res.ok ? res.data : res.said) as { updated?: unknown; failed?: unknown } | null;
+	const failed = (Array.isArray(body?.failed) ? body.failed : []).flatMap((f: unknown) => {
+		const x = f as Partial<NotTurnedOn> | null;
+		if (typeof x?.error !== 'string') return [];
+		const id = typeof x.id === 'string' ? x.id : '';
+		return [{ id, name: typeof x.name === 'string' && x.name ? x.name : id, error: x.error }];
+	});
+	const updated = typeof body?.updated === 'number' ? body.updated : 0;
+	if (!res.ok && failed.length === 0) return { updated, failed, error: res.error };
+	return { updated, failed };
+}
+
 /** Several at once; rules a mode made are left as they are by homeCore. */
-export const setManyEnabled = (ids: string[], enabled: boolean) =>
-	call<{ updated: number }>('PATCH', '/automations', { ids, enabled });
+export const setManyEnabled = async (ids: string[], enabled: boolean) =>
+	turnedOf(await call<unknown>('PATCH', '/automations', { ids, enabled }));
 
 /** A copy, turned off, called "Copy of …". */
 export const cloneRule = (id: string) => call<Rule>('POST', `${one(id)}/clone`);
@@ -215,10 +255,12 @@ export interface RuleGroup {
 	rule_ids: string[];
 }
 export const loadGroups = () => call<RuleGroup[]>('GET', '/automations/groups');
-export const setGroupEnabled = (id: string, on: boolean) =>
-	call<{ updated: number }>(
-		'POST',
-		`/automations/groups/${encodeURIComponent(id)}/${on ? 'enable' : 'disable'}`
+export const setGroupEnabled = async (id: string, on: boolean) =>
+	turnedOf(
+		await call<unknown>(
+			'POST',
+			`/automations/groups/${encodeURIComponent(id)}/${on ? 'enable' : 'disable'}`
+		)
 	);
 
 /** homeCore assigns the id, but won't read a body without one. */

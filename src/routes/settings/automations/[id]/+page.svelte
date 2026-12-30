@@ -26,7 +26,7 @@
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import Minus from '@lucide/svelte/icons/minus';
 	import SettingsPage from '#lib/components/SettingsPage.svelte';
-	import { whenText as agoText } from '#lib/ruleList.js';
+	import { whenText as agoText, whyNot } from '#lib/ruleList.js';
 	import Words from '#lib/components/rules/Words.svelte';
 	import ReplaceDevice from '#lib/components/ReplaceDevice.svelte';
 	import { removedId, removedLabel } from '#lib/removedDevices.js';
@@ -419,7 +419,10 @@
 		!rule
 			? undefined
 			: failing
-				? { kind: 'bad' as const, word: rule.enabled ? 'Failing' : 'Off, needs a look' }
+				? {
+						kind: 'bad' as const,
+						word: !rule.enabled ? 'Off, needs a look' : rule.error ? 'Not running' : 'Failing'
+					}
 				: rule.enabled
 					? { kind: 'on' as const, word: 'On' }
 					: { kind: 'off' as const, word: 'Off' }
@@ -565,7 +568,7 @@
 		{#if rule.error}
 			<div class="hc-notice bad" role="alert">
 				<TriangleAlert size={18} aria-hidden="true" />
-				<span class="hc-notice-text">homeCore can’t run it: {rule.error}</span>
+				<span class="hc-notice-text">homeCore can’t run it: {whyNot(rule.error)}</span>
 			</div>
 		{/if}
 		{#if paused}

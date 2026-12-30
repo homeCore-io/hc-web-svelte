@@ -39,7 +39,9 @@
 		groupsOf,
 		houseOf,
 		rowsOf,
+		running,
 		shows,
+		turnedNote,
 		whenText,
 		type Item,
 		type LastRuns,
@@ -235,7 +237,7 @@
 			rooms.list.map((r) => r.name)
 		)
 	);
-	const onCount = $derived(rows.filter((r) => r.rule.enabled).length);
+	const onCount = $derived(rows.filter((r) => running(r.rule)).length);
 
 	const CHIPS: { id: Show; label: string }[] = [
 		{ id: 'all', label: 'All' },
@@ -268,16 +270,12 @@
 		});
 		if (!yes) return;
 		const ids = rows.filter((r) => r.rule.tags?.includes(tag)).map((r) => r.rule.id);
-		const res = await setManyEnabled(ids, on);
-		note = res.ok
-			? `${title}: ${n === 1 ? 'one automation' : `${n} automations`} turned ${on ? 'on' : 'off'}.`
-			: res.error;
+		note = turnedNote(await setManyEnabled(ids, on), on, title);
 		await load();
 	}
 
 	async function turnGroup(g: RuleGroup, on: boolean) {
-		const res = await setGroupEnabled(g.id, on);
-		note = res.ok ? `${g.name}: turned ${on ? 'on' : 'off'}.` : res.error;
+		note = turnedNote(await setGroupEnabled(g.id, on), on, g.name);
 		await load();
 	}
 
@@ -400,10 +398,8 @@
 			on
 		);
 		busy = false;
-		note = res.ok
-			? `${count(selected.length)} turned ${on ? 'on' : 'off'}.${selected.some((r) => byMode[r.id]) ? ' Automations a mode made are left as they are.' : ''}`
-			: res.error;
-		if (res.ok) picked = {};
+		note = `${turnedNote(res, on)}${!res.error && selected.some((r) => byMode[r.id]) ? ' Automations a mode made are left as they are.' : ''}`;
+		if (!res.error) picked = {};
 		await load();
 	}
 

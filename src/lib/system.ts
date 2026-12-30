@@ -109,6 +109,68 @@ export interface LogLine {
 	fields?: Record<string, unknown>;
 }
 
+/** Where homeCore skipped lines because the page read too slowly. */
+export interface LogGap {
+	/** How many lines went by unsent. */
+	skipped: number;
+	/** When the page was told. */
+	timestamp: string;
+}
+
+/** A row of the log: a line, or the mark where lines were skipped. */
+export type LogEntry = LogLine | LogGap;
+
+export const isGap = (e: LogEntry): e is LogGap => 'skipped' in e;
+
+/**
+ * One frame of homeCore's log stream, asked for with `notices=true`: a log
+ * line, the notice that lines were skipped (`{"type":"lagged","dropped":N}`),
+ * or null for anything else, such as a kind of notice this app does not know.
+ * A notice is told from a line by `type`, which no line has.
+ */
+export function readLogFrame(data: string, now: Date = new Date()): LogEntry | null {
+	let v: unknown;
+	try {
+		v = JSON.parse(data);
+	} catch {
+		return null;
+	}
+	if (typeof v !== 'object' || v === null || Array.isArray(v)) return null;
+	const f = v as Record<string, unknown>;
+	if ('type' in f) {
+		const n = f.dropped;
+		return f.type === 'lagged' && typeof n === 'number' && Number.isInteger(n) && n > 0
+			? { skipped: n, timestamp: now.toISOString() }
+			: null;
+	}
+	return typeof f.timestamp === 'string' &&
+		typeof f.level === 'string' &&
+		typeof f.target === 'string' &&
+		typeof f.message === 'string'
+		? (f as unknown as LogLine)
+		: null;
+}
+
+/**
+ * The log with more rows at its end, holding at most `keep`. Skipped marks
+ * side by side become one, with the later time.
+ */
+export function addLogEntries(held: LogEntry[], more: LogEntry[], keep: number): LogEntry[] {
+	const out = [...held];
+	for (const e of more) {
+		const last = out[out.length - 1];
+		if (isGap(e) && last && isGap(last))
+			out[out.length - 1] = { skipped: last.skipped + e.skipped, timestamp: e.timestamp };
+		else out.push(e);
+	}
+	return out.slice(-keep);
+}
+
+/** What a skipped mark says. */
+export function skippedText(n: number): string {
+	return `${n === 1 ? 'One line' : `${n.toLocaleString('en-US')} lines`} skipped: the page fell behind`;
+}
+
 export const LOG_LEVELS = [
 	{ id: 'error', label: 'Errors' },
 	{ id: 'warn', label: 'Warnings and worse' },

@@ -15,7 +15,10 @@ import {
 	replaceRemoved,
 	repoint,
 	rowsOf,
+	running,
 	shows,
+	turnedNote,
+	whyNot,
 	whenText
 } from './ruleList.js';
 import type { Rule } from './ruleWords.js';
@@ -184,6 +187,64 @@ test('when it ran, as the list says it', () => {
 	expect(whenText(undefined, now)).toBe('');
 });
 
+describe('a rule homeCore can’t run', () => {
+	const held = { ...RULES.find((x) => x.id === 'r-gone')!, enabled: true };
+	test('saved as on with a reason, it isn’t running, and needs a look with the reason', () => {
+		expect(running(held)).toBe(false);
+		expect(running({ enabled: true })).toBe(true);
+		expect(running({ enabled: false })).toBe(false);
+		const r = rowsOf([held], h)[0]!;
+		expect(r.trouble[0]).toMatch(/^homeCore can’t run it: /);
+		expect(shows(r, '', 'attention')).toBe(true);
+		// It is still on as saved: not among the ones turned off.
+		expect(shows(r, '', 'off')).toBe(false);
+	});
+	test('a deleted device is said plainly, and that the rule was off before', () => {
+		expect(whyNot('references deleted device: hue.lamp')).toBe(
+			'it names “hue.lamp”, a device that was deleted'
+		);
+		expect(whyNot('references deleted device: hue.lamp; it was already off')).toBe(
+			'it names “hue.lamp”, a device that was deleted. It was off before that, so it stays off until you turn it on'
+		);
+		expect(whyNot("device reference 'x' did not match any known device.")).toBe(
+			"device reference 'x' did not match any known device"
+		);
+	});
+});
+
+describe('several turned on or off at once', () => {
+	const a = { id: 'a', name: 'Hall at night', error: 'references deleted device: hue.lamp' };
+	const b = { id: 'b', name: 'Porch at dusk', error: 'mode core.mode_away is gone' };
+	test('all changed', () => {
+		expect(turnedNote({ updated: 3, failed: [] }, true)).toBe('3 automations turned on.');
+		expect(turnedNote({ updated: 1, failed: [] }, false, 'Away')).toBe(
+			'Away: one automation turned off.'
+		);
+		expect(turnedNote({ updated: 0, failed: [] }, true)).toBe('No automation was changed.');
+	});
+	test('some refused: each by name, with why', () => {
+		expect(turnedNote({ updated: 2, failed: [a, b] }, true)).toBe(
+			'2 automations turned on. 2 could not be turned on. “Hall at night”: it names “hue.lamp”, a device that was deleted. “Porch at dusk”: mode core.mode_away is gone.'
+		);
+		expect(turnedNote({ updated: 1, failed: [b] }, true, 'Kitchen')).toBe(
+			'Kitchen: one automation turned on. One could not be turned on. “Porch at dusk”: mode core.mode_away is gone.'
+		);
+	});
+	test('all refused', () => {
+		expect(turnedNote({ updated: 0, failed: [b] }, true)).toBe(
+			'“Porch at dusk” could not be turned on: mode core.mode_away is gone.'
+		);
+		expect(turnedNote({ updated: 0, failed: [a, b] }, true, 'Away')).toBe(
+			'Away: none of the 2 could be turned on. “Hall at night”: it names “hue.lamp”, a device that was deleted. “Porch at dusk”: mode core.mode_away is gone.'
+		);
+	});
+	test('the request itself failing is homeCore’s words', () => {
+		expect(turnedNote({ updated: 0, failed: [], error: 'homeCore is not answering.' }, true)).toBe(
+			'homeCore is not answering.'
+		);
+	});
+});
+
 describe('another device for a removed one, in a draft', () => {
 	const off = {
 		...RULES.find((x) => x.id === 'r-gone')!,
@@ -203,5 +264,11 @@ describe('another device for a removed one, in a draft', () => {
 		expect(replaceRemoved(two, 'zz_old_lamp', 'zz_lamp_9').enabled).toBe(false);
 		const byHand = { ...off, error: undefined };
 		expect(replaceRemoved(byHand, 'zz_old_lamp', 'zz_lamp_9').enabled).toBe(false);
+	});
+	test('one that was off before the device was deleted stays off, without the error', () => {
+		const was = { ...off, error: 'references deleted device: zz_old_lamp; it was already off' };
+		const next = replaceRemoved(was, 'zz_old_lamp', 'zz_lamp_9');
+		expect(next.enabled).toBe(false);
+		expect(next.error).toBeUndefined();
 	});
 });

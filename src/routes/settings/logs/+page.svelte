@@ -24,7 +24,18 @@
 	import { onMount } from 'svelte';
 	import { session } from '#lib/me.svelte.js';
 	import { heading } from '#lib/heading.svelte.js';
-	import { LOG_LEVELS, atLeast, detailOf, sourceOf, type LogLine } from '#lib/system.js';
+	import {
+		LOG_LEVELS,
+		addLogEntries,
+		atLeast,
+		detailOf,
+		isGap,
+		readLogFrame,
+		skippedText,
+		sourceOf,
+		type LogEntry,
+		type LogLine
+	} from '#lib/system.js';
 	import { loadLogs } from '#lib/systemAdmin.js';
 
 	// Back to System when opened from it; otherwise to Settings, which lists it too.
@@ -38,7 +49,9 @@
 	);
 
 	const KEEP = 2000;
-	let lines = $state<LogLine[]>([]);
+	/** What's held: lines, and a mark wherever homeCore skipped some. */
+	let entries = $state.raw<LogEntry[]>([]);
+	const lines = $derived(entries.filter((e): e is LogLine => !isGap(e)));
 	let failed = $state<string | null>(null);
 	let paused = $state(false);
 	let min = $state<string>('info');
@@ -51,15 +64,16 @@
 	// ---- following: the live stream, else asking every two seconds ----
 	let streaming = $state(false);
 	/** What arrived while paused, shown on resuming. */
-	let held = $state.raw<LogLine[]>([]);
-	const add = (more: LogLine[]) => {
+	let held = $state.raw<LogEntry[]>([]);
+	const heldLines = $derived(held.filter((e) => !isGap(e)).length);
+	const add = (more: LogEntry[]) => {
 		if (!more.length) return;
-		if (paused) held = [...held, ...more].slice(-KEEP);
-		else lines = [...lines, ...more].slice(-KEEP);
+		if (paused) held = addLogEntries(held, more, KEEP);
+		else entries = addLogEntries(entries, more, KEEP);
 	};
 	$effect(() => {
 		if (!paused && held.length) {
-			lines = [...lines, ...held].slice(-KEEP);
+			entries = addLogEntries(entries, held, KEEP);
 			held = [];
 		}
 	});
@@ -90,6 +104,9 @@
 			// Everything homeCore logs; this page picks what to show.
 			url.searchParams.set('level', 'trace');
 			url.searchParams.set('history', String(backlog));
+			// Say when lines were skipped because this page read too slowly. An
+			// older homeCore ignores this and never says.
+			url.searchParams.set('notices', 'true');
 			const ws = new WebSocket(url);
 			socket = ws;
 			let opened = false;
@@ -103,11 +120,9 @@
 				}
 			};
 			ws.onmessage = (m) => {
-				try {
-					add([JSON.parse(String(m.data)) as LogLine]);
-				} catch {
-					// Not a line.
-				}
+				// A line, or the notice that some were skipped; anything else is passed over.
+				const entry = readLogFrame(String(m.data));
+				if (entry) add([entry]);
 			};
 			ws.onclose = () => {
 				if (socket !== ws || gone) return;
@@ -129,17 +144,21 @@
 	const sources = $derived([...new Set(lines.map((l) => sourceOf(l)))].sort());
 	const shown = $derived.by(() => {
 		const q = query.trim().toLowerCase();
-		return lines
-			.map((l, i) => ({ l, i, src: sourceOf(l) }))
+		const rows = entries
+			.map((l, i) => ({ l, i, src: isGap(l) ? '' : sourceOf(l) }))
 			.filter(
+				// A skipped mark stays whatever is chosen: any of its lines might have fit.
 				({ l, src }) =>
-					atLeast(l.level, min) &&
-					(!from || src === from) &&
-					(!module.trim() || l.target.startsWith(module.trim())) &&
-					(!q || `${l.message} ${src} ${l.target}`.toLowerCase().includes(q))
+					isGap(l) ||
+					(atLeast(l.level, min) &&
+						(!from || src === from) &&
+						(!module.trim() || l.target.startsWith(module.trim())) &&
+						(!q || `${l.message} ${src} ${l.target}`.toLowerCase().includes(q)))
 			)
 			.reverse()
 			.slice(0, 400);
+		// Marks alone are "nothing matches".
+		return rows.some(({ l }) => !isGap(l)) ? rows : [];
 	});
 	const at = (ts: string) => timeOf(ts, true);
 	const ICON: Record<string, Component> = {
@@ -194,7 +213,7 @@
 	const facts = $derived(
 		`From homeCore and its plugins, newest first · ${
 			paused
-				? `paused${held.length ? `, ${held.length} new` : ''}`
+				? `paused${heldLines ? `, ${heldLines} new` : ''}`
 				: failed
 					? 'not answering'
 					: streaming
@@ -210,8 +229,8 @@
 	<SettingsPage title="Logs" {facts}>
 		{#snippet actions()}
 			<button type="button" class="hc-btn" onclick={() => (paused = !paused)}>
-				{#if paused}<Play size={15} aria-hidden="true" />Resume{held.length
-						? ` · ${held.length} new`
+				{#if paused}<Play size={15} aria-hidden="true" />Resume{heldLines
+						? ` · ${heldLines} new`
 						: ''}{:else}<Pause size={15} aria-hidden="true" />Pause{/if}
 			</button>
 		{/snippet}
@@ -306,26 +325,33 @@
 			{:else}
 				<ol class="hc-list feed">
 					{#each shown as { l, i, src } (i)}
-						{@const lv = l.level.toLowerCase()}
-						{@const Icon = ICON[lv] ?? Info}
-						<li class={`row ${lv}`}>
-							<button
-								type="button"
-								class="hc-item"
-								aria-expanded={open === i}
-								onclick={() => (open = open === i ? null : i)}
-							>
+						{#if isGap(l)}
+							<li class="row gap">
 								<span class="at">{at(l.timestamp)}</span>
-								<span class="hc-item-icon" title={WORD[lv] ?? lv}
-									><Icon size={16} strokeWidth={1.9} aria-hidden="true" /><span class="sr"
-										>{WORD[lv] ?? lv}</span
-									></span
+								<span class="skipped">{skippedText(l.skipped)}</span>
+							</li>
+						{:else}
+							{@const lv = l.level.toLowerCase()}
+							{@const Icon = ICON[lv] ?? Info}
+							<li class={`row ${lv}`}>
+								<button
+									type="button"
+									class="hc-item"
+									aria-expanded={open === i}
+									onclick={() => (open = open === i ? null : i)}
 								>
-								<span class="msg">{l.message}</span>
-								<span class="hc-small src">{src}</span>
-							</button>
-							{#if open === i}<div class="detail">{detailOf(l)}</div>{/if}
-						</li>
+									<span class="at">{at(l.timestamp)}</span>
+									<span class="hc-item-icon" title={WORD[lv] ?? lv}
+										><Icon size={16} strokeWidth={1.9} aria-hidden="true" /><span class="sr"
+											>{WORD[lv] ?? lv}</span
+										></span
+									>
+									<span class="msg">{l.message}</span>
+									<span class="hc-small src">{src}</span>
+								</button>
+								{#if open === i}<div class="detail">{detailOf(l)}</div>{/if}
+							</li>
+						{/if}
 					{/each}
 				</ol>
 			{/if}
@@ -441,6 +467,25 @@
 	.trace .msg {
 		color: var(--ink-muted);
 	}
+	/* Where lines were skipped: a quiet mark between rows, not a row to open. */
+	.gap {
+		display: flex;
+		align-items: baseline;
+		gap: var(--space-3);
+		padding: var(--space-2) var(--space-4);
+		background: var(--surface-2);
+	}
+	.gap .at {
+		padding-top: 0;
+	}
+	.skipped {
+		flex: 1;
+		min-width: 0;
+		font-size: var(--text-small);
+		font-style: italic;
+		color: var(--ink-muted);
+		overflow-wrap: anywhere;
+	}
 	.detail {
 		padding: 0 var(--space-4) var(--space-3);
 		font-family: var(--font-num);
@@ -471,7 +516,8 @@
 		.at {
 			width: 72px;
 		}
-		.row > .hc-item {
+		.row > .hc-item,
+		.gap {
 			gap: var(--space-2);
 		}
 		.module,

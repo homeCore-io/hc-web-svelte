@@ -8,6 +8,7 @@ import { found } from './settings.js';
 import { knownPluginName } from './inventory.js';
 import { plain, refsOf, sentence, tagOf, type House, type Phrase, type Rule } from './ruleWords.js';
 import type { AutomationAlerts } from './alertStarts.js';
+import type { Turned } from './ruleAdmin.js';
 import { dateOf, timeOf } from './when.js';
 import { PLACEHOLDER, removedIn } from './removedDevices.js';
 
@@ -50,6 +51,55 @@ export type Show = 'all' | 'attention' | 'off' | 'families' | 'alerts';
 /** What homeCore says of an automation kept after its alert rule was deleted. */
 export const alertDeleted = (r: Rule) => r.error?.startsWith('its alert was deleted') ?? false;
 
+/**
+ * Whether homeCore runs it: on, and nothing stops it. A rule saved as on that
+ * homeCore can't prepare to run (it names a device the house lacks) stays
+ * `enabled`, with the reason in `error`.
+ */
+export const running = (r: Pick<Rule, 'enabled' | 'error'>) => r.enabled && !r.error;
+
+/** What homeCore says of a rule whose device was deleted, and whether the rule was off before. */
+const DEVICE_DELETED = /^references deleted device: (.+?)(; it was already off)?$/;
+
+/**
+ * homeCore's reason a rule can't run, to follow "can't run it:" or "could not
+ * be turned on:". Its own words, but for a deleted device, said plainly.
+ */
+export function whyNot(error: string): string {
+	const gone = DEVICE_DELETED.exec(error.trim());
+	if (!gone) return error.trim().replace(/\.$/, '');
+	const named = `it names “${gone[1]}”, a device that was deleted`;
+	return gone[2] ? `${named}. It was off before that, so it stays off until you turn it on` : named;
+}
+
+const howMany = (n: number) => (n === 1 ? 'one automation' : `${n} automations`);
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/**
+ * What turning several on or off did, in words: how many changed, then each
+ * that homeCore would not turn on, by name, with why. `lead` is what they
+ * were (a tag, a set): "Kitchen: 3 automations turned on."
+ */
+export function turnedNote(res: Turned, on: boolean, lead = ''): string {
+	if (res.error) return res.error;
+	const said: string[] = [];
+	if (res.updated > 0) said.push(`${howMany(res.updated)} turned ${on ? 'on' : 'off'}.`);
+	else if (res.failed.length === 0) said.push('no automation was changed.');
+	const refused = res.failed;
+	if (refused.length === 1 && res.updated === 0)
+		said.push(`“${refused[0]!.name}” could not be turned on: ${whyNot(refused[0]!.error)}.`);
+	else if (refused.length > 0) {
+		said.push(
+			res.updated === 0
+				? `none of the ${refused.length} could be turned on.`
+				: `${refused.length === 1 ? 'One' : refused.length} could not be turned on.`
+		);
+		for (const f of refused) said.push(`“${f.name}”: ${whyNot(f.error)}.`);
+	}
+	const text = said.map(capital).join(' ');
+	return lead ? `${lead}: ${text.charAt(0).toLowerCase()}${text.slice(1)}` : text;
+}
+
 export function rowsOf(
 	rules: Rule[],
 	h: House,
@@ -66,7 +116,7 @@ export function rowsOf(
 		const trouble: string[] = [];
 		if (alertDeleted(rule))
 			trouble.push('Its alert was deleted. Choose another trigger or delete it');
-		else if (rule.error) trouble.push(`homeCore can’t run it: ${rule.error}`);
+		else if (rule.error) trouble.push(`homeCore can’t run it: ${whyNot(rule.error)}`);
 		if (missing.length)
 			trouble.push(
 				missing.length === 1
@@ -402,7 +452,8 @@ export function repoint<T>(rule: T, from: string, to: string): T {
  * A draft with a removed device's placeholder (`DELETED:<id>`) pointed at
  * `to`, as `POST /automations/repoint` does to the saved rule: once no
  * removed device is left in it, a rule homeCore turned off for one is on
- * again, and its error goes.
+ * again, and its error goes. One that was off before its device was deleted
+ * ("…; it was already off") loses the error and stays off.
  */
 export function replaceRemoved<T extends Pick<Rule, 'enabled' | 'error'>>(
 	rule: T,
@@ -413,8 +464,8 @@ export function replaceRemoved<T extends Pick<Rule, 'enabled' | 'error'>>(
 	if (removedIn(next).length > 0) return next;
 	const offForIt = !next.enabled && /deleted device/.test(next.error ?? '');
 	if (!offForIt) return next;
-	const { error: _gone, ...rest } = next;
-	return { ...rest, enabled: true } as T;
+	const { error: gone, ...rest } = next;
+	return { ...rest, enabled: !DEVICE_DELETED.exec(gone ?? '')?.[2] } as T;
 }
 
 // ---- time, as the list says it ----

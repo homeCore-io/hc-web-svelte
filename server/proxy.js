@@ -13,6 +13,7 @@
  */
 import http from 'node:http';
 import https from 'node:https';
+import { isIP } from 'node:net';
 import { resolveSession, staleCookies } from './session.js';
 
 /** @param {string | undefined} url */
@@ -92,20 +93,73 @@ const HOP = new Set([
 	'cookie'
 ]);
 
+/** The most addresses passed on in `X-Forwarded-For`: the nearest ones. */
+const MAX_FORWARDED = 10;
+
+/**
+ * One address, as text homeCore can read, or nothing. An IPv4 caller on an
+ * IPv6 socket (`::ffff:10.0.0.5`) is its IPv4 address.
+ * @param {string} text
+ */
+function address(text) {
+	const a = text.trim().replace(/^::ffff:(?=\d+\.\d+\.\d+\.\d+$)/i, '');
+	return isIP(a) === 0 ? undefined : a;
+}
+
+/**
+ * The `X-Forwarded-For` to send homeCore: who is asking.
+ *
+ * homeCore allows each caller five sign-ins a minute, and every sign-in
+ * through this server comes from this server's address. Sent nothing more,
+ * everybody in the house shared those five tries, and one person's wrong
+ * passwords locked everyone out. So this server says who it heard from
+ * (`peer`, the connection's own address), and homeCore counts by that once
+ * this server is in its `[auth] trusted_proxies`.
+ *
+ * What the request itself carried is never passed on as it came. Its entries
+ * that are addresses are kept to the left, for a proxy in front of this
+ * server that homeCore also trusts; `peer` always goes last, and homeCore
+ * believes the list from the right only as far as the first address it does
+ * not trust. A browser that sends the header itself is therefore still
+ * counted as the address it connected from. With no address for the
+ * connection, nothing is sent: the request's own list would then end in
+ * whatever the caller chose.
+ * @param {string | string[] | undefined} sent The request's own header.
+ * @param {string | undefined} peer The address the request came from.
+ * @returns {string | undefined}
+ */
+export function forwardedFor(sent, peer) {
+	const own = address(peer ?? '');
+	if (own === undefined) return undefined;
+	const list = [];
+	for (const line of Array.isArray(sent) ? sent : sent === undefined ? [] : [sent]) {
+		for (const entry of line.split(',')) {
+			const a = address(entry);
+			if (a !== undefined) list.push(a);
+		}
+	}
+	list.push(own);
+	return list.slice(-MAX_FORWARDED).join(', ');
+}
+
 /**
  * The headers to send to homeCore.
  * @param {import('node:http').IncomingHttpHeaders} incoming
  * @param {string | undefined} token
  * @param {string} coreHost
+ * @param {string | undefined} [peer] The address the request came from.
  */
-export function forwardHeaders(incoming, token, coreHost) {
+export function forwardHeaders(incoming, token, coreHost, peer) {
 	/** @type {Record<string, string | string[]>} */
 	const out = {};
 	for (const [name, value] of Object.entries(incoming)) {
-		if (value === undefined || HOP.has(name)) continue;
+		// Never as it came: `forwardedFor` writes this one.
+		if (value === undefined || HOP.has(name) || name === 'x-forwarded-for') continue;
 		out[name] = value;
 	}
 	out.host = coreHost;
+	const forwarded = forwardedFor(incoming['x-forwarded-for'], peer);
+	if (forwarded !== undefined) out['x-forwarded-for'] = forwarded;
 	// A caller that brought its own credential (a script, a test) keeps it.
 	if (token !== undefined && out.authorization === undefined) {
 		out.authorization = `Bearer ${token}`;
@@ -164,7 +218,7 @@ export async function proxyRequest(req, res, core) {
 			port: url.port,
 			method: req.method,
 			path: req.url,
-			headers: forwardHeaders(req.headers, session?.token, url.host)
+			headers: forwardHeaders(req.headers, session?.token, url.host, req.socket.remoteAddress)
 		},
 		(reply) => {
 			/** @type {Record<string, string | string[] | number>} */
@@ -223,7 +277,7 @@ export async function proxyUpgrade(req, socket, head, core) {
 		method: 'GET',
 		path: path.pathname + path.search,
 		headers: {
-			...forwardHeaders(req.headers, undefined, url.host),
+			...forwardHeaders(req.headers, undefined, url.host, req.socket.remoteAddress),
 			connection: 'Upgrade',
 			upgrade: req.headers.upgrade ?? 'websocket'
 		}

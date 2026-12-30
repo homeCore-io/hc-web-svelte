@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { forwardHeaders, isCorePath, mayForward, originAllowed } from './proxy.js';
+import { forwardHeaders, forwardedFor, isCorePath, mayForward, originAllowed } from './proxy.js';
 
 describe('what is passed through to homeCore', () => {
 	it('is everything under /api/v1, and nothing else', () => {
@@ -49,6 +49,47 @@ describe('the headers homeCore gets', () => {
 		expect(forwardHeaders({ authorization: 'Bearer mine' }, 'tok', 'c').authorization).toBe(
 			'Bearer mine'
 		);
+	});
+});
+
+describe('who homeCore is told is asking', () => {
+	// homeCore allows each caller five sign-ins a minute. Told nothing, it saw
+	// this server as the only caller, and one person's wrong passwords locked
+	// the whole house out.
+	it('is the address the request came from', () => {
+		expect(forwardedFor(undefined, '192.168.1.23')).toBe('192.168.1.23');
+		expect(forwardedFor(undefined, '::ffff:192.168.1.23')).toBe('192.168.1.23');
+		expect(forwardedFor(undefined, 'fd00::7')).toBe('fd00::7');
+	});
+	it('always ends in that address, whatever the request claimed', () => {
+		// homeCore reads from the right and stops at the first address it does
+		// not trust, so a made-up entry on the left moves nobody's count.
+		expect(forwardedFor('1.2.3.4', '192.168.1.23')).toBe('1.2.3.4, 192.168.1.23');
+		expect(forwardedFor(['1.2.3.4, 5.6.7.8', '9.9.9.9'], '127.0.0.1')).toBe(
+			'1.2.3.4, 5.6.7.8, 9.9.9.9, 127.0.0.1'
+		);
+	});
+	it('drops what is not an address, and keeps only the nearest few', () => {
+		expect(forwardedFor('unknown, <script>, 10.0.0.5\r\nx: y, 10.0.0.6', '10.0.0.1')).toBe(
+			'10.0.0.6, 10.0.0.1'
+		);
+		const long = Array.from({ length: 40 }, (_, i) => `10.0.0.${i}`).join(', ');
+		const got = (forwardedFor(long, '10.0.1.1') ?? '').split(', ');
+		expect(got).toHaveLength(10);
+		expect(got.at(-1)).toBe('10.0.1.1');
+		expect(got.at(-2)).toBe('10.0.0.39');
+	});
+	it("is left out when the connection has no address, never the request's own word", () => {
+		expect(forwardedFor('1.2.3.4', undefined)).toBeUndefined();
+		expect(forwardedFor('1.2.3.4', '')).toBeUndefined();
+		expect(forwardHeaders({ 'x-forwarded-for': '1.2.3.4' }, undefined, 'c')).toEqual({
+			host: 'c'
+		});
+	});
+	it('goes on every request passed through', () => {
+		expect(
+			forwardHeaders({ 'x-forwarded-for': '1.2.3.4' }, undefined, 'c', '192.168.1.23')
+		).toEqual({ host: 'c', 'x-forwarded-for': '1.2.3.4, 192.168.1.23' });
 	});
 });
 

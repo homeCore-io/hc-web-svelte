@@ -17,7 +17,12 @@ import {
 	type EventHouse,
 	type EventRow,
 	plainMessage,
-	tidyLog
+	tidyLog,
+	addLogEntries,
+	isGap,
+	readLogFrame,
+	skippedText,
+	type LogEntry
 } from './system.js';
 
 const text = (w: { t: string }[]) => w.map((x) => x.t).join('');
@@ -418,5 +423,84 @@ describe('memory over the day', () => {
 		expect(historyStep(0, -1)).toBe(365);
 		expect(historyStep(45, 1)).toBe(60);
 		expect(historyStep(45, -1)).toBe(30);
+	});
+});
+
+describe('a frame of the log stream', () => {
+	const now = new Date('2026-12-30T10:00:00.000Z');
+	const line = {
+		timestamp: '2026-12-30T09:59:59.120Z',
+		level: 'INFO',
+		target: 'hc_core::engine',
+		message: 'Rule fired'
+	};
+
+	it('is a log line', () => {
+		expect(readLogFrame(JSON.stringify(line), now)).toEqual(line);
+	});
+	it('is the notice that lines were skipped', () => {
+		expect(readLogFrame('{"type":"lagged","dropped":312}', now)).toEqual({
+			skipped: 312,
+			timestamp: '2026-12-30T10:00:00.000Z'
+		});
+	});
+	it('is a line when only its fields say lagged', () => {
+		const l = { ...line, fields: { type: 'lagged', dropped: 3 } };
+		const got = readLogFrame(JSON.stringify(l), now)!;
+		expect(isGap(got)).toBe(false);
+		expect(got).toEqual(l);
+	});
+	it('is nothing when it is neither', () => {
+		for (const data of [
+			'ping',
+			'null',
+			'[]',
+			'"lagged"',
+			'{"type":"lagged"}',
+			'{"type":"lagged","dropped":0}',
+			'{"type":"lagged","dropped":"many"}',
+			'{"type":"later","message":"x"}',
+			'{"message":"no time, level or module"}'
+		])
+			expect(readLogFrame(data, now), data).toBeNull();
+	});
+});
+
+describe('the log, added to', () => {
+	const line = (message: string): LogEntry => ({
+		timestamp: '2026-12-30T09:59:59Z',
+		level: 'INFO',
+		target: 't',
+		message
+	});
+	const gap = (skipped: number, timestamp = '2026-12-30T10:00:00Z'): LogEntry => ({
+		skipped,
+		timestamp
+	});
+
+	it('keeps the newest rows, the mark in its place', () => {
+		expect(addLogEntries([line('a'), line('b')], [gap(5), line('c')], 3)).toEqual([
+			line('b'),
+			gap(5),
+			line('c')
+		]);
+	});
+	it('makes one mark of marks side by side', () => {
+		const got = addLogEntries([line('a'), gap(5)], [gap(7, '2026-12-30T10:00:02Z'), gap(1)], 10);
+		expect(got).toEqual([line('a'), gap(13)]);
+		expect(addLogEntries(got, [line('b'), gap(2)], 10)).toHaveLength(4);
+	});
+	it('leaves what it was given as it was', () => {
+		const held = [gap(5)];
+		addLogEntries(held, [gap(7)], 10);
+		expect(held).toEqual([gap(5)]);
+	});
+});
+
+describe('a skipped mark', () => {
+	it('says how many, without a dash', () => {
+		expect(skippedText(312)).toBe('312 lines skipped: the page fell behind');
+		expect(skippedText(1)).toBe('One line skipped: the page fell behind');
+		expect(skippedText(12345)).toBe('12,345 lines skipped: the page fell behind');
 	});
 });

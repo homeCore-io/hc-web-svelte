@@ -491,7 +491,7 @@
 			? r.error
 			: wasPlaced(r.data)
 				? null
-				: `${name} ${r.data.version} is installed${r.data.activated ? ' and starting' : ' (it’s turned off, so it isn’t running)'}.`;
+				: `${name} ${r.data.version} is installed${r.data.activated ? ' and starting' : ' (it’s turned off, so it isn’t running)'}.${r.data.warning ? ` ${r.data.warning}` : ''}`;
 		// The banner says it's on its way and the page watches for it.
 		if (r.ok && wasPlaced(r.data)) await findRuntime();
 		if (r.ok && !wasPlaced(r.data) && r.data.activated) expect('running', r.data.version);

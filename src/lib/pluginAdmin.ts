@@ -86,6 +86,8 @@ export interface Installed {
 	reinstall: boolean;
 	activated: boolean;
 	note?: string;
+	/** Something the install left wrong, such as an MQTT profile now in this plugin's instance. */
+	warning?: string | null;
 }
 /** Sent to a plugin runtime instead (202): it installs it on its next check-in. */
 export interface Placed {
@@ -93,6 +95,7 @@ export interface Placed {
 	plugin_id: string;
 	version: string;
 	note?: string;
+	warning?: string | null;
 }
 /** Which copy of a package an install is for (core 0.3.2). */
 export type Copy =

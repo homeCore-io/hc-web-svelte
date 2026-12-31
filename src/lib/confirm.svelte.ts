@@ -4,8 +4,12 @@
  *
  *     if (!(await ask({ title: 'Remove the Kitchen panel?', go: 'Remove', danger: true }))) return;
  */
+import type { IconUrls } from './pluginIcon.js';
+
 export interface Question {
 	title: string;
+	/** A plugin's icon beside the title, when the question is about one. */
+	icon?: IconUrls | null;
 	/** A sentence under the title. */
 	body?: string;
 	/** What is lost, one line each. */

@@ -197,6 +197,10 @@ export interface PluginRecord {
 	package?: string;
 	/** The name the operator gave it ("Z-Wave upstairs"), if any (core 0.3.2). */
 	display_name?: string | null;
+	/** Its package carried an icon, at `/plugins/{id}/icon` (core 0.3.25). */
+	has_icon?: boolean;
+	/** And one for dark themes (core 0.3.25). */
+	has_icon_dark?: boolean;
 }
 
 export interface RegistryPlugin {
@@ -206,6 +210,13 @@ export interface RegistryPlugin {
 	category?: string;
 	/** It runs once per homeCore: no "Add another" (core 0.3.2). */
 	single_instance?: boolean;
+	/** The registry has its icon, at `/plugins/catalog/{id}/icon` (core 0.3.25). */
+	has_icon?: boolean;
+	/** And one for dark themes (core 0.3.25). */
+	has_icon_dark?: boolean;
+	/** The index's own entries for them; the hash changes with the picture. */
+	icon?: { sha256?: string };
+	icon_dark?: { sha256?: string };
 	versions: {
 		version: string;
 		min_core?: string;

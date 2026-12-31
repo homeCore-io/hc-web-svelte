@@ -20,6 +20,8 @@
 	import { clock } from '#lib/clock.svelte.js';
 	import { live } from '#lib/live.svelte.js';
 	import { ask } from '#lib/confirm.svelte.js';
+	import PluginIcon from '#lib/components/plugins/PluginIcon.svelte';
+	import { pluginIconUrls } from '#lib/pluginIcon.js';
 	import { devices } from '#lib/devices.svelte.js';
 	import { alerts } from '#lib/alerts.svelte.js';
 	import SettingsPage from '#lib/components/SettingsPage.svelte';
@@ -454,6 +456,7 @@
 	async function doUpdate() {
 		if (!update) return;
 		const yes = await ask({
+			icon: pluginIconUrls(plugin, reg),
 			title: `Update ${name} to ${update}?`,
 			body: `Downloads it from the registry (${sizeOf(reg!, update) ?? 'signed'}), checks its signature, and restarts ${name}. Its settings stay${mine.length ? `; ${its(mine.length, 'is', 'are')} back within moments` : ''}.`,
 			go: 'Update'
@@ -709,8 +712,13 @@
 	const pressOf = (a: Parameters<typeof buttonOf>[0]) => buttonOf(a).replace('…', '');
 </script>
 
+{#snippet pluginMark()}
+	<PluginIcon icon={pluginIconUrls(plugin, reg)} size={40} />
+{/snippet}
+
 <SettingsPage
 	title={name}
+	mark={pluginIconUrls(plugin, reg) ? pluginMark : undefined}
 	state={tag}
 	facts={factsLine}
 	actions={plugin && health && mayRead && canWrite ? headActions : undefined}

@@ -10,6 +10,7 @@
 
 	let {
 		title,
+		mark,
 		state,
 		facts,
 		actions,
@@ -20,6 +21,8 @@
 		children
 	}: {
 		title: string;
+		/** A picture before the title: a plugin's icon. */
+		mark?: Snippet;
 		state?: { kind: StateKind; word: string };
 		facts?: string;
 		actions?: Snippet;
@@ -34,7 +37,7 @@
 </script>
 
 <div class="settings-page" class:reading={width === 'reading'}>
-	<PageHead {title} {state} {facts} {actions} {tabs} {tab} {ontab} />
+	<PageHead {title} {mark} {state} {facts} {actions} {tabs} {tab} {ontab} />
 	{@render children()}
 </div>
 

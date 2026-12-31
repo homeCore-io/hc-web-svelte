@@ -5,6 +5,7 @@
 -->
 <script lang="ts">
 	import { asking } from '#lib/confirm.svelte.js';
+	import PluginIcon from '#lib/components/plugins/PluginIcon.svelte';
 
 	let dialog = $state<HTMLDialogElement | null>(null);
 	let typed = $state('');
@@ -39,7 +40,14 @@
 				if (ready) asking.answer(true);
 			}}
 		>
-			<h2 id="confirm-title">{q.title}</h2>
+			{#if q.icon}
+				<div class="about">
+					<PluginIcon icon={q.icon} size={40} />
+					<h2 id="confirm-title">{q.title}</h2>
+				</div>
+			{:else}
+				<h2 id="confirm-title">{q.title}</h2>
+			{/if}
 			{#if q.body}<p>{q.body}</p>{/if}
 			{#if q.lost?.length}
 				<ul>
@@ -163,5 +171,13 @@
 		border-color: var(--state-bad);
 		background: var(--state-bad);
 		color: var(--alert-ink);
+	}
+	.about {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+	}
+	.about h2 {
+		min-width: 0;
 	}
 </style>

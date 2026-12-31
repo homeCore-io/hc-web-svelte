@@ -55,6 +55,8 @@
 	import { installsAtOnce, kindName, runtimeNeeds, type Needs } from '#lib/runtimes.js';
 	import Search from '@lucide/svelte/icons/search';
 	import Plug from '@lucide/svelte/icons/plug';
+	import PluginIcon from '#lib/components/plugins/PluginIcon.svelte';
+	import { pluginIconUrls } from '#lib/pluginIcon.js';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import SettingsPage from '#lib/components/SettingsPage.svelte';
 	import PublisherRefused from '#lib/components/plugins/PublisherRefused.svelte';
@@ -406,7 +408,9 @@
 					<li>
 						<button type="button" class="hc-panel tile" onclick={() => pick(p.id)}>
 							<span class="top">
-								<span class="hc-item-icon" aria-hidden="true"><Plug size={16} /></span>
+								<PluginIcon icon={pluginIconUrls(null, p)} size={32}>
+									<span class="hc-item-icon" aria-hidden="true"><Plug size={16} /></span>
+								</PluginIcon>
 								<strong>{p.name}</strong>
 							</span>
 							<span class="hc-small line">{p.description || 'No description in the registry.'}</span
@@ -458,7 +462,9 @@
 									aria-current={chosen?.id === p.id ? 'page' : undefined}
 									onclick={() => pick(p.id)}
 								>
-									<span class="hc-item-icon" aria-hidden="true"><Plug size={16} /></span>
+									<PluginIcon icon={pluginIconUrls(null, p)} size={32}>
+										<span class="hc-item-icon" aria-hidden="true"><Plug size={16} /></span>
+									</PluginIcon>
 									<span class="text">
 										<strong>{p.name}</strong>
 										<span class="hc-small"
@@ -497,6 +503,9 @@
 				{#if chosen}
 					<section class="hc-panel">
 						<div class="hc-panel-head">
+							{#if pluginIconUrls(null, chosen)}
+								<PluginIcon icon={pluginIconUrls(null, chosen)} size={44} />
+							{/if}
 							<div class="who">
 								<h2 class="hc-section-title">{chosen.name}</h2>
 								<p class="hc-small">{chosen.description || 'No description in the registry.'}</p>

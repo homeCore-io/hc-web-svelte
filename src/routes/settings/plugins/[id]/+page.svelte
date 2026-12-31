@@ -1119,7 +1119,8 @@
 										<span class="hc-small"
 											>{cameFrom.gone
 												? 'It gets no updates while its source is off or removed.'
-												: ((reg && reviewLine(reg)) ?? 'Not made or reviewed by homeCore.')}</span
+												: ((reg && reviewLine(reg)) ??
+													'Not reviewed, tested or vouched for by homeCore.')}</span
 										>
 										{#if reg && foreign}
 											<span class="hc-small"

@@ -798,6 +798,29 @@ export function auditWords(a: AuditEntry): { t: string; strong?: boolean }[] {
 			return [who, p(` removed ${String(d.count ?? 'several')} devices`)];
 		case 'area.devices_set':
 			return [who, p(' changed which devices are in'), ...named('the room')];
+		case 'plugin.installed': {
+			// What was installed and where it came from (core 0.3.26): an update
+			// names the version it went to.
+			const version = typeof d.version === 'string' ? d.version : '';
+			const from = typeof d.source_name === 'string' ? ` from ${d.source_name}` : '';
+			return typeof d.replaced === 'string'
+				? [who, p(' updated'), ...named('the plugin'), p(`${version && ` to ${version}`}${from}`)]
+				: [who, p(' installed'), ...named('the plugin'), p(`${version && ` ${version}`}${from}`)];
+		}
+		case 'source.previewed':
+			return [who, p(' looked at'), ...named('the plugin source')];
+		case 'source.added':
+			return [who, p(' added'), ...named('the plugin source')];
+		case 'source.removed':
+			return [who, p(' removed'), ...named('the plugin source')];
+		case 'source.refreshed':
+			return [who, p(' read'), ...named('the plugin source'), p(' again')];
+		case 'source.turned_on':
+			return [who, p(' turned on'), ...named('the plugin source')];
+		case 'source.turned_off':
+			return [who, p(' turned off'), ...named('the plugin source')];
+		case 'source.key_confirmed':
+			return [who, p(' accepted the new signing key of'), ...named('the plugin source')];
 		case 'plugin.config_updated':
 			return [who, p(' changed the settings of'), ...named('the plugin')];
 		case 'plugin.action_run':

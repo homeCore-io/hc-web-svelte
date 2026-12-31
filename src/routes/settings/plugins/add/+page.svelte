@@ -691,10 +691,8 @@
 							{/if}
 							{#if foreign}
 								<div class="risk">
-									<strong>Not made or reviewed by homeCore.</strong>
-									<span class="hc-small"
-										>{reviewLine(chosen)} Install it only if you trust who made it.</span
-									>
+									<strong>{reviewLine(chosen)}</strong>
+									<span class="hc-small">Install it only if you trust who made it.</span>
 								</div>
 								<section class="tell">
 									<h3 class="hc-eyebrow">Where it comes from</h3>

@@ -285,8 +285,8 @@ export function byline(p: Pick<RegistryPlugin, 'source' | 'author'>): string {
 export function reviewLine(p: Pick<RegistryPlugin, 'source'>): string | null {
 	if (isOfficial(p)) return null;
 	return kindOf(p.source?.kind) === 'community'
-		? 'Listed by its author, not reviewed by homeCore.'
-		: `Listed by ${p.source?.name ?? 'another source'}, not reviewed by homeCore.`;
+		? 'Listed by its author, not reviewed, tested or vouched for by homeCore.'
+		: `Listed by ${p.source?.name ?? 'another source'}, not reviewed, tested or vouched for by homeCore.`;
 }
 
 /** "Open source, MIT" or "Closed source". */

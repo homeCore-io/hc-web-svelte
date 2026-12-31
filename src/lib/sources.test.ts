@@ -186,9 +186,11 @@ describe('a Catalog plugin from a source', () => {
 		expect(byline(plugin({ source: official }))).toBe('homeCore');
 		expect(byline(plugin({ source: undefined }))).toBe('homeCore');
 		expect(byline(plugin({ author: '', source: sams }))).toBe('from Sam’s plugins');
-		expect(reviewLine(plugin())).toBe('Listed by its author, not reviewed by homeCore.');
+		expect(reviewLine(plugin())).toBe(
+			'Listed by its author, not reviewed, tested or vouched for by homeCore.'
+		);
 		expect(reviewLine(plugin({ source: sams }))).toBe(
-			'Listed by Sam’s plugins, not reviewed by homeCore.'
+			'Listed by Sam’s plugins, not reviewed, tested or vouched for by homeCore.'
 		);
 		expect(reviewLine(plugin({ source: official }))).toBeNull();
 		expect(reviewLine(plugin({ source: undefined }))).toBeNull();

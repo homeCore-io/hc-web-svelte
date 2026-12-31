@@ -28,6 +28,7 @@ import {
 	storeStatus,
 	troubled,
 	updateFrom,
+	ended,
 	withdrawnLine,
 	withdrawnOf,
 	type CatalogStore,
@@ -73,9 +74,13 @@ const store = (more: Partial<Store> = {}): Store => ({
 
 describe('a store, in words', () => {
 	it('badges every source', () => {
-		expect(storeBadge(official)).toEqual({ word: 'homeCore', kind: 'official' });
-		expect(storeBadge(community)).toEqual({ word: 'Community', kind: 'community' });
-		expect(storeBadge(sams)).toEqual({ word: 'Other store', kind: 'other' });
+		expect(storeBadge(official)).toEqual({ word: 'homeCore', kind: 'official', tone: 'good' });
+		expect(storeBadge(community)).toEqual({
+			word: 'Community',
+			kind: 'community',
+			tone: 'info'
+		});
+		expect(storeBadge(sams)).toEqual({ word: 'Other store', kind: 'other', tone: 'media' });
 		// A kind this app has not heard of is still not homeCore's.
 		expect(storeBadge({ kind: 'partner' }).kind).toBe('other');
 		// An older homeCore names no store: everything is its own.
@@ -94,6 +99,9 @@ describe('a store, in words', () => {
 		);
 		expect(storeLine(store({ declared: true }))).toContain('Written in homecore.toml.');
 		expect(storeLine(store({ added_at: 'soon' }), 'en-US')).toContain('Added by Alex.');
+		expect(storeLine(store({ added_by: 'whitelist' }), 'en-US')).toContain(
+			'Added from a trusted address on Dec 30.'
+		);
 	});
 
 	it('says how a store is doing', () => {
@@ -156,6 +164,13 @@ describe('a store, in words', () => {
 			'A store’s address starts with https://'
 		);
 		expect(addressProblem('sam')).toBe('That is not a store’s address.');
+		// A trial store on homeCore's own machine: homeCore decides, not the app.
+		expect(addressProblem('http://127.0.0.1:18191')).toBeNull();
+		expect(looksLikeAddress('http://127.0.0.1:18191/index.json')).toBe(true);
+		expect(addressProblem('http://127.0.0.1.example.net')).toBe(
+			'A store’s address starts with https://'
+		);
+		expect(addressProblem('http://localhost:18191')).toBe('A store’s address starts with https://');
 	});
 });
 
@@ -180,6 +195,10 @@ describe('a Catalog plugin from a store', () => {
 		expect(sourceLine(plugin({ source: undefined }))).toBe('Closed source');
 		expect(originLine(plugin(), '0.1.0')).toBe('Built from github.com/dana/hc-shelly at v0.1.0');
 		expect(originLine(plugin({ repo: '', store: sams }))).toBe('Listed by Sam’s plugins');
+		// Closed source: released there, and nobody can read what it was built from.
+		expect(originLine(plugin({ source: 'closed' }), '0.1.0')).toBe(
+			'Released at github.com/dana/hc-shelly as v0.1.0'
+		);
 		expect(repoLink(plugin())).toBe('https://github.com/dana/hc-shelly');
 		// Closed source has no source to link to; a repo that is not one is not a link.
 		expect(repoLink(plugin({ source: 'closed' }))).toBeNull();
@@ -249,6 +268,12 @@ describe('a Catalog plugin from a store', () => {
 			'Version 0.1.0 was withdrawn by homeCore community: It bricks dimmers.'
 		);
 		expect(withdrawnLine(plugin({ withdrawn: {} }))).toBe('Withdrawn by homeCore community.');
+	});
+
+	it('ends a remedy like a sentence', () => {
+		expect(ended('Check the address')).toBe('Check the address.');
+		expect(ended('Check the address. ')).toBe('Check the address.');
+		expect(ended(undefined)).toBe('');
 	});
 
 	it('reads the risk homeCore asks to be accepted', () => {
@@ -368,6 +393,15 @@ describe('an installed plugin', () => {
 			'on',
 			'Contain it'
 		]);
+		// Who let it out stands with it for as long as it runs that way.
+		expect(
+			containmentOf({
+				contained: false,
+				status: 'active',
+				uncontained_by: 'user:Alex',
+				uncontained_at: '2026-12-30T10:00:00Z'
+			}).line
+		).toMatch(/other plugins’ files\. Alex turned containment off on \w+ 30\.$/);
 		const stuck = containmentOf({ contained: true, notices: [cannot], status: 'stopped' });
 		expect([stuck.state, stuck.word, stuck.tone]).toEqual(['cannot', 'Not started', 'bad']);
 		expect(stuck.line).toBe(cannot.message);
@@ -418,16 +452,19 @@ describe('an installed plugin', () => {
 		expect(installedFrom({ store: 'community' }, stores)).toEqual({
 			word: 'Community',
 			kind: 'community',
+			tone: 'info',
 			gone: false
 		});
 		expect(installedFrom({ store: 'sam' }, stores)).toEqual({
 			word: 'Other store',
 			kind: 'other',
+			tone: 'off',
 			gone: true
 		});
 		expect(installedFrom({ store: 'removed' }, stores)).toEqual({
 			word: 'Store removed',
 			kind: 'other',
+			tone: 'off',
 			gone: true
 		});
 	});

@@ -192,6 +192,11 @@ export interface PluginRecord {
 	store?: string | null;
 	/** Whether homeCore keeps it to its own folder when it runs (core 0.3.25). */
 	contained?: boolean;
+	/** What its package asks for beyond its own folder (core 0.3.25). */
+	asks?: { listen?: number[]; devices?: string[] } | null;
+	/** Who turned its containment off (`user:alex`) and when, while it is off (core 0.3.25). */
+	uncontained_by?: string;
+	uncontained_at?: string;
 	/** What is in force for the run that last started; null when not contained or not started. */
 	containment?: { files?: boolean; listening?: boolean } | null;
 	/** The same as a person reads it: "homeCore (registry key `prod-1`)". */
@@ -203,6 +208,8 @@ export interface PluginRecord {
 	package?: string;
 	/** The name the operator gave it ("Z-Wave upstairs"), if any (core 0.3.2). */
 	display_name?: string | null;
+	/** The name its package had when installed (core 0.3.25): for one no Catalog lists. */
+	package_name?: string | null;
 	/** Its package carried an icon, at `/plugins/{id}/icon` (core 0.3.25). */
 	has_icon?: boolean;
 	/** And one for dark themes (core 0.3.25). */
@@ -425,7 +432,7 @@ export function nameOf(p: PluginRecord, r?: RegistryPlugin): string {
 	const known = knownPluginName(p.plugin_id);
 	if (known) return known;
 	const copy = packageOf(p) !== p.plugin_id ? copyOf(p.plugin_id) : undefined;
-	const base = knownPluginName(packageOf(p)) ?? r?.name;
+	const base = knownPluginName(packageOf(p)) ?? r?.name ?? (p.package_name || undefined);
 	if (copy && base) return `${base} ${copy[1]}`;
 	return base ?? pluginLabel(p.plugin_id);
 }
@@ -469,9 +476,27 @@ export const named = (registry: RegistryPlugin[]): RegistryPlugin[] =>
 	registry.map((r) => ({ ...r, name: knownPluginName(r.id) ?? r.name }));
 
 /** "4.0 MB" for this machine's artifact, if the registry says. */
-export function sizeOf(r: RegistryPlugin, version: string): string | undefined {
-	const a = r.versions.find((v) => v.version === version)?.artifacts.find((x) => x.os === 'linux');
-	return a ? `${(a.size / 1_048_576).toFixed(1)} MB` : undefined;
+export function sizeOf(
+	r: RegistryPlugin,
+	version: string,
+	platform?: Platform | null
+): string | undefined {
+	const all = r.versions.find((v) => v.version === version)?.artifacts ?? [];
+	// The package this homeCore would install (core 0.3.25 says what it runs
+	// on); before that, the first Linux one.
+	const a =
+		(platform && all.find((x) => x.os === platform.os && x.arch === platform.arch)) ||
+		all.find((x) => x.os === (platform?.os ?? 'linux'));
+	if (!a) return undefined;
+	return a.size < 104_858
+		? `${Math.max(1, Math.round(a.size / 1024))} KB`
+		: `${(a.size / 1_048_576).toFixed(1)} MB`;
+}
+
+/** What homeCore runs on, as the Catalog says it (core 0.3.25). */
+export interface Platform {
+	os: string;
+	arch: string;
 }
 
 // ---- actions ----

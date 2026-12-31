@@ -55,6 +55,8 @@ export const loadRegistry = () =>
 		/** The sources the Catalog reads, and what they offer that is not shown (core 0.3.25). */
 		stores?: import('./stores.js').CatalogStore[];
 		hidden?: import('./stores.js').Hidden[];
+		/** What homeCore runs on: which of a version's packages it installs (core 0.3.25). */
+		platform?: import('./plugins.js').Platform;
 	}>('GET', '/registry/plugins');
 
 export const lifecycle = (id: string, what: 'start' | 'stop' | 'restart') =>

@@ -22,6 +22,7 @@
 		nameOf,
 		packageOf,
 		sizeOf,
+		type Platform,
 		versionOf,
 		type PluginRecord,
 		type RegistryPlugin
@@ -85,6 +86,8 @@
 	import FolderLock from '@lucide/svelte/icons/folder-lock';
 	import Globe from '@lucide/svelte/icons/globe';
 	import Usb from '@lucide/svelte/icons/usb';
+	import EthernetPort from '@lucide/svelte/icons/ethernet-port';
+	import EyeOff from '@lucide/svelte/icons/eye-off';
 	import Check from '@lucide/svelte/icons/check';
 
 	$effect(() => heading.show(null, { href: '/settings/plugins', label: 'Plugins' }));
@@ -98,6 +101,8 @@
 	);
 
 	let registry = $state<RegistryPlugin[] | null>(null);
+	/** What homeCore runs on (core 0.3.25): which package's size to show. */
+	let platform = $state<Platform | null>(null);
 	let runtimes = $state<Runtime[]>([]);
 	let placements = $state<Placement[]>([]);
 	let have = $state<PluginRecord[]>([]);
@@ -156,6 +161,7 @@
 		registry = named(r.data.plugins).sort((a, b) => a.name.localeCompare(b.name));
 		sources = r.data.stores ?? [];
 		notShown = r.data.hidden ?? [];
+		platform = r.data.platform ?? null;
 		if (s.ok) have = s.data;
 	}
 	onMount(read);
@@ -237,6 +243,12 @@
 	// ---- a plugin from another store ----
 	const foreign = $derived(!!chosen && !isOfficial(chosen));
 	const withdrawn = $derived(chosen ? withdrawnLine(chosen, version || undefined) : null);
+	/** The version installed here, when its store has since withdrawn just that version. */
+	const installedWithdrawn = $derived(
+		chosen && installed && !chosen.withdrawn && versionOf(installed)
+			? withdrawnLine(chosen, versionOf(installed)!)
+			: null
+	);
 	/** Let it out of its own folder once installed: off unless the person says so. */
 	let uncontained = $state(false);
 	$effect(() => {
@@ -518,7 +530,7 @@
 							<span class="hc-small line">{p.description || 'No description in the registry.'}</span
 							>
 							<span class="foot">
-								{#if chips.length}<span class="hc-state tag store-{storeBadge(p.store).kind}"
+								{#if chips.length}<span class="hc-state tag {storeBadge(p.store).tone}"
 										>{storeBadge(p.store).word}</span
 									>{/if}
 								{#if p.withdrawn}<span class="hc-state tag bad">Withdrawn</span>{/if}
@@ -576,7 +588,11 @@
 											>{p.description || 'No description in the registry.'}</span
 										>
 										{#if mine}<span class="hc-state good"
-												>{installedText(mine, publishers[p.id]?.publisher)}</span
+												>{installedText(
+													mine,
+													publishers[p.id]?.publisher,
+													sources.find((x) => x.id === mine.store)?.name
+												)}</span
 											>{:else if runtimeKind(p)}<span class="hc-small"
 												>Runs in a {runtimeKind(p)} runtime</span
 											>{/if}
@@ -616,7 +632,7 @@
 								<p class="hc-small">{chosen.description || 'No description in the registry.'}</p>
 								{#if foreign}
 									<p class="from">
-										<span class="hc-state tag store-{storeBadge(chosen.store).kind}"
+										<span class="hc-state tag {storeBadge(chosen.store).tone}"
 											>{storeBadge(chosen.store).word}</span
 										>
 										<span class="hc-small">{byline(chosen)}</span>
@@ -628,6 +644,18 @@
 							>
 						</div>
 						<div class="hc-panel-body card">
+							{#if installedWithdrawn && installedWithdrawn !== withdrawn}
+								<div class="hc-notice bad" role="status">
+									<TriangleAlert size={18} aria-hidden="true" />
+									<span class="hc-notice-text"
+										>{installedWithdrawn}
+										<span class="more"
+											>That is the version installed here. It keeps running until you put another in
+											its place or remove it.</span
+										></span
+									>
+								</div>
+							{/if}
 							{#if withdrawn}
 								<div class="hc-notice bad" role="status">
 									<TriangleAlert size={18} aria-hidden="true" />
@@ -675,6 +703,7 @@
 											<li class={c.tone}>
 												<span class="sign" aria-hidden="true">
 													{#if c.title.startsWith('Can reach')}<Globe size={18} />
+													{:else if c.title.startsWith('Listens on')}<EthernetPort size={18} />
 													{:else if c.tone === 'asks'}<Usb size={18} />
 													{:else if c.title.startsWith('Asks for nothing')}<Check size={18} />
 													{:else}<FolderLock size={18} />{/if}
@@ -709,7 +738,7 @@
 								{#if chosen.category}<dt>Kind</dt>
 									<dd>{chosen.category}</dd>{/if}
 								<dt>Size</dt>
-								<dd>{sizeOf(chosen, version) ?? 'Not said'}</dd>
+								<dd>{sizeOf(chosen, version, platform) ?? 'Not said'}</dd>
 							</dl>
 							<label class="hc-field">
 								<span class="hc-label">Version</span>
@@ -723,8 +752,18 @@
 							</label>
 							{#if need.state === 'here'}
 								<p class="quiet">
-									Downloads it from the homeCore-io releases, checks its signature and checksum, and
-									starts it. It does nothing until you give it its settings.
+									{#if foreign}
+										Downloads it from {chosen.repo
+											? `github.com/${chosen.repo}`
+											: 'where its store says'}, checks it against the list {chosen.store?.name ??
+											'its store'} signed, and starts it{uncontained
+											? ' without containment'
+											: ' kept to its own folder'}. It does nothing until you give it its settings.
+										Updates are never automatic.
+									{:else}
+										Downloads it from the homeCore-io releases, checks its signature and checksum,
+										and starts it. It does nothing until you give it its settings.
+									{/if}
 								</p>
 							{:else}
 								<section class="needs {need.state}" aria-label="What it needs">
@@ -883,19 +922,27 @@
 			</div>
 		{/if}
 		{#if notShown.length || sources.length > 1}
-			<details class="hc-small">
-				<summary
+			<details class="about-stores">
+				<summary class="hc-small"
 					>Plugins from other stores are listed by their authors or the store, and are not reviewed
 					by homeCore{notShown.length ? `. ${notShown.length} not shown` : ''}</summary
 				>
 				{#if notShown.length}
 					<ul class="hidden-list">
 						{#each notShown as h (h.store.id + h.id)}
-							<li>{h.name} from {h.store.name}: {h.reason}.</li>
+							<li>
+								<span class="hc-item-icon" aria-hidden="true"><EyeOff size={16} /></span>
+								<span class="named">
+									<strong>{h.name}</strong>
+									<span class="hc-small">From {h.store.name}. Not shown: {h.reason}.</span>
+								</span>
+							</li>
 						{/each}
 					</ul>
 				{/if}
-				<p><a href={STORES_DOCS} target="_blank" rel="noreferrer">How stores work</a></p>
+				<p class="hc-small">
+					<a href={STORES_DOCS} target="_blank" rel="noreferrer">How stores work</a>
+				</p>
 			</details>
 		{/if}
 	{/if}
@@ -912,18 +959,6 @@
 		display: flex;
 		flex-direction: column;
 		min-width: 0;
-	}
-	.store-official {
-		background: var(--surface-2);
-		color: var(--ink-2);
-	}
-	.store-community {
-		background: color-mix(in srgb, var(--accent) 14%, transparent);
-		color: var(--accent);
-	}
-	.store-other {
-		background: color-mix(in srgb, var(--alert) 14%, transparent);
-		color: var(--alert);
 	}
 	.from {
 		display: flex;
@@ -997,11 +1032,24 @@
 		border-radius: var(--r-m);
 		cursor: pointer;
 	}
+	.about-stores summary {
+		cursor: pointer;
+	}
 	.hidden-list {
-		margin: 0;
-		padding-left: var(--space-5);
-		color: var(--ink-2);
-		font-size: var(--text-note);
+		list-style: none;
+		margin: var(--space-3) 0;
+		padding: 0;
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+		gap: var(--space-3);
+	}
+	.hidden-list li {
+		display: flex;
+		align-items: flex-start;
+		gap: var(--space-3);
+		padding: var(--space-3) var(--space-4);
+		border: 1px dashed var(--line);
+		border-radius: var(--r-l);
 	}
 	.needs {
 		display: flex;

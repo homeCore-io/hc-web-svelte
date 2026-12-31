@@ -400,6 +400,15 @@ describe('copies of a plugin (core 0.3.2)', () => {
 		expect(nameOf(first, zwave)).toBe('Z-Wave');
 	});
 
+	it('keeps the name a package was installed under when no Catalog lists it', () => {
+		const gone = rec({ plugin_id: 'plugin.tidepool', package_name: 'Tidepool Pumps' });
+		expect(nameOf(gone)).toBe('Tidepool Pumps');
+		// The Catalog's name wins while there is one.
+		expect(nameOf(gone, reg('plugin.tidepool', 'Tidepool Pumps 2', ['0.1.0']))).toBe(
+			'Tidepool Pumps 2'
+		);
+	});
+
 	it('offers no registry update to an uploaded package', () => {
 		expect(updateOf({ ...first, publisher: 'local' }, zwave)).toBeUndefined();
 	});

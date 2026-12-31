@@ -133,11 +133,14 @@ const kindOf = (kind: string | undefined): StoreKind =>
 export function storeBadge(store: { kind?: string } | null | undefined): {
 	word: string;
 	kind: StoreKind;
+	/** The chip's color (`hc-state`): green for homeCore's own, blue, purple. */
+	tone: 'good' | 'info' | 'media';
 } {
 	const kind = store ? kindOf(store.kind) : 'official';
 	return {
 		kind,
-		word: kind === 'official' ? 'homeCore' : kind === 'community' ? 'Community' : 'Other store'
+		word: kind === 'official' ? 'homeCore' : kind === 'community' ? 'Community' : 'Other store',
+		tone: kind === 'official' ? 'good' : kind === 'community' ? 'info' : 'media'
 	};
 }
 
@@ -167,7 +170,10 @@ export function storeLine(s: Store, locale?: string): string {
 	const added = s.declared
 		? 'Written in homecore.toml.'
 		: s.added_by
-			? `Added by ${s.added_by}${shortDay(s.added_at, locale) ? ` on ${shortDay(s.added_at, locale)}` : ''}.`
+			? `Added ${
+					// Someone let in by address, with no account: homeCore names no person.
+					s.added_by === 'whitelist' ? 'from a trusted address' : `by ${s.added_by}`
+				}${shortDay(s.added_at, locale) ? ` on ${shortDay(s.added_at, locale)}` : ''}.`
 			: '';
 	const what =
 		kind === 'community'
@@ -212,10 +218,18 @@ export function storeFix(
 export const pluginCount = (n: number | null | undefined) =>
 	n === null || n === undefined ? '' : `${n} ${n === 1 ? 'plugin' : 'plugins'}`;
 
+/**
+ * A store on the machine homeCore runs on, over plain http: only a homeCore
+ * started for a trial takes one, and it says so itself when it doesn't. The
+ * app can't tell which it is talking to, so it lets homeCore answer.
+ */
+const onThisMachine = (t: string) => /^http:\/\/127\.0\.0\.1(:\d+)?(\/\S*)?$/i.test(t.trim());
+
 /** A typed address is worth looking up: it names a host. */
 export function looksLikeAddress(typed: string): boolean {
 	const t = typed.trim();
 	if (!t || /\s/.test(t)) return false;
+	if (onThisMachine(t)) return true;
 	if (/^[a-z][a-z0-9+.-]*:\/\//i.test(t) && !/^https:\/\//i.test(t)) return false;
 	return /^(https:\/\/)?[a-z0-9.-]+\.[a-z]{2,}(:\d+)?(\/.*)?$/i.test(t);
 }
@@ -224,6 +238,7 @@ export function looksLikeAddress(typed: string): boolean {
 export function addressProblem(typed: string): string | null {
 	const t = typed.trim();
 	if (!t) return null;
+	if (onThisMachine(t)) return null;
 	if (/^http:\/\//i.test(t)) return 'A store’s address starts with https://';
 	return looksLikeAddress(t) ? null : 'That is not a store’s address.';
 }
@@ -269,10 +284,17 @@ export function sourceLine(p: Pick<RegistryPlugin, 'source' | 'license'>): strin
 	return p.license ? `Open source, ${p.license}` : 'Open source';
 }
 
-/** Where a version comes from: "Built from github.com/dana/hc-shelly at v0.1.0". */
-export function originLine(p: Pick<RegistryPlugin, 'repo' | 'store'>, version?: string): string {
+/**
+ * Where a version comes from: "Built from github.com/dana/hc-shelly at
+ * v0.1.0". A closed-source one is only released there: nobody can read what
+ * it was built from.
+ */
+export function originLine(
+	p: Pick<RegistryPlugin, 'repo' | 'store'> & { source?: string },
+	version?: string
+): string {
 	if (p.repo)
-		return `Built from github.com/${p.repo}${version ? ` at v${version.replace(/^v/, '')}` : ''}`;
+		return `${p.source === 'closed' ? 'Released at' : 'Built from'} github.com/${p.repo}${version ? ` ${p.source === 'closed' ? 'as' : 'at'} v${version.replace(/^v/, '')}` : ''}`;
 	return `Listed by ${p.store?.name ?? 'its store'}`;
 }
 
@@ -371,6 +393,12 @@ export function withdrawnOf(
 	return { whole: !!p.withdrawn, reason: w.reason?.trim() ?? '', date: w.date?.trim() ?? '' };
 }
 
+/** homeCore's remedies come without their last period; shown, they end like a sentence. */
+export const ended = (text: string | null | undefined): string => {
+	const t = (text ?? '').trim();
+	return !t || /[.!?…]$/.test(t) ? t : `${t}.`;
+};
+
 /** "Withdrawn by its store on 2027-01-03: It bricks dimmers." */
 export function withdrawnLine(
 	p: Pick<RegistryPlugin, 'withdrawn' | 'withdrawn_versions' | 'store'>,
@@ -438,7 +466,19 @@ export function newestOffered(p: Pick<RegistryPlugin, 'versions'>): string | und
 
 // ---- an installed plugin ----
 
-type Running = Pick<PluginRecord, 'contained' | 'containment' | 'notices' | 'store' | 'status'>;
+type Running = Pick<PluginRecord, 'contained' | 'containment' | 'notices' | 'store' | 'status'> &
+	Pick<PluginRecord, 'uncontained_by' | 'uncontained_at'>;
+
+/** "Alex turned containment off on Dec 30." for a plugin let out of its folder; empty when nobody is named. */
+export function letOutBy(
+	p: Pick<PluginRecord, 'uncontained_by' | 'uncontained_at'>,
+	locale?: string
+): string {
+	const who = (p.uncontained_by ?? '').replace(/^user:/, '');
+	if (!who) return '';
+	const day = shortDay(p.uncontained_at, locale);
+	return `${who === 'whitelist' ? 'Someone at a trusted address' : who} turned containment off${day ? ` on ${day}` : ''}.`;
+}
 
 /** homeCore's notice that this computer cannot contain plugins. */
 const cannotContain = (p: Pick<PluginRecord, 'notices'>) =>
@@ -473,7 +513,7 @@ export function containmentOf(p: Running): Containment {
 			state: 'open',
 			word: 'Not contained',
 			tone: 'on',
-			line: 'It can read homeCore’s settings and passwords and other plugins’ files.',
+			line: `It can read homeCore’s settings and passwords and other plugins’ files.${letOutBy(p) ? ` ${letOutBy(p)}` : ''}`,
 			action: 'Contain it'
 		};
 	if (!p.containment)
@@ -518,11 +558,17 @@ export const isWithdrawn = (p: Pick<PluginRecord, 'notices'>) =>
 export function installedFrom(
 	p: Pick<PluginRecord, 'store'>,
 	stores: Pick<CatalogStore, 'id' | 'name' | 'kind' | 'enabled'>[]
-): { word: string; kind: StoreKind; gone: boolean } | null {
+): { word: string; kind: StoreKind; tone: 'info' | 'media' | 'off'; gone: boolean } | null {
 	if (!p.store) return null;
 	const s = stores.find((x) => x.id === p.store);
-	if (!s) return { word: 'Store removed', kind: 'other', gone: true };
-	return { word: storeBadge(s).word, kind: kindOf(s.kind), gone: !s.enabled };
+	if (!s) return { word: 'Store removed', kind: 'other', tone: 'off', gone: true };
+	const badge = storeBadge(s);
+	return {
+		word: badge.word,
+		kind: badge.kind,
+		tone: !s.enabled ? 'off' : badge.tone === 'good' ? 'off' : badge.tone,
+		gone: !s.enabled
+	};
 }
 
 /** The entry a store plugin's update comes from, to send with the install. */

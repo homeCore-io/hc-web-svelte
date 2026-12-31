@@ -8,6 +8,12 @@
 <script lang="ts">
 	import CircleArrowUp from '@lucide/svelte/icons/circle-arrow-up';
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
+	import FolderLock from '@lucide/svelte/icons/folder-lock';
+	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+	import FolderOpen from '@lucide/svelte/icons/folder-open';
+	import Globe from '@lucide/svelte/icons/globe';
+	import Store from '@lucide/svelte/icons/store';
+	import Usb from '@lucide/svelte/icons/usb';
 	import { whileShown } from '#lib/refresh.js';
 	import { timeOf } from '#lib/when.js';
 	import { fieldsOf, tidyLog } from '#lib/system.js';
@@ -24,7 +30,11 @@
 		asksMore,
 		containmentOf,
 		installedFrom,
+		originLine,
+		ended,
+		repoLink,
 		reviewLine,
+		sourceLine,
 		setContained,
 		updateFrom,
 		type CatalogStore
@@ -52,6 +62,7 @@
 		dangerous,
 		latestOf,
 		sizeOf,
+		type Platform,
 		startedAgain,
 		stateOf,
 		incomingVersion,
@@ -123,6 +134,8 @@
 	let failed = $state<string | null>(null);
 	// The registry's plugins; this one's entry is its package's.
 	let registry = $state<RegistryPlugin[]>([]);
+	/** What homeCore runs on (core 0.3.25): which package's size to show. */
+	let platform = $state<Platform | null>(null);
 	// The stores the Catalog reads (core 0.3.25), to say where this one came from.
 	let sources = $state<CatalogStore[]>([]);
 	const reg = $derived(plugin ? registryOf(plugin, registry) : registry.find((p) => p.id === id));
@@ -216,6 +229,7 @@
 			if (!r.ok) return;
 			registry = r.data.plugins;
 			sources = r.data.stores ?? [];
+			platform = r.data.platform ?? null;
 		});
 		void findRuntime();
 		void findPublisher();
@@ -285,7 +299,7 @@
 	const health = $derived(plugin ? stateOf(plugin, clock.now) : null);
 	const update = $derived(plugin ? updateOf(plugin, reg, core.version) : undefined);
 	const size = $derived(
-		plugin && reg && versionOf(plugin) ? sizeOf(reg, versionOf(plugin)!) : undefined
+		plugin && reg && versionOf(plugin) ? sizeOf(reg, versionOf(plugin)!, platform) : undefined
 	);
 	const actions = $derived(
 		plugin?.capabilities?.actions?.filter(
@@ -474,8 +488,8 @@
 			icon: pluginIconUrls(plugin, reg),
 			title: `Update ${name} to ${update}?`,
 			body: foreign
-				? `Downloads it from ${reg?.store?.name ?? 'its store'} and restarts ${name}. ${reviewLine(reg!) ?? ''} Its settings stay.`
-				: `Downloads it from the registry (${sizeOf(reg!, update) ?? 'signed'}), checks its signature, and restarts ${name}. Its settings stay${mine.length ? `; ${its(mine.length, 'is', 'are')} back within moments` : ''}.`,
+				? `Downloads it from ${reg?.repo ? `github.com/${reg.repo}` : 'where its store says'}, checks it against the list ${reg?.store?.name ?? 'its store'} signed, and restarts ${name}. ${reviewLine(reg!) ?? ''} Its settings stay.`
+				: `Downloads it from the registry (${sizeOf(reg!, update, platform) ?? 'signed'}), checks its signature, and restarts ${name}. Its settings stay${mine.length ? `; ${its(mine.length, 'is', 'are')} back within moments` : ''}.`,
 			// An update that asks for more says so, and needs this yes.
 			lost: asksNow.length ? [`This version asks for more: ${asksNow.join(', ')}.`] : [],
 			go: 'Update'
@@ -1020,29 +1034,6 @@
 						<dd><code>{packageOf(plugin)}</code></dd>
 						{#if publisher}<dt>Publisher</dt>
 							<dd>{publisherOf(publisher)}</dd>{/if}
-						{#if cameFrom}<dt>Store</dt>
-							<dd>
-								{sources.find((s) => s.id === plugin?.store)?.name ?? cameFrom.word}
-								<span class="hc-state tag off">{cameFrom.word}</span>
-								<span class="hc-small"
-									>{cameFrom.gone
-										? 'It gets no updates while its store is off or removed.'
-										: 'Not made or reviewed by homeCore.'}</span
-								>
-							</dd>{/if}
-						{#if contain}<dt>Containment</dt>
-							<dd>
-								<span class={`hc-state tag ${contain.tone}`}>{contain.word}</span>
-								<span class="hc-small">{contain.line}</span>
-								{#if canWrite}
-									<button
-										type="button"
-										class="hc-btn small"
-										disabled={busy}
-										onclick={toggleContained}>{contain.action}</button
-									>
-								{/if}
-							</dd>{/if}
 						{#if size}<dt>Size</dt>
 							<dd>{size}</dd>{/if}
 						<dt>Id</dt>
@@ -1092,6 +1083,92 @@
 						</p>
 					</div>
 				</section>
+
+				{#if cameFrom || contain}
+					{@const asked = [
+						...(plugin.asks?.listen ?? []).map((port) => `port ${port}`),
+						...(plugin.asks?.devices ?? [])
+					]}
+					<section class="hc-panel" aria-label="Where it comes from and what it can reach">
+						<div class="hc-panel-head">
+							<h2 class="hc-eyebrow">{cameFrom ? 'Where it comes from' : 'What it can reach'}</h2>
+						</div>
+						<ul class="origin">
+							{#if cameFrom}
+								<li>
+									<span class="sign" aria-hidden="true"><Store size={18} /></span>
+									<span class="what">
+										<span class="line"
+											><strong
+												>{sources.find((s) => s.id === plugin?.store)?.name ?? 'A store'}</strong
+											>
+											<span class={`hc-state tag ${cameFrom.tone}`}>{cameFrom.word}</span></span
+										>
+										<span class="hc-small"
+											>{cameFrom.gone
+												? 'It gets no updates while its store is off or removed.'
+												: ((reg && reviewLine(reg)) ?? 'Not made or reviewed by homeCore.')}</span
+										>
+										{#if reg && foreign}
+											<span class="hc-small"
+												>{#if repoLink(reg)}<a href={repoLink(reg)} target="_blank" rel="noreferrer"
+														>{originLine(reg)}</a
+													>{:else}{originLine(reg)}{/if}. {sourceLine(reg)}. Updates must come from
+												the same place.</span
+											>
+										{/if}
+									</span>
+								</li>
+							{/if}
+							{#if contain}
+								<li class={contain.state}>
+									<span class="sign" aria-hidden="true"
+										>{#if contain.state === 'open' || contain.state === 'cannot'}<FolderOpen
+												size={18}
+											/>{:else}<FolderLock size={18} />{/if}</span
+									>
+									<span class="what">
+										<span class="line"
+											><strong>{contain.word}</strong>
+											{#if canWrite}
+												<button
+													type="button"
+													class="hc-btn small"
+													disabled={busy}
+													onclick={toggleContained}>{contain.action}</button
+												>
+											{/if}</span
+										>
+										<span class="hc-small">{contain.line}</span>
+									</span>
+								</li>
+								{#if asked.length}
+									<li class="asks">
+										<span class="sign" aria-hidden="true"><Usb size={18} /></span>
+										<span class="what">
+											<strong>Its package asks for {asked.join(', ')}</strong>
+											<span class="hc-small"
+												>Beyond its own folder, that is all it may open while contained.</span
+											>
+										</span>
+									</li>
+								{/if}
+								{#if plugin.store}
+									<li class="open">
+										<span class="sign" aria-hidden="true"><Globe size={18} /></span>
+										<span class="what">
+											<strong>Can reach your network and the internet</strong>
+											<span class="hc-small"
+												>Every plugin that talks to devices can. homeCore cannot limit where it
+												connects.</span
+											>
+										</span>
+									</li>
+								{/if}
+							{/if}
+						</ul>
+					</section>
+				{/if}
 
 				{#if remedied || facts.length || copies.length}
 					<section class="hc-panel">
@@ -1284,10 +1361,18 @@
 				</div>
 			{/if}
 			{#each noticesOf(plugin).filter((n) => !(contain?.state === 'cannot' && n.code === 'cannot_contain')) as n (n.code)}
-				<div class="hc-notice" class:bad={n.level === 'error'}>
+				<div class="hc-notice" class:bad={n.level === 'error' || n.code === 'withdrawn'}>
+					{#if n.code === 'withdrawn'}<TriangleAlert size={18} />{/if}
 					<span class="hc-notice-text"
-						>{n.message}{#if n.remedy}{' '}<span class="more">{n.remedy}</span>{/if}</span
+						>{n.message}{#if n.remedy}{' '}<span class="more">{ended(n.remedy)}</span>{/if}</span
 					>
+					{#if n.code === 'withdrawn' && canWrite}
+						<a
+							class="hc-btn"
+							href={`/settings/plugins/add?id=${encodeURIComponent(reg?.id ?? plugin.package ?? id)}`}
+							>See it in the Catalog</a
+						>
+					{/if}
 				</div>
 			{/each}
 
@@ -1419,6 +1504,56 @@
 	}
 	.stack p {
 		margin: 0;
+	}
+	.origin {
+		list-style: none;
+		margin: 0;
+		padding: var(--space-4);
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-3);
+	}
+	.origin li {
+		display: flex;
+		align-items: flex-start;
+		gap: var(--space-3);
+	}
+	.origin .sign {
+		flex: none;
+		width: 34px;
+		height: 34px;
+		display: grid;
+		place-items: center;
+		border-radius: var(--r-m);
+		background: var(--surface-2);
+		color: var(--ink-2);
+	}
+	.origin .contained .sign {
+		background: var(--state-good-bg);
+		color: var(--state-good-ink);
+	}
+	.origin .open .sign,
+	.origin .asks .sign {
+		background: var(--lit-bg);
+		color: var(--lit-ink);
+	}
+	.origin .cannot .sign {
+		background: var(--state-bad-bg);
+		color: var(--state-bad-ink);
+	}
+	.origin .what {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		min-width: 0;
+		flex: 1;
+	}
+	.origin .line {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-2);
 	}
 	.cols {
 		display: grid;

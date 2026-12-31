@@ -443,17 +443,18 @@
 									</span>
 									<span class="state">
 										<span class={`hc-state ${kindOf(r)}`}>{r.state.word}</span>
-										{#if installedFrom(r.record, sources)}<span class="hc-state off"
-												>{installedFrom(r.record, sources)?.word}</span
-											>{/if}
-										{#if containmentMark(r.record)}<span
-												class={`hc-state ${containmentMark(r.record)?.tone}`}
-												>{containmentMark(r.record)?.word}</span
-											>{/if}
-										{#if isWithdrawn(r.record)}<span class="hc-state bad">Withdrawn</span>{/if}
 										{#if r.state.detail}<span class="hc-small">{r.state.detail}</span>{/if}
 									</span>
 								</span>
+								{#if installedFrom(r.record, sources) || containmentMark(r.record) || isWithdrawn(r.record)}
+									{@const from = installedFrom(r.record, sources)}
+									{@const kept = containmentMark(r.record)}
+									<span class="tags">
+										{#if from}<span class={`hc-state tag ${from.tone}`}>{from.word}</span>{/if}
+										{#if kept}<span class={`hc-state tag ${kept.tone}`}>{kept.word}</span>{/if}
+										{#if isWithdrawn(r.record)}<span class="hc-state tag bad">Withdrawn</span>{/if}
+									</span>
+								{/if}
 								<span class="hc-small what" class:bad={!!r.notice}
 									>{r.notice ? r.notice.message : r.what || holds[r.id] || 'No devices yet'}</span
 								>
@@ -664,6 +665,11 @@
 	.name {
 		font-weight: 600;
 		overflow-wrap: anywhere;
+	}
+	.tags {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
 	}
 	.ver {
 		font-family: var(--font-num);

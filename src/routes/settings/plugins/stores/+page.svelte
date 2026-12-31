@@ -11,13 +11,18 @@
 	import { heading } from '#lib/heading.svelte.js';
 	import { ask } from '#lib/confirm.svelte.js';
 	import SettingsPage from '#lib/components/SettingsPage.svelte';
-	import { loadStatus } from '#lib/pluginAdmin.js';
-	import type { PluginRecord } from '#lib/plugins.js';
+	import { loadRegistry, loadStatus } from '#lib/pluginAdmin.js';
+	import type { PluginRecord, RegistryPlugin } from '#lib/plugins.js';
+	import { agoOf } from '#lib/when.js';
+	import { clock } from '#lib/clock.svelte.js';
 	import {
 		STORES_DOCS,
 		addStore,
 		addressProblem,
+		ended,
 		confirmStoreKey,
+		contactLink,
+		isOfficial,
 		hostOf,
 		loadStores,
 		looksLikeAddress,
@@ -30,6 +35,7 @@
 		storeFix,
 		storeLine,
 		storeStatus,
+		type Hidden,
 		type Preview,
 		type Store,
 		type Suggested
@@ -56,6 +62,17 @@
 		failed = null;
 		stores = r.data.stores;
 		suggested = r.data.suggested ?? [];
+		// What the Catalog shows of each store: asked for after the stores
+		// themselves, so a slow store never holds this page up.
+		void loadRegistry().then((c) => {
+			if (!c.ok) return;
+			listed = c.data.plugins;
+			notShown = c.data.hidden ?? [];
+			// Reading the Catalog reads every store: one not read since homeCore
+			// started has been by now, so say how it went.
+			if ((stores ?? []).some((x) => x.status === 'not_read'))
+				void loadStores().then((again) => again.ok && (stores = again.data.stores));
+		});
 	}
 	onMount(read);
 
@@ -65,9 +82,23 @@
 	}
 	const installedFrom = (id: string) => have.filter((p) => p.store === id);
 
+	/** The Catalog as it is now; null until it is read. */
+	let listed = $state<RegistryPlugin[] | null>(null);
+	let notShown = $state<Hidden[]>([]);
+	/** How many of a store's plugins the Catalog shows; null while that isn't known. */
+	const shownOf = (s: Store): number | null =>
+		listed === null
+			? null
+			: s.kind === 'official'
+				? listed.filter((p) => isOfficial(p)).length
+				: listed.filter((p) => p.store?.id === s.id).length;
+	const hiddenOf = (s: Store) => notShown.filter((h) => h.store?.id === s.id).length;
 	const offered = $derived(
-		(stores ?? []).reduce((n, s) => n + (s.enabled && s.plugins ? s.plugins : 0), 0)
+		listed === null
+			? (stores ?? []).reduce((n, s) => n + (s.enabled && s.plugins ? s.plugins : 0), 0)
+			: listed.filter((p) => !isOfficial(p)).length
 	);
+	const hiddenAll = $derived(notShown.length);
 	const others = $derived((stores ?? []).filter((s) => s.kind !== 'official'));
 	const wrong = $derived(others.filter((s) => s.status === 'problem' || s.status === 'stale'));
 	const fromOthers = $derived(have.filter((p) => !!p.store).length);
@@ -226,19 +257,40 @@
 				<div class="hc-stat">
 					<span class="hc-eyebrow">Stores</span>
 					<span class="hc-stat-value">{stores.length}</span>
+					<span class="hc-small"
+						>{others.length
+							? `homeCore’s own and ${others.length === 1 ? 'one other' : `${others.length} others`}`
+							: 'Only homeCore’s own'}</span
+					>
 				</div>
 				<div class="hc-stat">
 					<span class="hc-eyebrow">From other stores</span>
 					<span class="hc-stat-value">{offered}</span>
-					<span class="hc-small">on offer in the Catalog</span>
+					<span class="hc-small"
+						>{offered === 1 ? 'plugin' : 'plugins'} in the Catalog{hiddenAll
+							? `, ${hiddenAll} not shown`
+							: ''}</span
+					>
 				</div>
 				<div class="hc-stat">
 					<span class="hc-eyebrow">Installed from them</span>
 					<span class="hc-stat-value">{fromOthers}</span>
+					<span class="hc-small"
+						>{fromOthers
+							? 'Updated only when you say'
+							: 'Nothing from another store runs here'}</span
+					>
 				</div>
-				<div class="hc-stat" class:alert={wrong.length > 0}>
+				<div class="hc-stat" class:bad={wrong.length > 0}>
 					<span class="hc-eyebrow">Need a look</span>
 					<span class="hc-stat-value">{wrong.length}</span>
+					<span class="hc-small"
+						>{wrong.length
+							? wrong.map((s) => s.name).join(', ')
+							: others.length
+								? 'Every store reads as it should'
+								: 'Nothing to check'}</span
+					>
 				</div>
 			</div>
 
@@ -285,9 +337,13 @@
 							<div class="who">
 								<strong>{seen.name}</strong>
 								<span class="hc-small"
-									>{pluginCount(seen.plugins)}{seen.contact ? ` · run by ${seen.contact}` : ''} · {hostOf(
+									>{pluginCount(seen.plugins)} · {hostOf(
 										seen.url
-									)}</span
+									)}{#if seen.contact}{' · '}{#if contactLink(seen.contact)}<a
+												href={contactLink(seen.contact)}
+												target="_blank"
+												rel="noreferrer">Who runs it</a
+											>{:else}run by {seen.contact}{/if}{/if}</span
 								>
 								{#if seen.description}<span class="hc-small">{seen.description}</span>{/if}
 								{#if seen.rules}<a
@@ -338,7 +394,7 @@
 							<div class="who">
 								<span class="name"
 									><strong>{s.name}</strong>
-									<span class="hc-state tag store-{badge.kind}">{badge.word}</span></span
+									<span class="hc-state tag {badge.tone}">{badge.word}</span></span
 								>
 								<span class="hc-small">{storeLine(s)}</span>
 								{#if s.description && badge.kind !== 'official'}<span class="hc-small"
@@ -349,9 +405,12 @@
 								{#if badge.kind !== 'official'}
 									<span class="hc-state tag {status.tone}">{status.word}</span>
 								{/if}
-								{#if pluginCount(s.plugins)}<span class="hc-num">{pluginCount(s.plugins)}</span
+								{#if pluginCount(s.plugins ?? shownOf(s))}<span class="hc-num"
+										>{pluginCount(s.plugins ?? shownOf(s))}</span
 									>{/if}
-								{#if mine.length}<span class="hc-small">{mine.length} installed</span>{/if}
+								{#if hiddenOf(s)}<span class="hc-small">{hiddenOf(s)} not shown in the Catalog</span
+									>{/if}
+								{#if mine.length}<span class="hc-small">{mine.length} installed here</span>{/if}
 							</div>
 						</div>
 
@@ -361,17 +420,34 @@
 								<dd>{hostOf(s.url)}</dd>
 								<dt>Signing key</dt>
 								<dd><code class="hc-num">{s.fingerprint_short}</code></dd>
-								{#if s.rules}<dt>Rules</dt>
-									<dd><a href={s.rules} target="_blank" rel="noreferrer">Read them</a></dd>{/if}
+								{#if s.checked_at}<dt>Last read</dt>
+									<dd>
+										{agoOf(s.checked_at, clock.now)}{s.accepted_at && s.accepted_at !== s.checked_at
+											? `; its list was last taken ${agoOf(s.accepted_at, clock.now)}`
+											: ''}
+									</dd>{/if}
+								{#if s.rules || contactLink(s.contact)}<dt>From the store</dt>
+									<dd class="links">
+										{#if s.rules}<a href={s.rules} target="_blank" rel="noreferrer">Its rules</a
+											>{/if}
+										{#if contactLink(s.contact)}<a
+												href={contactLink(s.contact)}
+												target="_blank"
+												rel="noreferrer">Who runs it</a
+											>{/if}
+									</dd>{/if}
 							</dl>
 							{#if s.problem && s.enabled}
-								<div class="hc-notice" class:bad={s.status === 'problem'} role="status">
+								<div
+									class="hc-notice"
+									class:bad={s.status === 'problem'}
+									class:lit={s.status === 'stale'}
+									role="status"
+								>
+									<TriangleAlert size={18} aria-hidden="true" />
 									<span class="hc-notice-text"
 										>{s.problem.message}
-										<span class="more">{s.problem.remedy}</span>
-										{#if fix === 'key' && s.new_key}<span class="more"
-												>New key: <code class="hc-num">{s.new_key.fingerprint_short}</code></span
-											>{/if}</span
+										<span class="more">{ended(s.problem.remedy)}</span></span
 									>
 									{#if fix === 'key'}
 										<button
@@ -477,7 +553,7 @@
 		color: var(--ink-2);
 		font-size: var(--text-note);
 	}
-	.hc-stat.alert .hc-stat-value {
+	.hc-stat.bad .hc-stat-value {
 		color: var(--alert);
 	}
 	.stores {
@@ -547,23 +623,20 @@
 		color: var(--accent-ink, var(--surface));
 	}
 	.mark.community {
-		background: color-mix(in srgb, var(--accent) 18%, var(--surface-2));
-		color: var(--accent);
+		background: var(--state-info-bg);
+		color: var(--state-info-ink);
 	}
 	.mark.other {
-		background: color-mix(in srgb, var(--alert) 16%, var(--surface-2));
-		color: var(--alert);
-	}
-	.store-community {
-		background: color-mix(in srgb, var(--accent) 14%, transparent);
-		color: var(--accent);
-	}
-	.store-other {
-		background: color-mix(in srgb, var(--alert) 14%, transparent);
-		color: var(--alert);
+		background: var(--state-media-bg);
+		color: var(--state-media-ink);
 	}
 	.facts {
 		margin: 0;
+	}
+	.links {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-4);
 	}
 	.row,
 	.ask {
@@ -599,8 +672,10 @@
 		}
 		.count {
 			flex-direction: row;
+			flex-wrap: wrap;
 			align-items: center;
 			width: 100%;
+			white-space: normal;
 		}
 	}
 </style>

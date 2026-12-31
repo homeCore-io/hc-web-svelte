@@ -1385,7 +1385,9 @@
 				<div class="hc-notice" class:bad={n.level === 'error' || n.code === 'withdrawn'}>
 					{#if n.code === 'withdrawn'}<TriangleAlert size={18} />{/if}
 					<span class="hc-notice-text"
-						>{n.message}{#if n.remedy}{' '}<span class="more">{ended(n.remedy)}</span>{/if}</span
+						>{n.remedy ? ended(n.message) : n.message}{#if n.remedy}{' '}<span class="more"
+								>{ended(n.remedy)}</span
+							>{/if}</span
 					>
 					{#if n.code === 'withdrawn' && canWrite}
 						<a

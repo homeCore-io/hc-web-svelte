@@ -529,6 +529,41 @@ describe('a source’s plugin on a plugin runtime', () => {
 		expect(runsLine(two, 'rt-2', kind).on).toBe('Node in the shed');
 	});
 
+	it('promises no containment from a runtime too old to give it', () => {
+		const one = {
+			state: 'ready',
+			kind: 'node',
+			on: [{ runtime_id: 'rt-1', name: 'Node upstairs' }]
+		};
+		const old = runsLine(one, undefined, kind, () => true);
+		expect(old.on).toBeUndefined();
+		expect(old.waitsFor).toBe('Node upstairs');
+		expect(old.line).toBe(
+			'It would run on Node upstairs, a Node.js runtime, which is too old to keep a plugin to its own folder. Nothing is installed until Node upstairs is updated.'
+		);
+		expect(old.line).not.toContain('kept to its own folder there');
+		const two = {
+			state: 'ready',
+			kind: 'node',
+			on: [
+				{ runtime_id: 'rt-1', name: 'Node upstairs' },
+				{ runtime_id: 'rt-2', name: 'Node in the shed' }
+			]
+		};
+		// Every one too old, none chosen.
+		expect(runsLine(two, undefined, kind, () => true).waitsFor).toBe(
+			'one of your Node.js runtimes'
+		);
+		// One new enough: that one is what it runs on.
+		const mixed = runsLine(two, 'rt-2', kind, (r) => r.runtime_id === 'rt-1');
+		expect(mixed.on).toBe('Node in the shed');
+		expect(mixed.waitsFor).toBeUndefined();
+		// And what it can do says it waits, not that it is kept.
+		const can = canDo({}, true, undefined, 'Node upstairs');
+		expect(can[0]!.title).toBe('Not installed until Node upstairs is updated');
+		expect(can.map((c) => c.title).join(' ')).not.toContain('Kept to its own folder on');
+	});
+
 	it('says before the install that a runtime is too old for a source’s plugin', () => {
 		expect(tooOldForSources({ host_version: '0.2.12' })).toBe(true);
 		expect(tooOldForSources({ host_version: '0.2.13' })).toBe(false);

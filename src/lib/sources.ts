@@ -344,25 +344,33 @@ export interface Can {
  * What a plugin from another source can do, as the install screen lists it.
  * The network line is always there: homeCore cannot limit where it connects.
  */
-export function canDo(asks: Asks, contained = true, on?: string): Can[] {
+export function canDo(asks: Asks, contained = true, on?: string, waitsFor?: string): Can[] {
 	const ports = asks.listen ?? [];
 	const devices = asks.devices ?? [];
 	const out: Can[] = [
-		contained
+		waitsFor
 			? {
-					title: on ? `Kept to its own folder on ${on}` : 'Kept to its own folder',
-					detail: on
-						? 'That runtime runs it. It cannot read the runtime’s key to homeCore or the other plugins there.'
-						: 'It cannot read homeCore’s settings, your passwords, or other plugins.',
-					tone: 'safe'
+					// Nothing keeps it to a folder there yet, so nothing says it is kept.
+					title: `Not installed until ${waitsFor} is updated`,
+					detail:
+						'An updated runtime keeps it to its own folder: it cannot read the runtime’s key to homeCore or the other plugins there.',
+					tone: 'asks'
 				}
-			: {
-					title: on ? `Not kept to its own folder on ${on}` : 'Not kept to its own folder',
-					detail: on
-						? 'It can read everything that runtime can, its key to homeCore and the other plugins there included.'
-						: 'It can read homeCore’s settings and passwords and every plugin’s files.',
-					tone: 'open'
-				},
+			: contained
+				? {
+						title: on ? `Kept to its own folder on ${on}` : 'Kept to its own folder',
+						detail: on
+							? 'That runtime runs it. It cannot read the runtime’s key to homeCore or the other plugins there.'
+							: 'It cannot read homeCore’s settings, your passwords, or other plugins.',
+						tone: 'safe'
+					}
+				: {
+						title: on ? `Not kept to its own folder on ${on}` : 'Not kept to its own folder',
+						detail: on
+							? 'It can read everything that runtime can, its key to homeCore and the other plugins there included.'
+							: 'It can read homeCore’s settings and passwords and every plugin’s files.',
+						tone: 'open'
+					},
 		{
 			title: 'Can reach your network and the internet',
 			detail: 'Every plugin that talks to devices can. homeCore cannot limit where it connects.',
@@ -647,8 +655,10 @@ export function containmentMark(p: Running): { word: string; tone: 'bad' | 'on' 
 export function runsLine(
 	need: { state: string; kind?: string; on?: { runtime_id: string; name: string }[] },
 	chosen: string | undefined,
-	kind: (k: string) => string
-): { on?: string; line: string } {
+	kind: (k: string) => string,
+	/** Whether a runtime is too old to be given this plugin: it keeps nothing to a folder. */
+	old: (r: { runtime_id: string; name: string }) => boolean = () => false
+): { on?: string; line: string; waitsFor?: string } {
 	if (need.state === 'here')
 		return { line: 'It runs on homeCore’s own computer, kept to its own folder.' };
 	const word = kind(need.kind ?? '');
@@ -656,6 +666,16 @@ export function runsLine(
 		return { line: `It runs on a ${word} runtime, kept to its own folder there.` };
 	const rt =
 		need.on.find((r) => r.runtime_id === chosen) ?? (need.on.length === 1 ? need.on[0] : undefined);
+	if (rt ? old(rt) : need.on.every(old)) {
+		// No promise of containment from a runtime that cannot keep it.
+		const which = rt ? rt.name : `one of your ${word} runtimes`;
+		return {
+			waitsFor: which,
+			line: rt
+				? `It would run on ${rt.name}, a ${word} runtime, which is too old to keep a plugin to its own folder. Nothing is installed until ${rt.name} is updated.`
+				: `It would run on one of your ${word} runtimes, and each is too old to keep a plugin to its own folder. Nothing is installed until one is updated.`
+		};
+	}
 	if (!rt)
 		return {
 			line: `It runs on one of your ${word} runtimes, which you choose, kept to its own folder there.`

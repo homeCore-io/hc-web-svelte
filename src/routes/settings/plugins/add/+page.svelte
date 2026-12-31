@@ -72,6 +72,7 @@
 		contactLink,
 		fromSource,
 		runsLine,
+		ended,
 		tooOldForSources,
 		tooOldLine,
 		isOfficial,
@@ -281,9 +282,15 @@
 	let runOn = $state('');
 	// Where it will run: homeCore itself, or a plugin runtime, which then
 	// is what keeps it to its own folder.
-	const where = $derived(runsLine(need, runOn || undefined, kindName));
+	const where = $derived(
+		runsLine(need, runOn || undefined, kindName, (r) =>
+			tooOld.some((o) => o.runtime_id === r.runtime_id)
+		)
+	);
 	const can = $derived(
-		chosen && foreign ? canDo(asksOf(chosen, version || undefined), !uncontained, where.on) : []
+		chosen && foreign
+			? canDo(asksOf(chosen, version || undefined), !uncontained, where.on, where.waitsFor)
+			: []
 	);
 	$effect(() => {
 		void chosen;
@@ -738,6 +745,9 @@
 												<span class="sign" aria-hidden="true">
 													{#if c.title.startsWith('Can reach')}<Globe size={18} />
 													{:else if c.title.startsWith('Listens on')}<EthernetPort size={18} />
+													{:else if c.title.startsWith('Not installed until')}<TriangleAlert
+															size={18}
+														/>
 													{:else if c.tone === 'asks'}<Usb size={18} />
 													{:else if c.title.startsWith('Asks for nothing')}<Check size={18} />
 													{:else}<FolderLock size={18} />{/if}
@@ -978,8 +988,8 @@
 								{#if exiting}
 									<p class="note bad" role="alert">
 										{placed.name} was installed on {placed.on} and does not stay running.
-										{exiting.message}
-										{exiting.remedy ?? ''}
+										{ended(exiting.message)}
+										{ended(exiting.remedy)}
 									</p>
 								{/if}
 							{/if}

@@ -359,6 +359,13 @@ export type Tone = 'good' | 'quiet' | 'bad';
 /** Running as the Plugins list says it: turned on and active. */
 export const isRunning = (p: PluginRecord) => p.enabled && p.status === 'active';
 
+/**
+ * What its runtime says of a placed plugin that exits as often as it is
+ * started, with its last output: the `crash_loop` notice (core 0.3.26).
+ */
+export const keepsExiting = (p: Pick<PluginRecord, 'notices'>) =>
+	(p.notices ?? []).find((n) => n.code === 'crash_loop');
+
 /** Its state in words: "Running since 15:07", "Offline — last heard 3 h ago". */
 export function stateOf(
 	p: PluginRecord,
@@ -380,11 +387,18 @@ export function stateOf(
 		const ms = now - at.getTime();
 		return ms < 86_400_000 ? `since ${timeOf(at)}` : `for ${ago(ms)}`;
 	};
+	// On a plugin runtime, which says it exits as often as it is started
+	// (core 0.3.26 says so on the plugin too).
+	if (keepsExiting(p))
+		return { word: 'Keeps exiting', detail: 'each time its runtime starts it', tone: 'bad' };
 	switch (p.status) {
 		case 'active':
 			return { word: 'Running', detail: since(p.uptime_started), tone: 'good' };
 		case 'starting':
-			return { word: 'Starting', detail: '', tone: 'quiet' };
+			// Placed on a runtime and not heard from yet: the runtime starts it.
+			return p.runtime?.name
+				? { word: 'Not started yet', detail: `waiting for ${p.runtime.name}`, tone: 'quiet' }
+				: { word: 'Starting', detail: '', tone: 'quiet' };
 		case 'stopped':
 			return { word: 'Stopped', detail: '', tone: 'quiet' };
 		case 'offline':

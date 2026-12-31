@@ -29,6 +29,7 @@
 		loadPlacements,
 		loadRegistry,
 		loadRuntimes,
+		loadStatus,
 		openBroker,
 		removeRuntime,
 		resetRuntime,
@@ -53,7 +54,14 @@
 		runtimeState,
 		seriesName
 	} from '#lib/runtimes.js';
-	import { compareVersions, latestOf, type RegistryPlugin } from '#lib/plugins.js';
+	import {
+		compareVersions,
+		keepsExiting,
+		latestOf,
+		type PluginRecord,
+		type RegistryPlugin
+	} from '#lib/plugins.js';
+	import { ended } from '#lib/sources.js';
 	import { core } from '#lib/core.svelte.js';
 
 	$effect(() => heading.show(null, { href: '/settings/plugins', label: 'Plugins' }));
@@ -74,7 +82,14 @@
 	let shown = $state<Record<string, boolean>>({});
 
 	async function load() {
-		const [r, p, b] = await Promise.all([loadRuntimes(), loadPlacements(), loadBroker()]);
+		const [r, p, b, s] = await Promise.all([
+			loadRuntimes(),
+			loadPlacements(),
+			loadBroker(),
+			loadStatus()
+		]);
+		// What each runtime says of its plugins. Not read: the rows still show.
+		if (s.ok) statuses = s.data;
 		if (!r.ok) {
 			unlisted = runtimes === null;
 			return void (note = r.error);
@@ -92,6 +107,12 @@
 		if (g.ok) registry = g.data.plugins;
 	}
 	let registry = $state<RegistryPlugin[]>([]);
+	let statuses = $state<PluginRecord[]>([]);
+	/** A placed plugin its runtime says keeps exiting, with its last output. */
+	const exits = (id: string) => {
+		const p = statuses.find((x) => x.plugin_id === id);
+		return p ? keepsExiting(p) : undefined;
+	};
 	/** A plugin by the name its listing gives it, or by its id until that is read. */
 	const pluginLabel = (id: string) => registry.find((x) => x.id === id)?.name ?? labelFromId(id);
 	/** A newer version of a plugin placed here, that runs on this homeCore. */
@@ -622,7 +643,8 @@
 								<ul class="hc-list">
 									{#each mine as p (p.plugin_id)}
 										{@const newer = newerOf(p)}
-										<li class="hc-item">
+										{@const exiting = exits(p.plugin_id)}
+										<li class="hc-item" class:exits={!!exiting}>
 											<a
 												class="hc-item-body"
 												href={`/settings/plugins/${encodeURIComponent(p.plugin_id)}`}
@@ -634,6 +656,7 @@
 													aria-label={`${pluginLabel(p.plugin_id)}: update to ${newer}`}
 													>Update to {newer}</a
 												>{/if}
+											{#if exiting}<span class="hc-state bad">Keeps exiting</span>{/if}
 											<span class="mono hc-small">{p.version}</span>
 											{#if p.interpreter}<span class="hc-small py-ver"
 													>{interpreterName(p.interpreter)}</span
@@ -641,6 +664,13 @@
 											{#each engineOf(p) as e (e.kind)}<span class="hc-small py-ver"
 													>{kindName(e.kind)} {e.version}</span
 												>{/each}
+											{#if exiting}
+												<p class="why" role="alert">
+													{ended(exiting.message)}{#if exiting.remedy}{' '}{ended(
+															exiting.remedy
+														)}{/if}
+												</p>
+											{/if}
 										</li>
 									{/each}
 								</ul>
@@ -737,6 +767,16 @@
 </dialog>
 
 <style>
+	.hc-item.exits {
+		flex-wrap: wrap;
+	}
+	.why {
+		flex-basis: 100%;
+		margin: 0;
+		color: var(--alert);
+		font-size: var(--text-note);
+		overflow-wrap: anywhere;
+	}
 	.page {
 		display: flex;
 		flex-direction: column;

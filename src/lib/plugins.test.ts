@@ -98,6 +98,26 @@ describe('versions', () => {
 describe('how it is, in words', () => {
 	test('running, off, not answering', () => {
 		expect(stateOf(rec({ uptime_started: '2026-10-16T13:07:00Z' }), NOW).word).toBe('Running');
+		// Placed on a runtime, never heard from: its runtime is what starts it.
+		const placed = { id: 'rt-1', name: 'Node upstairs', kind: 'node' };
+		expect(stateOf(rec({ status: 'starting' }), NOW).word).toBe('Starting');
+		expect(stateOf(rec({ status: 'starting', runtime: placed }), NOW)).toEqual({
+			word: 'Not started yet',
+			detail: 'waiting for Node upstairs',
+			tone: 'quiet'
+		});
+		// Its runtime says it keeps exiting: said in place of whatever it was last.
+		const exits = rec({
+			status: 'offline',
+			runtime: placed,
+			notices: [{ level: 'error', code: 'crash_loop', message: 'plugin.x keeps exiting.' }]
+		});
+		expect(stateOf(exits, NOW)).toEqual({
+			word: 'Keeps exiting',
+			detail: 'each time its runtime starts it',
+			tone: 'bad'
+		});
+		expect(stateOf({ ...exits, enabled: false }, NOW).word).toBe('Turned off');
 		// Settings and System count "running" the way this list says it.
 		for (const r of [rec({}), rec({ enabled: false }), rec({ status: 'offline' })])
 			expect(isRunning(r)).toBe(stateOf(r, NOW).word === 'Running');

@@ -194,6 +194,11 @@ export interface PluginRecord {
 	contained?: boolean;
 	/** What is in force for the run that last started; null when not contained or not started. */
 	containment?: { files?: boolean; listening?: boolean } | null;
+	/**
+	 * The plugin runtime it runs on, when it is not homeCore itself (core
+	 * 0.3.25). With it, `contained` and `containment` are that runtime's.
+	 */
+	runtime?: { id: string; name: string; kind: string } | null;
 	/** The same as a person reads it: "homeCore (registry key `prod-1`)". */
 	publisher_label?: string;
 	/**
@@ -230,6 +235,14 @@ export interface RegistryPlugin {
 	contact?: string;
 	/** What the newest version asks for beyond its own folder. */
 	asks?: { devices?: string[]; listen?: number[] };
+	/**
+	 * Where the newest version of a store's plugin can run (core 0.3.25):
+	 * homeCore itself, or plugin runtimes of these kinds.
+	 */
+	runs?: {
+		native: boolean;
+		runtimes: { kind: string; series: string; platform: string; arch: string }[];
+	};
 	/** The store took the whole plugin back. */
 	withdrawn?: { reason?: string; date?: string } | null;
 	/** Versions the store took back, by version. */

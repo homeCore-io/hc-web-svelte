@@ -446,6 +446,12 @@
 										{#if installedFrom(r.record, sources)}<span class="hc-state off"
 												>{installedFrom(r.record, sources)?.word}</span
 											>{/if}
+										{#if r.record.runtime}<span
+												class="hc-state off"
+												title={`Runs on ${r.record.runtime.name}, a ${kindName(r.record.runtime.kind)} runtime`}
+												>{r.record.runtime.name ||
+													`${kindName(r.record.runtime.kind)} runtime`}</span
+											>{/if}
 										{#if containmentMark(r.record)}<span
 												class={`hc-state ${containmentMark(r.record)?.tone}`}
 												>{containmentMark(r.record)?.word}</span

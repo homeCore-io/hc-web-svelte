@@ -69,6 +69,7 @@
 		canDo,
 		contactLink,
 		fromStore,
+		runsLine,
 		isOfficial,
 		originLine,
 		repoLink,
@@ -243,9 +244,6 @@
 		void chosenId;
 		uncontained = false;
 	});
-	const can = $derived(
-		chosen && foreign ? canDo(asksOf(chosen, version || undefined), !uncontained) : []
-	);
 	/** What this version asks for that the installed one did not. */
 	const more = $derived(
 		chosen && foreign && installed && version
@@ -258,6 +256,12 @@
 	// More than one runtime could run it: homeCore asks which, and so do we.
 	let choices = $state<string[]>([]);
 	let runOn = $state('');
+	// Where it will run: homeCore itself, or a plugin runtime, which then
+	// is what keeps it to its own folder.
+	const where = $derived(runsLine(need, runOn || undefined, kindName));
+	const can = $derived(
+		chosen && foreign ? canDo(asksOf(chosen, version || undefined), !uncontained, where.on) : []
+	);
 	$effect(() => {
 		void chosen;
 		void version;
@@ -363,9 +367,11 @@
 		// Installing from another store is agreeing to what this screen says of it.
 		const from = foreign && chosen.store ? { store: chosen.store.id, acceptRisk: true } : undefined;
 		const r = await install(chosen.id, version, runOn || undefined, replacePublisher, copy, from);
-		// Contained unless the person turned that off above.
-		if (r.ok && !wasPlaced(r.data) && from && uncontained) {
-			const out = await setContained(r.data.installed, false);
+		// Contained unless the person turned that off above: by homeCore, or
+		// by the runtime it was placed on.
+		if (r.ok && from && uncontained) {
+			const id = wasPlaced(r.data) ? r.data.plugin_id || chosen.id : r.data.installed;
+			const out = await setContained(id, false);
 			if (!out.ok) {
 				busy = false;
 				note = `${chosen.name} is installed and kept to its own folder: turning containment off did not work (${out.error}) You can do that on its page.`;
@@ -669,6 +675,10 @@
 									</p>
 								</section>
 								<section class="tell">
+									<h3 class="hc-eyebrow">Where it runs</h3>
+									<p>{where.line}</p>
+								</section>
+								<section class="tell">
 									<h3 class="hc-eyebrow">What it can do</h3>
 									<ul class="can">
 										{#each can as c (c.title)}
@@ -696,8 +706,10 @@
 									<span class="what"
 										><strong>Run without containment</strong>
 										<span class="hc-small"
-											>It could then read homeCore’s settings and passwords and every plugin’s
-											files. Leave this off unless its author says it needs it.</span
+											>{need.state === 'here'
+												? 'It could then read homeCore’s settings and passwords and every plugin’s files.'
+												: 'It could then read everything its runtime can, the runtime’s key to homeCore and the other plugins there included.'}
+											Leave this off unless its author says it needs it.</span
 										></span
 									>
 									<input type="checkbox" class="hc-switch" bind:checked={uncontained} />
@@ -759,8 +771,11 @@
 										<span
 											>{need.on.length === 1
 												? `It goes to ${need.on[0]?.name}, which installs it offline and starts it.`
-												: `${need.on.length} runtimes can run it; you choose which.`} homeCore checks
-											its signature first. It does nothing until you give it its settings.</span
+												: `${need.on.length} runtimes can run it; you choose which.`}
+											{foreign
+												? 'homeCore downloads it and checks it against the store’s signed list first.'
+												: 'homeCore checks its signature first.'} It does nothing until you give it its
+											settings.</span
 										>
 										{#each need.on.filter((r) => r.outdated) as old (old.runtime_id)}
 											<span class="old"

@@ -308,19 +308,23 @@ export interface Can {
  * What a plugin from another store can do, as the install screen lists it.
  * The network line is always there: homeCore cannot limit where it connects.
  */
-export function canDo(asks: Asks, contained = true): Can[] {
+export function canDo(asks: Asks, contained = true, on?: string): Can[] {
 	const ports = asks.listen ?? [];
 	const devices = asks.devices ?? [];
 	const out: Can[] = [
 		contained
 			? {
-					title: 'Kept to its own folder',
-					detail: 'It cannot read homeCore’s settings, your passwords, or other plugins.',
+					title: on ? `Kept to its own folder on ${on}` : 'Kept to its own folder',
+					detail: on
+						? 'That runtime runs it. It cannot read the runtime’s key to homeCore or the other plugins there.'
+						: 'It cannot read homeCore’s settings, your passwords, or other plugins.',
 					tone: 'safe'
 				}
 			: {
-					title: 'Not kept to its own folder',
-					detail: 'It can read homeCore’s settings and passwords and every plugin’s files.',
+					title: on ? `Not kept to its own folder on ${on}` : 'Not kept to its own folder',
+					detail: on
+						? 'It can read everything that runtime can, its key to homeCore and the other plugins there included.'
+						: 'It can read homeCore’s settings and passwords and every plugin’s files.',
 					tone: 'open'
 				},
 		{
@@ -344,7 +348,7 @@ export function canDo(asks: Asks, contained = true): Can[] {
 	if (devices.length)
 		out.push({
 			title: `Uses ${devices.join(', ')}`,
-			detail: `${devices.length === 1 ? 'A device' : 'Devices'} plugged into this computer, such as a USB stick.`,
+			detail: `${devices.length === 1 ? 'A device' : 'Devices'} plugged into ${on ? 'the computer that runtime is on' : 'this computer'}, such as a USB stick.`,
 			tone: 'asks'
 		});
 	return out;
@@ -438,7 +442,10 @@ export function newestOffered(p: Pick<RegistryPlugin, 'versions'>): string | und
 
 // ---- an installed plugin ----
 
-type Running = Pick<PluginRecord, 'contained' | 'containment' | 'notices' | 'store' | 'status'>;
+type Running = Pick<
+	PluginRecord,
+	'contained' | 'containment' | 'notices' | 'store' | 'status' | 'runtime'
+>;
 
 /** homeCore's notice that this computer cannot contain plugins. */
 const cannotContain = (p: Pick<PluginRecord, 'notices'>) =>
@@ -459,6 +466,49 @@ export interface Containment {
  * contained on this computer is not started until an admin chooses.
  */
 export function containmentOf(p: Running): Containment {
+	return p.runtime ? onRuntime(p, p.runtime.name || 'its runtime') : onCore(p);
+}
+
+/** The same for a plugin a runtime runs: the runtime contains it, and says so. */
+function onRuntime(p: Running, on: string): Containment {
+	const cannot = cannotContain(p);
+	if (p.contained && cannot)
+		return {
+			state: 'cannot',
+			word: 'Not started',
+			tone: 'bad',
+			line: cannot.message,
+			action: 'Run without containment'
+		};
+	if (!p.contained)
+		return {
+			state: 'open',
+			word: 'Not contained',
+			tone: 'on',
+			line: `It can read everything ${on} can, its key to homeCore and the other plugins there included.`,
+			action: 'Contain it'
+		};
+	if (!p.containment)
+		return {
+			state: 'pending',
+			word: 'Contained when it starts',
+			tone: 'off',
+			line: `${on} keeps it to its own folder from its next start, and has not said yet that it does.`,
+			action: 'Run without containment'
+		};
+	const partial = p.containment.files && !p.containment.listening;
+	return {
+		state: 'contained',
+		word: 'Contained',
+		tone: 'good',
+		line: partial
+			? `Kept to its own folder on ${on}. That computer’s system is too old to limit the ports it opens.`
+			: `Kept to its own folder on ${on}. It cannot read the runtime’s key to homeCore or the other plugins there.`,
+		action: 'Run without containment'
+	};
+}
+
+function onCore(p: Running): Containment {
 	const cannot = cannotContain(p);
 	if (p.contained && cannot)
 		return {
@@ -504,6 +554,32 @@ export function containmentMark(p: Running): { word: string; tone: 'bad' | 'on' 
 	return c.state === 'open' || c.state === 'cannot'
 		? { word: c.word, tone: c.tone as 'bad' | 'on' }
 		: null;
+}
+
+/**
+ * Where a store's plugin will run, for the install screen: on homeCore, or
+ * on the runtime named (the one chosen, or the only one that can run it).
+ */
+export function runsLine(
+	need: { state: string; kind?: string; on?: { runtime_id: string; name: string }[] },
+	chosen: string | undefined,
+	kind: (k: string) => string
+): { on?: string; line: string } {
+	if (need.state === 'here')
+		return { line: 'It runs on homeCore’s own computer, kept to its own folder.' };
+	const word = kind(need.kind ?? '');
+	if (need.state !== 'ready' || !need.on?.length)
+		return { line: `It runs on a ${word} runtime, kept to its own folder there.` };
+	const rt =
+		need.on.find((r) => r.runtime_id === chosen) ?? (need.on.length === 1 ? need.on[0] : undefined);
+	if (!rt)
+		return {
+			line: `It runs on one of your ${word} runtimes, which you choose, kept to its own folder there.`
+		};
+	return {
+		on: rt.name,
+		line: `It runs on ${rt.name}, a ${word} runtime, kept to its own folder there. homeCore downloads it, checks it against the store’s signed list and hands it over; the runtime installs nothing else.`
+	};
 }
 
 /** The store's notices on an installed plugin: withdrawn, or its store is gone. */

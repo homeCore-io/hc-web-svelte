@@ -62,30 +62,30 @@
 	import SettingsPage from '#lib/components/SettingsPage.svelte';
 	import PublisherRefused from '#lib/components/plugins/PublisherRefused.svelte';
 	import {
-		ALL_STORES,
-		STORES_DOCS,
+		ALL_SOURCES,
+		SOURCES_DOCS,
 		asksMore,
 		asksOf,
 		byline,
 		canDo,
 		contactLink,
-		fromStore,
+		fromSource,
 		runsLine,
-		tooOldForStores,
+		tooOldForSources,
 		tooOldLine,
 		isOfficial,
 		originLine,
 		repoLink,
 		reviewLine,
 		setContained,
-		sourceLine,
-		storeBadge,
-		storeChips,
+		licenseLine,
+		sourceBadge,
+		sourceChips,
 		troubled,
 		withdrawnLine,
-		type CatalogStore,
+		type CatalogSource,
 		type Hidden
-	} from '#lib/stores.js';
+	} from '#lib/sources.js';
 	import FolderLock from '@lucide/svelte/icons/folder-lock';
 	import Globe from '@lucide/svelte/icons/globe';
 	import Usb from '@lucide/svelte/icons/usb';
@@ -124,20 +124,20 @@
 	// Installed plugins are left out unless asked for; the Plugins page keeps those.
 	let showInstalled = $state(showsInstalled());
 	const toggleInstalled = () => setShowsInstalled((showInstalled = !showInstalled));
-	// The stores the Catalog reads (core 0.3.26), and what they offer that is not shown.
-	let sources = $state<CatalogStore[]>([]);
+	// The sources the Catalog reads (core 0.3.26), and what they offer that is not shown.
+	let sources = $state<CatalogSource[]>([]);
 	let notShown = $state<Hidden[]>([]);
-	// The store filter, kept in the address so a store's row can link to its plugins.
-	const store = $derived(page.url.searchParams.get('store') ?? ALL_STORES);
-	const chips = $derived(storeChips(registry ?? [], sources));
-	function pickStore(id: string) {
+	// The source filter, kept in the address so a source's row can link to its plugins.
+	const source = $derived(page.url.searchParams.get('source') ?? ALL_SOURCES);
+	const chips = $derived(sourceChips(registry ?? [], sources));
+	function pickSource(id: string) {
 		const q = new URLSearchParams(page.url.search);
-		if (id === ALL_STORES) q.delete('store');
-		else q.set('store', id);
+		if (id === ALL_SOURCES) q.delete('source');
+		else q.set('source', id);
 		void goto(`?${q}`, { replace: true });
 	}
-	const inStore = $derived(fromStore(registry ?? [], store));
-	const inCat = $derived(inStore.filter((p) => cat === 'All' || catOf(p) === cat));
+	const inSource = $derived(fromSource(registry ?? [], source));
+	const inCat = $derived(inSource.filter((p) => cat === 'All' || catOf(p) === cat));
 	let query = $state('');
 	const listedNow = $derived(listed(inCat, have, showInstalled));
 	const hidden = $derived(inCat.length - listedNow.length);
@@ -149,7 +149,7 @@
 				)
 			: listedNow;
 	});
-	const inCatCount = (c: string) => inStore.filter((p) => c === 'All' || catOf(p) === c).length;
+	const inCatCount = (c: string) => inSource.filter((p) => c === 'All' || catOf(p) === c).length;
 	async function read() {
 		failed = null;
 		const [r, s, rt, pl] = await Promise.all([
@@ -162,7 +162,7 @@
 		if (rt.ok) runtimes = rt.data.runtimes;
 		if (!r.ok) return void (failed = r.error);
 		registry = named(r.data.plugins).sort((a, b) => a.name.localeCompare(b.name));
-		sources = r.data.stores ?? [];
+		sources = r.data.sources ?? [];
 		notShown = r.data.hidden ?? [];
 		platform = r.data.platform ?? null;
 		if (s.ok) have = s.data;
@@ -174,7 +174,7 @@
 			: registry
 				? `${
 						sources.filter((x) => x.enabled).length > 1
-							? `From ${sources.filter((x) => x.enabled).length} stores`
+							? `From ${sources.filter((x) => x.enabled).length} sources`
 							: 'From the homeCore registry · signed releases'
 					} · ${registry.length} plugins, ${have.length} installed`
 				: 'From the homeCore registry · signed releases'
@@ -243,18 +243,18 @@
 	const pick = (id: string) =>
 		void goto(`?id=${encodeURIComponent(id)}`, { replace: wide.current });
 
-	// ---- a plugin from another store ----
+	// ---- a plugin from another source ----
 	const foreign = $derived(!!chosen && !isOfficial(chosen));
-	// Runtimes too old to be given a store's plugin: said before the person
+	// Runtimes too old to be given a source's plugin: said before the person
 	// tries, and the install waits when none that can run it is new enough.
 	const tooOld = $derived(
-		foreign && need.state === 'ready' ? need.on.filter((r) => tooOldForStores(r)) : []
+		foreign && need.state === 'ready' ? need.on.filter((r) => tooOldForSources(r)) : []
 	);
 	const allTooOld = $derived(
 		need.state === 'ready' && tooOld.length > 0 && tooOld.length === need.on.length
 	);
 	const withdrawn = $derived(chosen ? withdrawnLine(chosen, version || undefined) : null);
-	/** The version installed here, when its store has since withdrawn just that version. */
+	/** The version installed here, when its source has since withdrawn just that version. */
 	const installedWithdrawn = $derived(
 		chosen && installed && !chosen.withdrawn && versionOf(installed)
 			? withdrawnLine(chosen, versionOf(installed)!)
@@ -386,8 +386,9 @@
 		refused = null;
 		stopWatching();
 		note = `Downloading ${chosen.name} and checking its signature`;
-		// Installing from another store is agreeing to what this screen says of it.
-		const from = foreign && chosen.store ? { store: chosen.store.id, acceptRisk: true } : undefined;
+		// Installing from another source is agreeing to what this screen says of it.
+		const from =
+			foreign && chosen.source ? { source: chosen.source.id, acceptRisk: true } : undefined;
 		const r = await install(chosen.id, version, runOn || undefined, replacePublisher, copy, from);
 		// Contained unless the person turned that off above: by homeCore, or
 		// by the runtime it was placed on.
@@ -475,21 +476,22 @@
 					>{bad.problem?.message}
 					<span class="more">{bad.problem?.remedy}</span></span
 				>
-				{#if session.isAdmin}<a class="hc-btn small" href="/settings/plugins/stores">Stores</a>{/if}
+				{#if session.isAdmin}<a class="hc-btn small" href="/settings/plugins/sources">Sources</a
+					>{/if}
 			</div>
 		{/each}
 		{#if chips.length}
-			<div class="chips stores" role="group" aria-label="Store">
+			<div class="chips sources" role="group" aria-label="Source">
 				{#each chips as c (c.id)}
 					<button
 						type="button"
 						class="hc-chip"
-						class:on={store === c.id}
-						aria-pressed={store === c.id}
-						onclick={() => pickStore(c.id)}>{c.label} <span class="n">{c.count}</span></button
+						class:on={source === c.id}
+						aria-pressed={source === c.id}
+						onclick={() => pickSource(c.id)}>{c.label} <span class="n">{c.count}</span></button
 					>
 				{/each}
-				{#if session.isAdmin}<a class="hc-small" href="/settings/plugins/stores">Manage stores</a
+				{#if session.isAdmin}<a class="hc-small" href="/settings/plugins/sources">Manage sources</a
 					>{/if}
 			</div>
 		{/if}
@@ -546,8 +548,8 @@
 							<span class="hc-small line">{p.description || 'No description in the registry.'}</span
 							>
 							<span class="foot">
-								{#if chips.length}<span class="hc-state tag {storeBadge(p.store).tone}"
-										>{storeBadge(p.store).word}</span
+								{#if chips.length}<span class="hc-state tag {sourceBadge(p.source).tone}"
+										>{sourceBadge(p.source).word}</span
 									>{/if}
 								{#if p.withdrawn}<span class="hc-state tag bad">Withdrawn</span>{/if}
 								<span class="hc-small hc-num">{newest(p) ?? ''}</span>
@@ -607,7 +609,7 @@
 												>{installedText(
 													mine,
 													publishers[p.id]?.publisher,
-													sources.find((x) => x.id === mine.store)?.name
+													sources.find((x) => x.id === mine.source)?.name
 												)}</span
 											>{:else if runtimeKind(p)}<span class="hc-small"
 												>Runs in a {runtimeKind(p)} runtime</span
@@ -648,8 +650,8 @@
 								<p class="hc-small">{chosen.description || 'No description in the registry.'}</p>
 								{#if foreign}
 									<p class="from">
-										<span class="hc-state tag {storeBadge(chosen.store).tone}"
-											>{storeBadge(chosen.store).word}</span
+										<span class="hc-state tag {sourceBadge(chosen.source).tone}"
+											>{sourceBadge(chosen.source).word}</span
 										>
 										<span class="hc-small">{byline(chosen)}</span>
 									</p>
@@ -704,7 +706,7 @@
 											>{:else}{originLine(chosen, version || undefined)}{/if}
 									</p>
 									<p class="hc-small">
-										{sourceLine(chosen)}. Updates must come from the same place.
+										{licenseLine(chosen)}. Updates must come from the same place.
 										{#if contactLink(chosen.contact)}<a
 												href={contactLink(chosen.contact)}
 												target="_blank"
@@ -777,8 +779,8 @@
 									{#if foreign}
 										Downloads it from {chosen.repo
 											? `github.com/${chosen.repo}`
-											: 'where its store says'}, checks it against the list {chosen.store?.name ??
-											'its store'} signed, and starts it{uncontained
+											: 'where its source says'}, checks it against the list {chosen.source?.name ??
+											'its source'} signed, and starts it{uncontained
 											? ' without containment'
 											: ' kept to its own folder'}. It does nothing until you give it its settings.
 										Updates are never automatic.
@@ -822,7 +824,7 @@
 												? `It goes to ${need.on[0]?.name}, which installs it offline and starts it.`
 												: `${need.on.length} runtimes can run it; you choose which.`}
 											{foreign
-												? 'homeCore downloads it and checks it against the store’s signed list first.'
+												? 'homeCore downloads it and checks it against the source’s signed list first.'
 												: 'homeCore checks its signature first.'} It does nothing until you give it its
 											settings.</span
 										>
@@ -956,26 +958,26 @@
 			</div>
 		{/if}
 		{#if notShown.length || sources.length > 1}
-			<details class="about-stores">
+			<details class="about-sources">
 				<summary class="hc-small"
-					>Plugins from other stores are listed by their authors or the store, and are not reviewed
-					by homeCore{notShown.length ? `. ${notShown.length} not shown` : ''}</summary
+					>Plugins from other sources are listed by their authors or the source, and are not
+					reviewed by homeCore{notShown.length ? `. ${notShown.length} not shown` : ''}</summary
 				>
 				{#if notShown.length}
 					<ul class="hidden-list">
-						{#each notShown as h (h.store.id + h.id)}
+						{#each notShown as h (h.source.id + h.id)}
 							<li>
 								<span class="hc-item-icon" aria-hidden="true"><EyeOff size={16} /></span>
 								<span class="named">
 									<strong>{h.name}</strong>
-									<span class="hc-small">From {h.store.name}. Not shown: {h.reason}.</span>
+									<span class="hc-small">From {h.source.name}. Not shown: {h.reason}.</span>
 								</span>
 							</li>
 						{/each}
 					</ul>
 				{/if}
 				<p class="hc-small">
-					<a href={STORES_DOCS} target="_blank" rel="noreferrer">How stores work</a>
+					<a href={SOURCES_DOCS} target="_blank" rel="noreferrer">How sources work</a>
 				</p>
 			</details>
 		{/if}
@@ -983,7 +985,7 @@
 </SettingsPage>
 
 <style>
-	.chips.stores {
+	.chips.sources {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
@@ -1066,7 +1068,7 @@
 		border-radius: var(--r-m);
 		cursor: pointer;
 	}
-	.about-stores summary {
+	.about-sources summary {
 		cursor: pointer;
 	}
 	.hidden-list {

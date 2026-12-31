@@ -12,7 +12,7 @@
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import FolderOpen from '@lucide/svelte/icons/folder-open';
 	import Globe from '@lucide/svelte/icons/globe';
-	import Store from '@lucide/svelte/icons/store';
+	import Library from '@lucide/svelte/icons/library';
 	import Usb from '@lucide/svelte/icons/usb';
 	import { whileShown } from '#lib/refresh.js';
 	import { timeOf } from '#lib/when.js';
@@ -34,11 +34,11 @@
 		ended,
 		repoLink,
 		reviewLine,
-		sourceLine,
+		licenseLine,
 		setContained,
 		updateFrom,
-		type CatalogStore
-	} from '#lib/stores.js';
+		type CatalogSource
+	} from '#lib/sources.js';
 	import PluginIcon from '#lib/components/plugins/PluginIcon.svelte';
 	import { pluginIconUrls } from '#lib/pluginIcon.js';
 	import { devices } from '#lib/devices.svelte.js';
@@ -136,8 +136,8 @@
 	let registry = $state<RegistryPlugin[]>([]);
 	/** What homeCore runs on (core 0.3.26): which package's size to show. */
 	let platform = $state<Platform | null>(null);
-	// The stores the Catalog reads (core 0.3.26), to say where this one came from.
-	let sources = $state<CatalogStore[]>([]);
+	// The sources the Catalog reads (core 0.3.26), to say where this one came from.
+	let sources = $state<CatalogSource[]>([]);
 	const reg = $derived(plugin ? registryOf(plugin, registry) : registry.find((p) => p.id === id));
 	let note = $state<string | null>(null);
 	// A note about a change on its way ("…is restarting") goes once it has
@@ -228,7 +228,7 @@
 		void loadRegistry().then((r) => {
 			if (!r.ok) return;
 			registry = r.data.plugins;
-			sources = r.data.stores ?? [];
+			sources = r.data.sources ?? [];
 			platform = r.data.platform ?? null;
 		});
 		void findRuntime();
@@ -488,7 +488,7 @@
 			icon: pluginIconUrls(plugin, reg),
 			title: `Update ${name} to ${update}?`,
 			body: foreign
-				? `Downloads it from ${reg?.repo ? `github.com/${reg.repo}` : 'where its store says'}, checks it against the list ${reg?.store?.name ?? 'its store'} signed, and restarts ${name}. ${reviewLine(reg!) ?? ''} Its settings stay.`
+				? `Downloads it from ${reg?.repo ? `github.com/${reg.repo}` : 'where its source says'}, checks it against the list ${reg?.source?.name ?? 'its source'} signed, and restarts ${name}. ${reviewLine(reg!) ?? ''} Its settings stay.`
 				: `Downloads it from the registry (${sizeOf(reg!, update, platform) ?? 'signed'}), checks its signature, and restarts ${name}. Its settings stay${mine.length ? `; ${its(mine.length, 'is', 'are')} back within moments` : ''}.`,
 			// An update that asks for more says so, and needs this yes.
 			lost: asksNow.length ? [`This version asks for more: ${asksNow.join(', ')}.`] : [],
@@ -536,7 +536,7 @@
 	}
 
 	// ---- where it came from, and whether it is kept to its own folder ----
-	const foreign = $derived(!!reg?.store && reg.store.kind !== 'official');
+	const foreign = $derived(!!reg?.source && reg.source.kind !== 'official');
 	const cameFrom = $derived(plugin ? installedFrom(plugin, sources) : null);
 	const asksNow = $derived(
 		reg && foreign && update && plugin ? asksMore(reg, versionOf(plugin) ?? undefined, update) : []
@@ -563,7 +563,7 @@
 					plugin.runtime
 						? `It can then read everything ${plugin.runtime.name || 'its runtime'} can, the runtime’s key to homeCore and the other plugins there included.`
 						: 'It can then read homeCore’s settings and passwords and every plugin’s files.',
-					...(plugin.store ? ['homeCore has not made or reviewed this plugin.'] : [])
+					...(plugin.source ? ['homeCore has not made or reviewed this plugin.'] : [])
 				],
 				go: 'Run without containment',
 				danger: true
@@ -1105,24 +1105,24 @@
 						<ul class="origin">
 							{#if cameFrom}
 								<li>
-									<span class="sign" aria-hidden="true"><Store size={18} /></span>
+									<span class="sign" aria-hidden="true"><Library size={18} /></span>
 									<span class="what">
 										<span class="line"
 											><strong
-												>{sources.find((s) => s.id === plugin?.store)?.name ?? 'A store'}</strong
+												>{sources.find((s) => s.id === plugin?.source)?.name ?? 'A source'}</strong
 											>
 											<span class={`hc-state tag ${cameFrom.tone}`}>{cameFrom.word}</span></span
 										>
 										<span class="hc-small"
 											>{cameFrom.gone
-												? 'It gets no updates while its store is off or removed.'
+												? 'It gets no updates while its source is off or removed.'
 												: ((reg && reviewLine(reg)) ?? 'Not made or reviewed by homeCore.')}</span
 										>
 										{#if reg && foreign}
 											<span class="hc-small"
 												>{#if repoLink(reg)}<a href={repoLink(reg)} target="_blank" rel="noreferrer"
 														>{originLine(reg)}</a
-													>{:else}{originLine(reg)}{/if}. {sourceLine(reg)}. Updates must come from
+													>{:else}{originLine(reg)}{/if}. {licenseLine(reg)}. Updates must come from
 												the same place.</span
 											>
 										{/if}
@@ -1162,7 +1162,7 @@
 										</span>
 									</li>
 								{/if}
-								{#if plugin.store}
+								{#if plugin.source}
 									<li class="open">
 										<span class="sign" aria-hidden="true"><Globe size={18} /></span>
 										<span class="what">
@@ -1356,7 +1356,7 @@
 					{/if}
 				</div>
 			{/if}
-			{#if contain && (contain.state === 'cannot' || (contain.state === 'open' && plugin.store))}
+			{#if contain && (contain.state === 'cannot' || (contain.state === 'open' && plugin.source))}
 				<div class="hc-notice" class:bad={contain.state === 'cannot'}>
 					<span class="hc-notice-text"
 						>{contain.word}.

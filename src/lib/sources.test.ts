@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-	ALL_STORES,
+	ALL_SOURCES,
 	addressProblem,
 	asksMore,
 	asksOf,
@@ -9,7 +9,7 @@ import {
 	contactLink,
 	containmentMark,
 	containmentOf,
-	fromStore,
+	fromSource,
 	hostOf,
 	installedFrom,
 	isWithdrawn,
@@ -20,23 +20,23 @@ import {
 	reviewLine,
 	riskOf,
 	runsLine,
-	tooOldForStores,
+	tooOldForSources,
 	tooOldLine,
+	licenseLine,
+	sourceBadge,
+	sourceChips,
+	sourceFix,
 	sourceLine,
-	storeBadge,
-	storeChips,
-	storeFix,
-	storeLine,
-	storeNotices,
-	storeStatus,
+	sourceNotices,
+	sourceStatus,
 	troubled,
 	updateFrom,
 	ended,
 	withdrawnLine,
 	withdrawnOf,
-	type CatalogStore,
-	type Store
-} from './stores.js';
+	type CatalogSource,
+	type Source
+} from './sources.js';
 import { pluginIconUrls } from './pluginIcon.js';
 import type { RegistryPlugin } from './plugins.js';
 
@@ -52,17 +52,17 @@ const plugin = (more: Partial<RegistryPlugin> = {}): RegistryPlugin => ({
 		{ version: '0.1.0', artifacts: [], asks: { devices: [], listen: [] } },
 		{ version: '0.2.0', artifacts: [], asks: { devices: ['/dev/ttyUSB0'], listen: [8123] } }
 	],
-	store: community,
+	source: community,
 	reviewed: false,
 	author: 'dana',
 	repo: 'dana/hc-shelly',
-	source: 'open',
+	source_code: 'open',
 	license: 'MIT',
 	asks: { devices: ['/dev/ttyUSB0'], listen: [8123] },
 	...more
 });
 
-const store = (more: Partial<Store> = {}): Store => ({
+const source = (more: Partial<Source> = {}): Source => ({
 	id: 'sam',
 	name: 'Sam’s plugins',
 	kind: 'other',
@@ -75,64 +75,64 @@ const store = (more: Partial<Store> = {}): Store => ({
 	...more
 });
 
-describe('a store, in words', () => {
+describe('a source, in words', () => {
 	it('badges every source', () => {
-		expect(storeBadge(official)).toEqual({ word: 'homeCore', kind: 'official', tone: 'good' });
-		expect(storeBadge(community)).toEqual({
+		expect(sourceBadge(official)).toEqual({ word: 'homeCore', kind: 'official', tone: 'good' });
+		expect(sourceBadge(community)).toEqual({
 			word: 'Community',
 			kind: 'community',
 			tone: 'info'
 		});
-		expect(storeBadge(sams)).toEqual({ word: 'Other store', kind: 'other', tone: 'media' });
+		expect(sourceBadge(sams)).toEqual({ word: 'Other source', kind: 'other', tone: 'media' });
 		// A kind this app has not heard of is still not homeCore's.
-		expect(storeBadge({ kind: 'partner' }).kind).toBe('other');
-		// An older homeCore names no store: everything is its own.
-		expect(storeBadge(undefined).kind).toBe('official');
+		expect(sourceBadge({ kind: 'partner' }).kind).toBe('other');
+		// An older homeCore names no source: everything is its own.
+		expect(sourceBadge(undefined).kind).toBe('official');
 	});
 
-	it('says what a store is and who added it', () => {
-		expect(storeLine(store({ kind: 'official' }))).toBe(
+	it('says what a source is and who added it', () => {
+		expect(sourceLine(source({ kind: 'official' }))).toBe(
 			'Built, signed and reviewed by homeCore. Always on.'
 		);
-		expect(storeLine(store(), 'en-US')).toBe(
+		expect(sourceLine(source(), 'en-US')).toBe(
 			'Run by someone else. Not reviewed by homeCore. Added by Alex on Dec 30.'
 		);
-		expect(storeLine(store({ kind: 'community', added_by: '', added_at: '' }))).toBe(
+		expect(sourceLine(source({ kind: 'community', added_by: '', added_at: '' }))).toBe(
 			'Listed by their authors. Not reviewed by homeCore.'
 		);
-		expect(storeLine(store({ declared: true }))).toContain('Written in homecore.toml.');
-		expect(storeLine(store({ added_at: 'soon' }), 'en-US')).toContain('Added by Alex.');
-		expect(storeLine(store({ added_by: 'whitelist' }), 'en-US')).toContain(
+		expect(sourceLine(source({ declared: true }))).toContain('Written in homecore.toml.');
+		expect(sourceLine(source({ added_at: 'soon' }), 'en-US')).toContain('Added by Alex.');
+		expect(sourceLine(source({ added_by: 'whitelist' }), 'en-US')).toContain(
 			'Added from a trusted address on Dec 30.'
 		);
 	});
 
-	it('says how a store is doing', () => {
-		expect(storeStatus(store())).toEqual({ word: 'Up to date', tone: 'good' });
-		expect(storeStatus(store({ status: 'off' })).word).toBe('Off');
-		expect(storeStatus(store({ status: 'stale' }))).toEqual({ word: 'Out of date', tone: 'on' });
-		expect(storeStatus(store({ status: 'not_read' })).word).toBe('Not read yet');
-		const changed = store({
+	it('says how a source is doing', () => {
+		expect(sourceStatus(source())).toEqual({ word: 'Up to date', tone: 'good' });
+		expect(sourceStatus(source({ status: 'off' })).word).toBe('Off');
+		expect(sourceStatus(source({ status: 'stale' }))).toEqual({ word: 'Out of date', tone: 'on' });
+		expect(sourceStatus(source({ status: 'not_read' })).word).toBe('Not read yet');
+		const changed = source({
 			status: 'problem',
 			problem: { code: 'key_changed', message: 'm', remedy: 'r' },
 			new_key: { fingerprint: 'ab', fingerprint_short: 'ab' }
 		});
-		expect(storeStatus(changed)).toEqual({ word: 'New key to confirm', tone: 'bad' });
-		expect(storeFix(changed)).toBe('key');
-		const back = store({
+		expect(sourceStatus(changed)).toEqual({ word: 'New key to confirm', tone: 'bad' });
+		expect(sourceFix(changed)).toBe('key');
+		const back = source({
 			status: 'problem',
 			problem: { code: 'rolled_back', message: 'm', remedy: 'r' }
 		});
-		expect(storeStatus(back).word).toBe('Needs attention');
-		expect(storeFix(back)).toBe('accept');
+		expect(sourceStatus(back).word).toBe('Needs attention');
+		expect(sourceFix(back)).toBe('accept');
 		// One written in homecore.toml is put right there.
-		expect(storeFix({ ...back, declared: true })).toBeNull();
+		expect(sourceFix({ ...back, declared: true })).toBeNull();
 		expect(
-			storeFix(
-				store({ status: 'problem', problem: { code: 'unreachable', message: '', remedy: '' } })
+			sourceFix(
+				source({ status: 'problem', problem: { code: 'unreachable', message: '', remedy: '' } })
 			)
 		).toBeNull();
-		expect(storeFix(store())).toBeNull();
+		expect(sourceFix(source())).toBeNull();
 	});
 
 	it('counts plugins and reads hosts', () => {
@@ -140,17 +140,17 @@ describe('a store, in words', () => {
 		expect(pluginCount(1)).toBe('1 plugin');
 		expect(pluginCount(0)).toBe('0 plugins');
 		expect(pluginCount(null)).toBe('');
-		expect(hostOf('https://store.homecore.io/index.json')).toBe('store.homecore.io');
+		expect(hostOf('https://plugins.homecore.io/index.json')).toBe('plugins.homecore.io');
 		expect(hostOf('not an address')).toBe('not an address');
 		expect(hostOf(undefined)).toBe('');
 	});
 
-	it('tells a store address from anything else', () => {
+	it('tells a source address from anything else', () => {
 		for (const ok of [
-			'store.homecore.io',
+			'plugins.homecore.io',
 			'https://plugins.example.net/index.json',
 			' https://plugins.example.net/x/ ',
-			'plugins.example.net:8443/store'
+			'plugins.example.net:8443/source'
 		])
 			expect(looksLikeAddress(ok), ok).toBe(true);
 		for (const bad of [
@@ -164,47 +164,49 @@ describe('a store, in words', () => {
 		expect(addressProblem('')).toBeNull();
 		expect(addressProblem('plugins.example.net')).toBeNull();
 		expect(addressProblem('http://plugins.example.net')).toBe(
-			'A store’s address starts with https://'
+			'A source’s address starts with https://'
 		);
-		expect(addressProblem('sam')).toBe('That is not a store’s address.');
-		// A trial store on homeCore's own machine: homeCore decides, not the app.
+		expect(addressProblem('sam')).toBe('That is not a source’s address.');
+		// A trial source on homeCore's own machine: homeCore decides, not the app.
 		expect(addressProblem('http://127.0.0.1:18191')).toBeNull();
 		expect(looksLikeAddress('http://127.0.0.1:18191/index.json')).toBe(true);
 		expect(addressProblem('http://127.0.0.1.example.net')).toBe(
-			'A store’s address starts with https://'
+			'A source’s address starts with https://'
 		);
-		expect(addressProblem('http://localhost:18191')).toBe('A store’s address starts with https://');
+		expect(addressProblem('http://localhost:18191')).toBe(
+			'A source’s address starts with https://'
+		);
 	});
 });
 
-describe('a Catalog plugin from a store', () => {
+describe('a Catalog plugin from a source', () => {
 	it('says who made it and that homeCore has not looked', () => {
 		expect(byline(plugin())).toBe('by dana');
-		expect(byline(plugin({ store: official }))).toBe('homeCore');
-		expect(byline(plugin({ store: undefined }))).toBe('homeCore');
-		expect(byline(plugin({ author: '', store: sams }))).toBe('from Sam’s plugins');
+		expect(byline(plugin({ source: official }))).toBe('homeCore');
+		expect(byline(plugin({ source: undefined }))).toBe('homeCore');
+		expect(byline(plugin({ author: '', source: sams }))).toBe('from Sam’s plugins');
 		expect(reviewLine(plugin())).toBe('Listed by its author, not reviewed by homeCore.');
-		expect(reviewLine(plugin({ store: sams }))).toBe(
+		expect(reviewLine(plugin({ source: sams }))).toBe(
 			'Listed by Sam’s plugins, not reviewed by homeCore.'
 		);
-		expect(reviewLine(plugin({ store: official }))).toBeNull();
-		expect(reviewLine(plugin({ store: undefined }))).toBeNull();
+		expect(reviewLine(plugin({ source: official }))).toBeNull();
+		expect(reviewLine(plugin({ source: undefined }))).toBeNull();
 	});
 
 	it('says where it comes from', () => {
-		expect(sourceLine(plugin())).toBe('Open source, MIT');
-		expect(sourceLine(plugin({ license: '' }))).toBe('Open source');
-		expect(sourceLine(plugin({ source: 'closed' }))).toBe('Closed source');
-		expect(sourceLine(plugin({ source: undefined }))).toBe('Closed source');
+		expect(licenseLine(plugin())).toBe('Open source, MIT');
+		expect(licenseLine(plugin({ license: '' }))).toBe('Open source');
+		expect(licenseLine(plugin({ source_code: 'closed' }))).toBe('Closed source');
+		expect(licenseLine(plugin({ source_code: undefined }))).toBe('Closed source');
 		expect(originLine(plugin(), '0.1.0')).toBe('Built from github.com/dana/hc-shelly at v0.1.0');
-		expect(originLine(plugin({ repo: '', store: sams }))).toBe('Listed by Sam’s plugins');
+		expect(originLine(plugin({ repo: '', source: sams }))).toBe('Listed by Sam’s plugins');
 		// Closed source: released there, and nobody can read what it was built from.
-		expect(originLine(plugin({ source: 'closed' }), '0.1.0')).toBe(
+		expect(originLine(plugin({ source_code: 'closed' }), '0.1.0')).toBe(
 			'Released at github.com/dana/hc-shelly as v0.1.0'
 		);
 		expect(repoLink(plugin())).toBe('https://github.com/dana/hc-shelly');
 		// Closed source has no source to link to; a repo that is not one is not a link.
-		expect(repoLink(plugin({ source: 'closed' }))).toBeNull();
+		expect(repoLink(plugin({ source_code: 'closed' }))).toBeNull();
 		expect(repoLink(plugin({ repo: 'javascript:alert(1)' }))).toBeNull();
 		expect(contactLink('https://github.com/dana/hc-shelly/issues')).toBe(
 			'https://github.com/dana/hc-shelly/issues'
@@ -251,7 +253,7 @@ describe('a Catalog plugin from a store', () => {
 		expect(asksMore(plugin(), undefined, '0.2.0')).toEqual([]);
 	});
 
-	it('says when its store withdrew it', () => {
+	it('says when its source withdrew it', () => {
 		expect(withdrawnOf(plugin())).toBeNull();
 		expect(withdrawnLine(plugin())).toBeNull();
 		const whole = plugin({ withdrawn: { reason: 'Its author asked.', date: '2027-01-04' } });
@@ -298,26 +300,26 @@ describe('a Catalog plugin from a store', () => {
 		expect(riskOf({ ok: false, status: 409, body: 'no' })).toBeNull();
 	});
 
-	it('asks a store for its own icon', () => {
+	it('asks a source for its own icon', () => {
 		const listed = { id: 'plugin.shelly', has_icon: true, icon: { sha256: 'abcdef0123456789' } };
-		expect(pluginIconUrls(null, { ...listed, store: community })?.light).toBe(
-			'/api/v1/plugins/catalog/plugin.shelly/icon?theme=light&store=community&v=abcdef012345'
+		expect(pluginIconUrls(null, { ...listed, source: community })?.light).toBe(
+			'/api/v1/plugins/catalog/plugin.shelly/icon?theme=light&source=community&v=abcdef012345'
 		);
-		expect(pluginIconUrls(null, { ...listed, store: official })?.light).toBe(
+		expect(pluginIconUrls(null, { ...listed, source: official })?.light).toBe(
 			'/api/v1/plugins/catalog/plugin.shelly/icon?theme=light&v=abcdef012345'
 		);
 	});
 
-	it('sends a store plugin’s update back to its store', () => {
-		expect(updateFrom(plugin())).toEqual({ store: 'community', acceptRisk: true });
-		expect(updateFrom(plugin({ store: official }))).toBeUndefined();
-		expect(updateFrom(plugin({ store: undefined }))).toBeUndefined();
+	it('sends a source plugin’s update back to its source', () => {
+		expect(updateFrom(plugin())).toEqual({ source: 'community', acceptRisk: true });
+		expect(updateFrom(plugin({ source: official }))).toBeUndefined();
+		expect(updateFrom(plugin({ source: undefined }))).toBeUndefined();
 		expect(updateFrom(null)).toBeUndefined();
 	});
 });
 
-describe('the Catalog’s store filter', () => {
-	const stores: CatalogStore[] = [
+describe('the Catalog’s source filter', () => {
+	const sources: CatalogSource[] = [
 		{ ...official, enabled: true, status: 'ok' },
 		{ ...community, enabled: true, status: 'ok' },
 		{
@@ -329,40 +331,40 @@ describe('the Catalog’s store filter', () => {
 		{ id: 'off', name: 'Off', kind: 'other', enabled: false, status: 'off' }
 	];
 	const list = [
-		plugin({ id: 'plugin.hue', store: official }),
-		plugin({ id: 'plugin.old', store: undefined }),
+		plugin({ id: 'plugin.hue', source: official }),
+		plugin({ id: 'plugin.old', source: undefined }),
 		plugin({ id: 'plugin.shelly' }),
-		plugin({ id: 'plugin.pool', store: sams })
+		plugin({ id: 'plugin.pool', source: sams })
 	];
 
-	it('offers a chip per store that lists something', () => {
-		expect(storeChips(list, stores)).toEqual([
-			{ id: ALL_STORES, label: 'All stores', count: 4 },
+	it('offers a chip per source that lists something', () => {
+		expect(sourceChips(list, sources)).toEqual([
+			{ id: ALL_SOURCES, label: 'All sources', count: 4 },
 			{ id: 'homecore', label: 'homeCore', count: 2 },
 			{ id: 'community', label: 'homeCore community', count: 1 },
 			{ id: 'sam', label: 'Sam’s plugins', count: 1 }
 		]);
 		// One source: nothing to filter by.
-		expect(storeChips(list.slice(0, 2), stores)).toEqual([]);
-		expect(storeChips([], stores)).toEqual([]);
-		// A store the list names and `stores` does not is still a chip.
-		expect(storeChips(list, []).map((c) => c.label)).toEqual([
-			'All stores',
+		expect(sourceChips(list.slice(0, 2), sources)).toEqual([]);
+		expect(sourceChips([], sources)).toEqual([]);
+		// A source the list names and `sources` does not is still a chip.
+		expect(sourceChips(list, []).map((c) => c.label)).toEqual([
+			'All sources',
 			'homeCore',
 			'homeCore community',
 			'Sam’s plugins'
 		]);
 	});
 
-	it('filters by store', () => {
-		expect(fromStore(list, ALL_STORES)).toHaveLength(4);
-		expect(fromStore(list, 'homecore').map((p) => p.id)).toEqual(['plugin.hue', 'plugin.old']);
-		expect(fromStore(list, 'sam').map((p) => p.id)).toEqual(['plugin.pool']);
-		expect(fromStore(list, 'gone')).toEqual([]);
+	it('filters by source', () => {
+		expect(fromSource(list, ALL_SOURCES)).toHaveLength(4);
+		expect(fromSource(list, 'homecore').map((p) => p.id)).toEqual(['plugin.hue', 'plugin.old']);
+		expect(fromSource(list, 'sam').map((p) => p.id)).toEqual(['plugin.pool']);
+		expect(fromSource(list, 'gone')).toEqual([]);
 	});
 
-	it('names the stores that could not be read', () => {
-		expect(troubled(stores).map((s) => s.id)).toEqual(['sam']);
+	it('names the sources that could not be read', () => {
+		expect(troubled(sources).map((s) => s.id)).toEqual(['sam']);
 	});
 });
 
@@ -420,8 +422,8 @@ describe('an installed plugin', () => {
 			containment: { files: true, listening: true },
 			status: 'active'
 		};
-		expect(containmentMark({ ...contained, store: 'community' })).toBeNull();
-		expect(containmentMark({ contained: false, store: 'community', status: 'active' })).toEqual({
+		expect(containmentMark({ ...contained, source: 'community' })).toBeNull();
+		expect(containmentMark({ contained: false, source: 'community', status: 'active' })).toEqual({
 			word: 'Not contained',
 			tone: 'on'
 		});
@@ -433,39 +435,39 @@ describe('an installed plugin', () => {
 		});
 	});
 
-	it('finds what its store says about it', () => {
+	it('finds what its source says about it', () => {
 		const notices = [
 			{ level: 'warning' as const, code: 'withdrawn', message: 'Withdrawn.' },
-			{ level: 'info' as const, code: 'store_gone', message: 'Gone.' },
+			{ level: 'info' as const, code: 'source_gone', message: 'Gone.' },
 			{ level: 'warning' as const, code: 'receiver_unreachable', message: 'Other.' }
 		];
-		expect(storeNotices({ notices }).map((n) => n.code)).toEqual(['withdrawn', 'store_gone']);
+		expect(sourceNotices({ notices }).map((n) => n.code)).toEqual(['withdrawn', 'source_gone']);
 		expect(isWithdrawn({ notices })).toBe(true);
 		expect(isWithdrawn({ notices: notices.slice(1) })).toBe(false);
 		expect(isWithdrawn({})).toBe(false);
 	});
 
 	it('says where it was installed from', () => {
-		const stores = [
+		const sources = [
 			{ ...community, enabled: true },
 			{ ...sams, enabled: false }
 		];
-		expect(installedFrom({ store: null }, stores)).toBeNull();
-		expect(installedFrom({}, stores)).toBeNull();
-		expect(installedFrom({ store: 'community' }, stores)).toEqual({
+		expect(installedFrom({ source: null }, sources)).toBeNull();
+		expect(installedFrom({}, sources)).toBeNull();
+		expect(installedFrom({ source: 'community' }, sources)).toEqual({
 			word: 'Community',
 			kind: 'community',
 			tone: 'info',
 			gone: false
 		});
-		expect(installedFrom({ store: 'sam' }, stores)).toEqual({
-			word: 'Other store',
+		expect(installedFrom({ source: 'sam' }, sources)).toEqual({
+			word: 'Other source',
 			kind: 'other',
 			tone: 'off',
 			gone: true
 		});
-		expect(installedFrom({ store: 'removed' }, stores)).toEqual({
-			word: 'Store removed',
+		expect(installedFrom({ source: 'removed' }, sources)).toEqual({
+			word: 'Source removed',
 			kind: 'other',
 			tone: 'off',
 			gone: true
@@ -473,7 +475,7 @@ describe('an installed plugin', () => {
 	});
 });
 
-describe('a store’s plugin on a plugin runtime', () => {
+describe('a source’s plugin on a plugin runtime', () => {
 	const rt = { id: 'rt-1', name: 'Node upstairs', kind: 'node' };
 	const kind = (k: string) => (k === 'node' ? 'Node.js' : k);
 
@@ -493,7 +495,7 @@ describe('a store’s plugin on a plugin runtime', () => {
 		expect(one.line).toContain(
 			'It runs on Node upstairs, a Node.js runtime, kept to its own folder there.'
 		);
-		expect(one.line).toContain('checks it against the store’s signed list');
+		expect(one.line).toContain('checks it against the source’s signed list');
 		const two = {
 			state: 'ready',
 			kind: 'node',
@@ -507,13 +509,13 @@ describe('a store’s plugin on a plugin runtime', () => {
 		expect(runsLine(two, 'rt-2', kind).on).toBe('Node in the shed');
 	});
 
-	it('says before the install that a runtime is too old for a store’s plugin', () => {
-		expect(tooOldForStores({ host_version: '0.2.12' })).toBe(true);
-		expect(tooOldForStores({ host_version: '0.2.13' })).toBe(false);
-		expect(tooOldForStores({ host_version: '0.10.0' })).toBe(false);
-		expect(tooOldForStores({})).toBe(true);
+	it('says before the install that a runtime is too old for a source’s plugin', () => {
+		expect(tooOldForSources({ host_version: '0.2.12' })).toBe(true);
+		expect(tooOldForSources({ host_version: '0.2.13' })).toBe(false);
+		expect(tooOldForSources({ host_version: '0.10.0' })).toBe(false);
+		expect(tooOldForSources({})).toBe(true);
 		expect(tooOldLine({ name: 'Node upstairs', host_version: '0.2.12' })).toBe(
-			'Node upstairs is version 0.2.12. Plugins from a store need version 0.2.13 or later, which keeps them to their own folder. Update it first: pull the newer image and restart its container.'
+			'Node upstairs is version 0.2.12. Plugins from a source need version 0.2.13 or later, which keeps them to their own folder. Update it first: pull the newer image and restart its container.'
 		);
 		expect(tooOldLine({ name: 'Node upstairs' })).toContain('has not said which version it is');
 	});
@@ -557,11 +559,11 @@ describe('a store’s plugin on a plugin runtime', () => {
 			contained: false,
 			status: 'active',
 			runtime: rt,
-			store: 'community'
+			source: 'community'
 		});
 		expect(open.line).toContain('everything Node upstairs can');
 		expect(
-			containmentMark({ contained: false, status: 'active', runtime: rt, store: 'community' })
+			containmentMark({ contained: false, status: 'active', runtime: rt, source: 'community' })
 		).toEqual({
 			word: 'Not contained',
 			tone: 'on'

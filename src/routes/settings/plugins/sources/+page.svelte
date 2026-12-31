@@ -1,8 +1,8 @@
 <!--
-	Settings › Plugins › Stores (core 0.3.26): where the Catalog finds
-	plugins. homeCore's own store is always there. Another is added by its
+	Settings › Plugins › Sources (core 0.3.26): where the Catalog finds
+	plugins. homeCore's own source is always there. Another is added by its
 	address: homeCore reads it, shows who runs it and the fingerprint of its
-	key, and asks once. The key is then pinned; a store that changes it is
+	key, and asks once. The key is then pinned; a source that changes it is
 	refused until an admin confirms the new one here.
 -->
 <script lang="ts">
@@ -16,30 +16,30 @@
 	import { agoOf } from '#lib/when.js';
 	import { clock } from '#lib/clock.svelte.js';
 	import {
-		STORES_DOCS,
-		addStore,
+		SOURCES_DOCS,
+		addSource,
 		addressProblem,
 		ended,
-		confirmStoreKey,
+		confirmSourceKey,
 		contactLink,
 		isOfficial,
 		hostOf,
-		loadStores,
+		loadSources,
 		looksLikeAddress,
 		pluginCount,
-		previewStore,
-		refreshStore,
-		removeStore,
-		setStoreEnabled,
-		storeBadge,
-		storeFix,
-		storeLine,
-		storeStatus,
+		previewSource,
+		refreshSource,
+		removeSource,
+		setSourceEnabled,
+		sourceBadge,
+		sourceFix,
+		sourceLine,
+		sourceStatus,
 		type Hidden,
 		type Preview,
-		type Store,
+		type Source,
 		type Suggested
-	} from '#lib/stores.js';
+	} from '#lib/sources.js';
 	import Plus from '@lucide/svelte/icons/plus';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import KeyRound from '@lucide/svelte/icons/key-round';
@@ -48,7 +48,7 @@
 
 	$effect(() => heading.show(null, { href: '/settings/plugins', label: 'Plugins' }));
 
-	let stores = $state<Store[] | null>(null);
+	let sources = $state<Source[] | null>(null);
 	let suggested = $state<Suggested[]>([]);
 	let have = $state<PluginRecord[]>([]);
 	let failed = $state<string | null>(null);
@@ -56,54 +56,54 @@
 	let busy = $state<string | null>(null);
 
 	async function read() {
-		const [r, s] = await Promise.all([loadStores(), loadStatus()]);
+		const [r, s] = await Promise.all([loadSources(), loadStatus()]);
 		if (s.ok) have = s.data;
 		if (!r.ok) return void (failed = r.error);
 		failed = null;
-		stores = r.data.stores;
+		sources = r.data.sources;
 		suggested = r.data.suggested ?? [];
-		// What the Catalog shows of each store: asked for after the stores
-		// themselves, so a slow store never holds this page up.
+		// What the Catalog shows of each source: asked for after the sources
+		// themselves, so a slow source never holds this page up.
 		void loadRegistry().then((c) => {
 			if (!c.ok) return;
 			listed = c.data.plugins;
 			notShown = c.data.hidden ?? [];
-			// Reading the Catalog reads every store: one not read since homeCore
+			// Reading the Catalog reads every source: one not read since homeCore
 			// started has been by now, so say how it went.
-			if ((stores ?? []).some((x) => x.status === 'not_read'))
-				void loadStores().then((again) => again.ok && (stores = again.data.stores));
+			if ((sources ?? []).some((x) => x.status === 'not_read'))
+				void loadSources().then((again) => again.ok && (sources = again.data.sources));
 		});
 	}
 	onMount(read);
 
-	/** Put a changed store back in its place in the list. */
-	function put(s: Store) {
-		stores = (stores ?? []).map((x) => (x.id === s.id ? s : x));
+	/** Put a changed source back in its place in the list. */
+	function put(s: Source) {
+		sources = (sources ?? []).map((x) => (x.id === s.id ? s : x));
 	}
-	const installedFrom = (id: string) => have.filter((p) => p.store === id);
+	const installedFrom = (id: string) => have.filter((p) => p.source === id);
 
 	/** The Catalog as it is now; null until it is read. */
 	let listed = $state<RegistryPlugin[] | null>(null);
 	let notShown = $state<Hidden[]>([]);
-	/** How many of a store's plugins the Catalog shows; null while that isn't known. */
-	const shownOf = (s: Store): number | null =>
+	/** How many of a source's plugins the Catalog shows; null while that isn't known. */
+	const shownOf = (s: Source): number | null =>
 		listed === null
 			? null
 			: s.kind === 'official'
 				? listed.filter((p) => isOfficial(p)).length
-				: listed.filter((p) => p.store?.id === s.id).length;
-	const hiddenOf = (s: Store) => notShown.filter((h) => h.store?.id === s.id).length;
+				: listed.filter((p) => p.source?.id === s.id).length;
+	const hiddenOf = (s: Source) => notShown.filter((h) => h.source?.id === s.id).length;
 	const offered = $derived(
 		listed === null
-			? (stores ?? []).reduce((n, s) => n + (s.enabled && s.plugins ? s.plugins : 0), 0)
+			? (sources ?? []).reduce((n, s) => n + (s.enabled && s.plugins ? s.plugins : 0), 0)
 			: listed.filter((p) => !isOfficial(p)).length
 	);
 	const hiddenAll = $derived(notShown.length);
-	const others = $derived((stores ?? []).filter((s) => s.kind !== 'official'));
+	const others = $derived((sources ?? []).filter((s) => s.kind !== 'official'));
 	const wrong = $derived(others.filter((s) => s.status === 'problem' || s.status === 'stale'));
-	const fromOthers = $derived(have.filter((p) => !!p.store).length);
+	const fromOthers = $derived(have.filter((p) => !!p.source).length);
 	const facts = $derived(
-		'Where the Catalog finds plugins. A store lists plugins; it does not make them.'
+		'Where the Catalog finds plugins. A source lists plugins; it does not make them.'
 	);
 
 	// ---- adding ----
@@ -132,7 +132,7 @@
 		looking = true;
 		seen = null;
 		addNote = null;
-		const r = await previewStore(address.trim());
+		const r = await previewSource(address.trim());
 		looking = false;
 		if (!r.ok) return void (addNote = r.error);
 		seen = r.data;
@@ -140,10 +140,10 @@
 	async function add() {
 		if (!seen) return;
 		busy = 'add';
-		const r = await addStore(seen.url, seen.fingerprint);
+		const r = await addSource(seen.url, seen.fingerprint);
 		busy = null;
 		if (!r.ok) {
-			// The store changed while it was being looked at: look again.
+			// The source changed while it was being looked at: look again.
 			addNote = r.error;
 			seen = null;
 			return;
@@ -153,24 +153,24 @@
 		await read();
 	}
 
-	// ---- one store ----
-	async function refresh(s: Store, acceptChanged = false) {
+	// ---- one source ----
+	async function refresh(s: Source, acceptChanged = false) {
 		if (acceptChanged) {
 			const yes = await ask({
 				title: `Accept ${s.name}’s list as it is now?`,
-				body: 'Its list went back: a plugin or a version that was there is gone. Accept it only if the store took that away on purpose.',
+				body: 'Its list went back: a plugin or a version that was there is gone. Accept it only if the source took that away on purpose.',
 				go: 'Accept its list'
 			});
 			if (!yes) return;
 		}
 		busy = s.id;
-		const r = await refreshStore(s.id, acceptChanged);
+		const r = await refreshSource(s.id, acceptChanged);
 		busy = null;
 		if (!r.ok) return void (note = r.error);
 		put(r.data);
 		note = r.data.problem ? null : `${s.name} is up to date.`;
 	}
-	async function turn(s: Store, on: boolean) {
+	async function turn(s: Source, on: boolean) {
 		if (!on) {
 			const mine = installedFrom(s.id);
 			const yes = await ask({
@@ -186,13 +186,13 @@
 			if (!yes) return;
 		}
 		busy = s.id;
-		const r = await setStoreEnabled(s.id, on);
+		const r = await setSourceEnabled(s.id, on);
 		busy = null;
 		if (!r.ok) return void (note = r.error);
 		put(r.data);
 		note = on ? `${s.name} is on.` : `${s.name} is off.`;
 	}
-	async function remove(s: Store) {
+	async function remove(s: Source) {
 		const mine = installedFrom(s.id);
 		const yes = await ask({
 			title: `Remove ${s.name}?`,
@@ -207,23 +207,23 @@
 		});
 		if (!yes) return;
 		busy = s.id;
-		const r = await removeStore(s.id);
+		const r = await removeSource(s.id);
 		busy = null;
 		if (!r.ok) return void (note = r.error);
 		note = `${s.name} is removed.`;
 		await read();
 	}
-	async function confirmKey(s: Store) {
+	async function confirmKey(s: Source) {
 		if (!s.new_key) return;
 		const yes = await ask({
 			title: `Trust ${s.name}’s new key?`,
-			body: `It now signs with ${s.new_key.fingerprint_short}; you confirmed ${s.fingerprint_short ?? 'another key'}. Do this only if whoever runs the store says the key changed.`,
+			body: `It now signs with ${s.new_key.fingerprint_short}; you confirmed ${s.fingerprint_short ?? 'another key'}. Do this only if whoever runs the source says the key changed.`,
 			go: 'Trust the new key',
 			danger: true
 		});
 		if (!yes) return;
 		busy = s.id;
-		const r = await confirmStoreKey(s.id, s.new_key.fingerprint);
+		const r = await confirmSourceKey(s.id, s.new_key.fingerprint);
 		busy = null;
 		if (!r.ok) return void (note = r.error);
 		put(r.data);
@@ -232,31 +232,31 @@
 </script>
 
 {#if !session.isAdmin}
-	<p class="quiet">Stores are for the house’s admins.</p>
+	<p class="quiet">Sources are for the house’s admins.</p>
 {:else}
-	<SettingsPage title="Stores" {facts}>
+	<SettingsPage title="Sources" {facts}>
 		{#snippet actions()}
-			<a class="hc-btn" href={STORES_DOCS} target="_blank" rel="noreferrer">About stores</a>
+			<a class="hc-btn" href={SOURCES_DOCS} target="_blank" rel="noreferrer">About sources</a>
 			<button type="button" class="hc-btn go" onclick={() => startAdding()} disabled={adding}
-				><Plus size={16} aria-hidden="true" />Add a store</button
+				><Plus size={16} aria-hidden="true" />Add a source</button
 			>
 		{/snippet}
 
 		{#if failed}
 			<div class="hc-notice bad" role="alert">
 				<span class="hc-notice-text"
-					>The stores could not be read.
+					>The sources could not be read.
 					<span class="more">{failed}</span></span
 				>
 				<button type="button" class="hc-btn" onclick={read}>Try again</button>
 			</div>
-		{:else if stores === null}
-			<p class="quiet">Reading the stores…</p>
+		{:else if sources === null}
+			<p class="quiet">Reading the sources…</p>
 		{:else}
 			<div class="hc-stats">
 				<div class="hc-stat">
-					<span class="hc-eyebrow">Stores</span>
-					<span class="hc-stat-value">{stores.length}</span>
+					<span class="hc-eyebrow">Sources</span>
+					<span class="hc-stat-value">{sources.length}</span>
 					<span class="hc-small"
 						>{others.length
 							? `homeCore’s own and ${others.length === 1 ? 'one other' : `${others.length} others`}`
@@ -264,7 +264,7 @@
 					>
 				</div>
 				<div class="hc-stat">
-					<span class="hc-eyebrow">From other stores</span>
+					<span class="hc-eyebrow">From other sources</span>
 					<span class="hc-stat-value">{offered}</span>
 					<span class="hc-small"
 						>{offered === 1 ? 'plugin' : 'plugins'} in the Catalog{hiddenAll
@@ -278,7 +278,7 @@
 					<span class="hc-small"
 						>{fromOthers
 							? 'Updated only when you say'
-							: 'Nothing from another store runs here'}</span
+							: 'Nothing from another source runs here'}</span
 					>
 				</div>
 				<div class="hc-stat" class:bad={wrong.length > 0}>
@@ -288,7 +288,7 @@
 						>{wrong.length
 							? wrong.map((s) => s.name).join(', ')
 							: others.length
-								? 'Every store reads as it should'
+								? 'Every source reads as it should'
 								: 'Nothing to check'}</span
 					>
 				</div>
@@ -297,8 +297,8 @@
 			{#if note}<p class="note" role="status">{note}</p>{/if}
 
 			{#if adding}
-				<section class="hc-panel add" aria-label="Add a store">
-					<h2 class="hc-section-title">Add a store</h2>
+				<section class="hc-panel add" aria-label="Add a source">
+					<h2 class="hc-section-title">Add a source</h2>
 					<form
 						class="ask"
 						onsubmit={(e) => {
@@ -307,7 +307,7 @@
 						}}
 					>
 						<label class="hc-field grow">
-							<span class="hc-label">Store address</span>
+							<span class="hc-label">Source address</span>
 							<input
 								class="hc-input"
 								type="url"
@@ -331,7 +331,7 @@
 					{/if}
 					{#if seen}
 						<div class="seen">
-							<span class="mark {storeBadge(seen).kind}" aria-hidden="true"
+							<span class="mark {sourceBadge(seen).kind}" aria-hidden="true"
 								>{seen.name.slice(0, 1).toUpperCase()}</span
 							>
 							<div class="who">
@@ -360,7 +360,7 @@
 							<code class="hc-num">{seen.fingerprint_short}</code>
 						</p>
 						<p class="hc-small">
-							If whoever runs the store gave you its key’s fingerprint, it should start with this.
+							If whoever runs the source gave you its key’s fingerprint, it should start with this.
 						</p>
 						<div class="hc-notice">
 							<TriangleAlert size={18} aria-hidden="true" />
@@ -370,7 +370,7 @@
 					<div class="row">
 						{#if seen}
 							<button type="button" class="hc-btn go" disabled={busy === 'add'} onclick={add}
-								>{busy === 'add' ? 'Adding…' : 'Add this store'}</button
+								>{busy === 'add' ? 'Adding…' : 'Add this source'}</button
 							>
 						{/if}
 						<button type="button" class="hc-btn" onclick={stopAdding}>Cancel</button>
@@ -378,13 +378,13 @@
 				</section>
 			{/if}
 
-			<ul class="stores">
-				{#each stores as s (s.id)}
-					{@const badge = storeBadge(s)}
-					{@const status = storeStatus(s)}
-					{@const fix = storeFix(s)}
+			<ul class="sources">
+				{#each sources as s (s.id)}
+					{@const badge = sourceBadge(s)}
+					{@const status = sourceStatus(s)}
+					{@const fix = sourceFix(s)}
 					{@const mine = installedFrom(s.id)}
-					<li class="hc-panel store" class:off={!s.enabled}>
+					<li class="hc-panel source" class:off={!s.enabled}>
 						<div class="head">
 							<span class="mark {badge.kind}" aria-hidden="true">
 								{#if badge.kind === 'official'}<ShieldCheck size={22} />{:else}{s.name
@@ -396,7 +396,7 @@
 									><strong>{s.name}</strong>
 									<span class="hc-state tag {badge.tone}">{badge.word}</span></span
 								>
-								<span class="hc-small">{storeLine(s)}</span>
+								<span class="hc-small">{sourceLine(s)}</span>
 								{#if s.description && badge.kind !== 'official'}<span class="hc-small"
 										>{s.description}</span
 									>{/if}
@@ -426,7 +426,7 @@
 											? `; its list was last taken ${agoOf(s.accepted_at, clock.now)}`
 											: ''}
 									</dd>{/if}
-								{#if s.rules || contactLink(s.contact)}<dt>From the store</dt>
+								{#if s.rules || contactLink(s.contact)}<dt>From the source</dt>
 									<dd class="links">
 										{#if s.rules}<a href={s.rules} target="_blank" rel="noreferrer">Its rules</a
 											>{/if}
@@ -468,7 +468,7 @@
 							{/if}
 							{#if s.left_out}
 								<p class="hc-small">
-									{s.left_out === 1 ? '1 entry' : `${s.left_out} entries`} in this store
+									{s.left_out === 1 ? '1 entry' : `${s.left_out} entries`} in this source
 									{s.left_out === 1 ? 'is' : 'are'} left out because homeCore could not use
 									{s.left_out === 1 ? 'it' : 'them'}. The log says why.
 								</p>
@@ -486,7 +486,8 @@
 									>
 									<a
 										class="hc-btn small"
-										href="/settings/plugins/add?store={encodeURIComponent(s.id)}">See its plugins</a
+										href="/settings/plugins/add?source={encodeURIComponent(s.id)}"
+										>See its plugins</a
 									>
 								{/if}
 								<span class="grow"></span>
@@ -511,7 +512,7 @@
 					</li>
 				{/each}
 				{#each suggested as offer (offer.url)}
-					<li class="hc-panel store offer">
+					<li class="hc-panel source offer">
 						<div class="head">
 							<span class="mark community" aria-hidden="true">C</span>
 							<div class="who">
@@ -536,9 +537,9 @@
 			</ul>
 
 			<p class="hc-small foot">
-				homeCore’s own store is always there. No other store is added until an admin adds it.
-				Removing a store keeps its plugins installed; they stop updating and say so.
-				<a href={STORES_DOCS} target="_blank" rel="noreferrer">More about stores</a>
+				homeCore’s own source is always there. No other source is added until an admin adds it.
+				Removing a source keeps its plugins installed; they stop updating and say so.
+				<a href={SOURCES_DOCS} target="_blank" rel="noreferrer">More about sources</a>
 			</p>
 		{/if}
 	</SettingsPage>
@@ -556,7 +557,7 @@
 	.hc-stat.bad .hc-stat-value {
 		color: var(--alert);
 	}
-	.stores {
+	.sources {
 		list-style: none;
 		margin: 0;
 		padding: 0;
@@ -564,18 +565,18 @@
 		flex-direction: column;
 		gap: var(--space-3);
 	}
-	.store,
+	.source,
 	.add {
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-3);
 		padding: var(--space-4);
 	}
-	.store.off .who,
-	.store.off .mark {
+	.source.off .who,
+	.source.off .mark {
 		opacity: 0.6;
 	}
-	.store.offer {
+	.source.offer {
 		border-style: dashed;
 	}
 	.head,

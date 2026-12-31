@@ -53,8 +53,8 @@ export const loadRegistry = () =>
 	call<{
 		plugins: RegistryPlugin[];
 		/** The sources the Catalog reads, and what they offer that is not shown (core 0.3.26). */
-		stores?: import('./stores.js').CatalogStore[];
-		hidden?: import('./stores.js').Hidden[];
+		sources?: import('./sources.js').CatalogSource[];
+		hidden?: import('./sources.js').Hidden[];
 		/** What homeCore runs on: which of a version's packages it installs (core 0.3.26). */
 		platform?: import('./plugins.js').Platform;
 	}>('GET', '/registry/plugins');
@@ -127,12 +127,12 @@ export const install = (
 	runtimeId?: string,
 	replacePublisher = false,
 	copy?: Copy,
-	/** From another store (core 0.3.26): its id, and that the person agreed to the risk shown. */
-	from?: { store: string; acceptRisk: boolean }
+	/** From another source (core 0.3.26): its id, and that the person agreed to the risk shown. */
+	from?: { source: string; acceptRisk: boolean }
 ) =>
 	call<Installed | Placed>('POST', '/plugins/install', {
 		id,
-		...(from ? { store: from.store, accept_risk: from.acceptRisk } : {}),
+		...(from ? { source: from.source, accept_risk: from.acceptRisk } : {}),
 		...(version ? { version } : {}),
 		...(runtimeId ? { runtime_id: runtimeId } : {}),
 		...(replacePublisher ? { replace_publisher: true } : {}),

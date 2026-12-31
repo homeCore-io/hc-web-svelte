@@ -37,7 +37,7 @@
 		type RegistryPlugin
 	} from '#lib/plugins.js';
 	import { ask } from '#lib/confirm.svelte.js';
-	import { containmentMark, installedFrom, isWithdrawn, type CatalogStore } from '#lib/stores.js';
+	import { containmentMark, installedFrom, isWithdrawn, type CatalogSource } from '#lib/sources.js';
 	import { kindName } from '#lib/runtimes.js';
 	import {
 		loadInterpreters,
@@ -52,8 +52,8 @@
 	let list = $state<PluginRecord[] | null>(null);
 	let failed = $state<string | null>(null);
 	let registry = $state<RegistryPlugin[]>([]);
-	// The stores the Catalog reads (core 0.3.26), to say where a plugin came from.
-	let sources = $state<CatalogStore[]>([]);
+	// The sources the Catalog reads (core 0.3.26), to say where a plugin came from.
+	let sources = $state<CatalogSource[]>([]);
 	let noRegistry = $state<string | null>(null);
 	let runtimes = $state<number | null>(null);
 	let placed = $state<Placement[]>([]);
@@ -81,7 +81,7 @@
 		void loadRegistry().then((r) => {
 			if (r.ok) {
 				registry = r.data.plugins;
-				sources = r.data.stores ?? [];
+				sources = r.data.sources ?? [];
 				noRegistry = null;
 			} else noRegistry = r.error;
 		});
@@ -167,10 +167,10 @@
 		const t = setInterval(() => void load(), 2000);
 		return () => clearInterval(t);
 	});
-	// A plugin from another store is updated on its own page, where what the
+	// A plugin from another source is updated on its own page, where what the
 	// new version asks for is shown: never in passing.
 	const updatable = $derived(
-		rows.filter((r) => r.update && !arriving.has(r.id) && !r.record.store)
+		rows.filter((r) => r.update && !arriving.has(r.id) && !r.record.source)
 	);
 	const updates = $derived(updatable.length);
 	const href = (id: string) => `/settings/plugins/${encodeURIComponent(id)}`;
@@ -297,8 +297,8 @@
 		{#snippet actions()}
 			{#if session.can('plugins:write')}
 				{#if session.isAdmin && sources.length}
-					<a class="hc-btn" href="/settings/plugins/stores"
-						>Stores{sources.length > 1 ? ` · ${sources.length}` : ''}</a
+					<a class="hc-btn" href="/settings/plugins/sources"
+						>Sources{sources.length > 1 ? ` · ${sources.length}` : ''}</a
 					>
 				{/if}
 				<a class="hc-btn" href="/settings/plugins/runtimes"

@@ -188,8 +188,8 @@ export interface PluginRecord {
 	 * before publishers were kept.
 	 */
 	publisher?: string;
-	/** The store it was installed from, when not homeCore's own (core 0.3.26). */
-	store?: string | null;
+	/** The source it was installed from, when not homeCore's own (core 0.3.26). */
+	source?: string | null;
 	/** Whether homeCore keeps it to its own folder when it runs (core 0.3.26). */
 	contained?: boolean;
 	/** What its package asks for beyond its own folder (core 0.3.26). */
@@ -229,30 +229,31 @@ export interface RegistryPlugin {
 	/** It runs once per homeCore: no "Add another" (core 0.3.2). */
 	single_instance?: boolean;
 	/** Where the Catalog found it (core 0.3.26). Absent: homeCore's own registry. */
-	store?: { id: string; name: string; kind: string };
-	/** False for a plugin from another store: homeCore has not looked at it. */
+	source?: { id: string; name: string; kind: string };
+	/** False for a plugin from another source: homeCore has not looked at it. */
 	reviewed?: boolean;
-	/** What an install from a store is pinned to: `community:dana/hc-shelly`. */
+	/** What an install from a source is pinned to: `community:dana/hc-shelly`. */
 	publisher?: string;
-	/** Who made it, as the store names them. */
+	/** Who made it, as the source names them. */
 	author?: string;
 	repo?: string;
-	source?: string;
+	/** `open` or `closed`: whether its code can be read. */
+	source_code?: string;
 	license?: string;
 	contact?: string;
 	/** What the newest version asks for beyond its own folder. */
 	asks?: { devices?: string[]; listen?: number[] };
 	/**
-	 * Where the newest version of a store's plugin can run (core 0.3.26):
+	 * Where the newest version of a source's plugin can run (core 0.3.26):
 	 * homeCore itself, or plugin runtimes of these kinds.
 	 */
 	runs?: {
 		native: boolean;
 		runtimes: { kind: string; series: string; platform: string; arch: string }[];
 	};
-	/** The store took the whole plugin back. */
+	/** The source took the whole plugin back. */
 	withdrawn?: { reason?: string; date?: string } | null;
-	/** Versions the store took back, by version. */
+	/** Versions the source took back, by version. */
 	withdrawn_versions?: Record<string, { reason?: string; date?: string }>;
 	/** The registry has its icon, at `/plugins/catalog/{id}/icon` (core 0.3.25). */
 	has_icon?: boolean;
@@ -322,11 +323,11 @@ export const registryOf = (
 	p: PluginRecord,
 	registry: RegistryPlugin[] = []
 ): RegistryPlugin | undefined =>
-	registry.find((r) => r.id === packageOf(p) && (p.store ?? null) === storeIdOf(r));
+	registry.find((r) => r.id === packageOf(p) && (p.source ?? null) === sourceIdOf(r));
 
-/** The store a Catalog entry is from; null for homeCore's own registry. */
-const storeIdOf = (r: RegistryPlugin) =>
-	r.store && r.store.kind !== 'official' && r.store.id !== 'homecore' ? r.store.id : null;
+/** The source a Catalog entry is from; null for homeCore's own registry. */
+const sourceIdOf = (r: RegistryPlugin) =>
+	r.source && r.source.kind !== 'official' && r.source.id !== 'homecore' ? r.source.id : null;
 
 /**
  * A newer version in the registry that runs on `core`, if there is one. Not

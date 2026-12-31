@@ -8,10 +8,10 @@ import { compareVersions, versionOf, type PluginRecord } from './plugins.js';
  * What an installed plugin is, in the Catalog's words: its version (or that
  * it isn't known), and who published it when that's known.
  */
-export const installedText = (p: PluginRecord, publisher?: string, storeName?: string) => {
+export const installedText = (p: PluginRecord, publisher?: string, sourceName?: string) => {
 	const v = versionOf(p);
-	// One from another store says that store, never "homeCore".
-	const from = p.store ? (storeName ?? 'another store') : publisherShort(publisher);
+	// One from another source says that source, never "homeCore".
+	const from = p.source ? (sourceName ?? 'another source') : publisherShort(publisher);
 	return `${v ? `Installed · ${v}` : 'Installed, version unknown'}${from ? ` · from ${from}` : ''}`;
 };
 

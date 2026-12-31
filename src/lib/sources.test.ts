@@ -24,6 +24,7 @@ import {
 	tooOldLine,
 	licenseLine,
 	sourceBadge,
+	sourceInitial,
 	sourceChips,
 	sourceFix,
 	sourceLine,
@@ -453,6 +454,8 @@ describe('an installed plugin', () => {
 			{ ...sams, enabled: false }
 		];
 		expect(installedFrom({ source: null }, sources)).toBeNull();
+		// Not read yet is not removed: nothing is said until the sources are known.
+		expect(installedFrom({ source: 'community' }, null)).toBeNull();
 		expect(installedFrom({}, sources)).toBeNull();
 		expect(installedFrom({ source: 'community' }, sources)).toEqual({
 			word: 'Community',
@@ -584,5 +587,13 @@ describe('a source’s plugin on a plugin runtime', () => {
 		});
 		expect([stuck.state, stuck.word, stuck.tone]).toEqual(['cannot', 'Not started', 'bad']);
 		expect(stuck.line).toContain('no Landlock');
+	});
+});
+
+describe('a source’s mark', () => {
+	it('is C for homeCore’s community list, else the name’s first letter', () => {
+		expect(sourceInitial({ name: 'homeCore community plugins', kind: 'community' })).toBe('C');
+		expect(sourceInitial({ name: 'sam’s plugins', kind: 'other' })).toBe('S');
+		expect(sourceInitial({ name: ' ' })).toBe('?');
 	});
 });

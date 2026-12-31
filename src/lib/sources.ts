@@ -183,6 +183,16 @@ export function sourceLine(s: Source, locale?: string): string {
 	return added ? `${what} ${added}` : what;
 }
 
+/**
+ * The letter on a source's mark. homeCore's community list is "C" wherever it
+ * shows (offered, looked at, added), not the "h" of its name; another source
+ * is its name's first letter.
+ */
+export function sourceInitial(s: { name: string; kind?: string }): string {
+	if (kindOf(s.kind) === 'community') return 'C';
+	return (s.name.trim().slice(0, 1) || '?').toUpperCase();
+}
+
 /** How a source is doing, as its row's tag. */
 export function sourceStatus(s: Pick<Source, 'status' | 'plugins' | 'problem'>): {
 	word: string;
@@ -652,9 +662,11 @@ export const isWithdrawn = (p: Pick<PluginRecord, 'notices'>) =>
 /** Where an installed plugin came from, for its page and its row. */
 export function installedFrom(
 	p: Pick<PluginRecord, 'source'>,
-	sources: Pick<CatalogSource, 'id' | 'name' | 'kind' | 'enabled'>[]
+	/** The sources homeCore has, or null while they have not been read yet. */
+	sources: Pick<CatalogSource, 'id' | 'name' | 'kind' | 'enabled'>[] | null
 ): { word: string; kind: SourceKind; tone: 'info' | 'media' | 'off'; gone: boolean } | null {
-	if (!p.source) return null;
+	// Not read yet is not "removed": nothing is said until the sources are known.
+	if (!p.source || !sources) return null;
 	const s = sources.find((x) => x.id === p.source);
 	if (!s) return { word: 'Source removed', kind: 'other', tone: 'off', gone: true };
 	const badge = sourceBadge(s);

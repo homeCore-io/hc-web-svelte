@@ -32,6 +32,7 @@
 		removeSource,
 		setSourceEnabled,
 		sourceBadge,
+		sourceInitial,
 		sourceFix,
 		sourceLine,
 		sourceStatus,
@@ -102,6 +103,10 @@
 	const others = $derived((sources ?? []).filter((s) => s.kind !== 'official'));
 	const wrong = $derived(others.filter((s) => s.status === 'problem' || s.status === 'stale'));
 	const fromOthers = $derived(have.filter((p) => !!p.source).length);
+	/** Of those, the ones whose source is off or no longer here: they get no updates. */
+	const orphaned = $derived(
+		have.filter((p) => !!p.source && !others.some((s) => s.id === p.source && s.enabled)).length
+	);
 	const facts = $derived(
 		'Where the Catalog finds plugins. A source lists plugins; it does not make them.'
 	);
@@ -276,9 +281,13 @@
 					<span class="hc-eyebrow">Installed from them</span>
 					<span class="hc-stat-value">{fromOthers}</span>
 					<span class="hc-small"
-						>{fromOthers
-							? 'Updated only when you say'
-							: 'Nothing from another source runs here'}</span
+						>{!fromOthers
+							? 'Nothing from another source runs here'
+							: orphaned === fromOthers
+								? 'No updates: the source is off or removed'
+								: orphaned
+									? `Updated only when you say. ${orphaned} with no source`
+									: 'Updated only when you say'}</span
 					>
 				</div>
 				<div class="hc-stat" class:bad={wrong.length > 0}>
@@ -332,7 +341,7 @@
 					{#if seen}
 						<div class="seen">
 							<span class="mark {sourceBadge(seen).kind}" aria-hidden="true"
-								>{seen.name.slice(0, 1).toUpperCase()}</span
+								>{sourceInitial(seen)}</span
 							>
 							<div class="who">
 								<strong>{seen.name}</strong>
@@ -387,9 +396,9 @@
 					<li class="hc-panel source" class:off={!s.enabled}>
 						<div class="head">
 							<span class="mark {badge.kind}" aria-hidden="true">
-								{#if badge.kind === 'official'}<ShieldCheck size={22} />{:else}{s.name
-										.slice(0, 1)
-										.toUpperCase()}{/if}
+								{#if badge.kind === 'official'}<ShieldCheck size={22} />{:else}{sourceInitial(
+										s
+									)}{/if}
 							</span>
 							<div class="who">
 								<span class="name"
@@ -397,7 +406,7 @@
 									<span class="hc-state tag {badge.tone}">{badge.word}</span></span
 								>
 								<span class="hc-small">{sourceLine(s)}</span>
-								{#if s.description && badge.kind !== 'official'}<span class="hc-small"
+								{#if s.description && badge.kind === 'other'}<span class="hc-small"
 										>{s.description}</span
 									>{/if}
 							</div>
@@ -514,7 +523,7 @@
 				{#each suggested as offer (offer.url)}
 					<li class="hc-panel source offer">
 						<div class="head">
-							<span class="mark community" aria-hidden="true">C</span>
+							<span class="mark community" aria-hidden="true">{sourceInitial(offer)}</span>
 							<div class="who">
 								<span class="name"
 									><strong>{offer.name}</strong>

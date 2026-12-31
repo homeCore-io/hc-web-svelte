@@ -54,6 +54,8 @@
 	let registry = $state<RegistryPlugin[]>([]);
 	// The sources the Catalog reads (core 0.3.26), to say where a plugin came from.
 	let sources = $state<CatalogSource[]>([]);
+	/** Whether they have been read: until then no plugin is said to have lost its source. */
+	let sourcesRead = $state(false);
 	let noRegistry = $state<string | null>(null);
 	let runtimes = $state<number | null>(null);
 	let placed = $state<Placement[]>([]);
@@ -82,6 +84,7 @@
 			if (r.ok) {
 				registry = r.data.plugins;
 				sources = r.data.sources ?? [];
+				sourcesRead = true;
 				noRegistry = null;
 			} else noRegistry = r.error;
 		});
@@ -446,8 +449,8 @@
 										{#if r.state.detail}<span class="hc-small">{r.state.detail}</span>{/if}
 									</span>
 								</span>
-								{#if installedFrom(r.record, sources) || r.record.runtime || containmentMark(r.record) || isWithdrawn(r.record)}
-									{@const from = installedFrom(r.record, sources)}
+								{#if installedFrom(r.record, sourcesRead ? sources : null) || r.record.runtime || containmentMark(r.record) || isWithdrawn(r.record)}
+									{@const from = installedFrom(r.record, sourcesRead ? sources : null)}
 									{@const kept = containmentMark(r.record)}
 									{@const on = r.record.runtime}
 									<span class="tags">

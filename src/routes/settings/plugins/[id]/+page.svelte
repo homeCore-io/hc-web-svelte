@@ -138,6 +138,8 @@
 	let platform = $state<Platform | null>(null);
 	// The sources the Catalog reads (core 0.3.26), to say where this one came from.
 	let sources = $state<CatalogSource[]>([]);
+	/** Whether they have been read: until then the plugin is not said to have lost its source. */
+	let sourcesRead = $state(false);
 	const reg = $derived(plugin ? registryOf(plugin, registry) : registry.find((p) => p.id === id));
 	let note = $state<string | null>(null);
 	// A note about a change on its way ("…is restarting") goes once it has
@@ -229,6 +231,7 @@
 			if (!r.ok) return;
 			registry = r.data.plugins;
 			sources = r.data.sources ?? [];
+			sourcesRead = true;
 			platform = r.data.platform ?? null;
 		});
 		void findRuntime();
@@ -537,7 +540,7 @@
 
 	// ---- where it came from, and whether it is kept to its own folder ----
 	const foreign = $derived(!!reg?.source && reg.source.kind !== 'official');
-	const cameFrom = $derived(plugin ? installedFrom(plugin, sources) : null);
+	const cameFrom = $derived(plugin ? installedFrom(plugin, sourcesRead ? sources : null) : null);
 	const asksNow = $derived(
 		reg && foreign && update && plugin ? asksMore(reg, versionOf(plugin) ?? undefined, update) : []
 	);

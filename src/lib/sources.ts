@@ -93,7 +93,7 @@ export interface Hidden {
 	/** What it is, as its source says (core 0.3.26). */
 	description?: string;
 	source: { id: string; name: string };
-	code: 'official_id' | 'other_source' | 'no_build' | string;
+	code: 'official_id' | 'other_source' | 'no_build' | 'all_withdrawn' | string;
 	reason: string;
 }
 

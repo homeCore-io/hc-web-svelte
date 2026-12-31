@@ -632,7 +632,7 @@
 		const gone = preview ? preview.devices.length : mine.length;
 		const yes = await ask({
 			title: `Uninstall ${name}?`,
-			body: 'It’s stopped and its program deleted. You can add it again from the registry.',
+			body: 'It’s stopped and its program deleted. You can add it again from the Catalog.',
 			lost: [
 				...(preview
 					? preview.automations.length

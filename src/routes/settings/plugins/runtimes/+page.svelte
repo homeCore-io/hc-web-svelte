@@ -19,7 +19,7 @@
 	import { heading } from '#lib/heading.svelte.js';
 	import { clock } from '#lib/clock.svelte.js';
 	import { ago } from '#lib/card.js';
-	import { pluginLabel } from '#lib/inventory.js';
+	import { pluginLabel as labelFromId } from '#lib/inventory.js';
 	import {
 		addRuntime,
 		loadBroker,
@@ -92,6 +92,8 @@
 		if (g.ok) registry = g.data.plugins;
 	}
 	let registry = $state<RegistryPlugin[]>([]);
+	/** A plugin by the name its listing gives it, or by its id until that is read. */
+	const pluginLabel = (id: string) => registry.find((x) => x.id === id)?.name ?? labelFromId(id);
 	/** A newer version of a plugin placed here, that runs on this homeCore. */
 	const newerOf = (p: Placement) => {
 		const latest = latestOf(

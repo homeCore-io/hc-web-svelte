@@ -269,6 +269,20 @@ describe('the audit, in words', () => {
 		expect(deny('broker.deny_added')).toBe('admin refused a connection at the broker');
 	});
 
+	it('says whose containment was turned off or on, and which runtime was added', () => {
+		const said = (event_type: string, target_kind: string, target_id: string) =>
+			text(auditWords(entry({ event_type, target_kind, target_id })));
+		expect(said('plugin.uncontained', 'plugin', 'plugin.example-node')).toBe(
+			'admin turned containment off for the plugin plugin.example-node'
+		);
+		expect(said('plugin.contained', 'plugin', 'plugin.example-node')).toBe(
+			'admin turned containment on for the plugin plugin.example-node'
+		);
+		expect(said('plugin_runtime.added', 'plugin_runtime', 'rt-80f9df6b')).toBe(
+			'admin added the plugin runtime rt-80f9df6b'
+		);
+	});
+
 	it('says what was installed, and from where', () => {
 		const installed = (detail: Record<string, unknown>) =>
 			text(auditWords(entry({ event_type: 'plugin.installed', target_kind: 'plugin', detail })));

@@ -526,7 +526,9 @@ export function letOutBy(
 	const who = (p.uncontained_by ?? '').replace(/^user:/, '');
 	if (!who) return '';
 	const day = shortDay(p.uncontained_at, locale);
-	return `${who === 'whitelist' ? 'Someone at a trusted address' : who} turned containment off${day ? ` on ${day}` : ''}.`;
+	// homeCore names a request from a trusted address `ip_whitelist`.
+	const trusted = who === 'whitelist' || who === 'ip_whitelist';
+	return `${trusted ? 'Someone at a trusted address' : who} turned containment off${day ? ` on ${day}` : ''}.`;
 }
 
 /** homeCore's notice that this computer cannot contain plugins. */
@@ -567,7 +569,7 @@ function onRuntime(p: Running, on: string): Containment {
 			state: 'open',
 			word: 'Not contained',
 			tone: 'on',
-			line: `It can read everything ${on} can, its key to homeCore and the other plugins there included.`,
+			line: `It can read everything ${on} can, its key to homeCore and the other plugins there included.${letOutBy(p) ? ` ${letOutBy(p)}` : ''}`,
 			action: 'Contain it'
 		};
 	if (!p.containment)

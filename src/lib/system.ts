@@ -829,6 +829,18 @@ export function auditWords(a: AuditEntry): { t: string; strong?: boolean }[] {
 			return [who, p(' removed the devices of'), ...named('the plugin')];
 		case 'plugin.log_level_changed':
 			return [who, p(' changed how much'), ...named('a plugin'), p(' logs')];
+		case 'plugin.uncontained':
+			return [who, p(' turned containment off for'), ...named('the plugin')];
+		case 'plugin.contained':
+			return [who, p(' turned containment on for'), ...named('the plugin')];
+		case 'plugin.uninstalled':
+			return [who, p(' uninstalled'), ...named('the plugin')];
+		case 'plugin_runtime.added':
+			return [who, p(' added'), ...named('the plugin runtime')];
+		case 'plugin_runtime.removed':
+			return [who, p(' removed'), ...named('the plugin runtime')];
+		case 'plugin_runtime.login_reset':
+			return [who, p(' reset the login of'), ...named('the plugin runtime')];
 		case 'plugin_runtime.token_issued':
 			return [who, p(' made a join token for a plugin runtime')];
 		case 'system.log_level_changed':

@@ -25,7 +25,8 @@
 		type Platform,
 		versionOf,
 		type PluginRecord,
-		type RegistryPlugin
+		type RegistryPlugin,
+		isRuntimeHost
 	} from '#lib/plugins.js';
 	import {
 		installLabel,
@@ -176,7 +177,7 @@
 						sources.filter((x) => x.enabled).length > 1
 							? `From ${sources.filter((x) => x.enabled).length} sources`
 							: 'From the homeCore registry · signed releases'
-					} · ${registry.length} plugins, ${have.length} installed`
+					} · ${registry.length} plugins, ${have.filter((p) => !isRuntimeHost(p.plugin_id)).length} installed`
 				: 'From the homeCore registry · signed releases'
 	);
 	const TABS = KINDS.map(([id, label]) => ({
@@ -293,6 +294,18 @@
 	let placed = $state<{ id: string; runs: string; name: string; on: string; now: boolean } | null>(
 		null
 	);
+	// Placed, and its runtime says it keeps exiting: said here, where the
+	// person is waiting for it to start.
+	const exiting = $derived.by(() => {
+		if (!placed) return undefined;
+		const code = `crash_loop.${placed.id}`;
+		for (const p of have) {
+			if (!isRuntimeHost(p.plugin_id)) continue;
+			const n = (p.notices ?? []).find((x) => x.code === code);
+			if (n) return n;
+		}
+		return undefined;
+	});
 	// A runtime installs a placed plugin the next time it checks in, about
 	// every 30 seconds. Look for it until it runs, then open it the same way a
 	// direct install does.
@@ -412,7 +425,8 @@
 			const ids = runtimesToChoose(r);
 			if (!ids.length) return void (note = r.error);
 			choices = ids;
-			runOn = ids[0] ?? '';
+			// One too old for a source's plugin is listed, and cannot be chosen.
+			runOn = ids.find((id) => !tooOld.some((o) => o.runtime_id === id)) ?? '';
 			note = null;
 			return;
 		}
@@ -866,11 +880,24 @@
 									<legend>More than one runtime can run it. Which one?</legend>
 									{#each choices as c (c)}
 										{@const rt = runtimes.find((x) => x.runtime_id === c)}
+										{@const old = tooOld.some((o) => o.runtime_id === c)}
 										<label class="radio"
-											><input type="radio" name="runtime" value={c} bind:group={runOn} />
+											><input
+												type="radio"
+												name="runtime"
+												value={c}
+												disabled={old}
+												bind:group={runOn}
+											/>
 											<span
 												><strong>{runtimeName(rt, c)}</strong>{#if rt?.kind}<em
-														>{[rt.kind, rt.arch].filter(Boolean).join(' · ')}</em
+														>{[
+															kindName(rt.kind),
+															rt.arch,
+															old ? `version ${rt.host_version}, too old for this plugin` : ''
+														]
+															.filter(Boolean)
+															.join(' · ')}</em
 													>{/if}</span
 											></label
 										>
@@ -946,6 +973,13 @@
 											: 'installs and starts it the next time it checks in, usually within a minute'}.
 										This page opens it once it’s running;
 										<a href="/settings/plugins/runtimes">Plugin runtimes</a> shows what each one runs.
+									</p>
+								{/if}
+								{#if exiting}
+									<p class="note bad" role="alert">
+										{placed.name} was installed on {placed.on} and does not stay running.
+										{exiting.message}
+										{exiting.remedy ?? ''}
 									</p>
 								{/if}
 							{/if}
@@ -1307,6 +1341,9 @@
 		background: var(--lit-bg);
 		color: var(--lit-ink);
 		font-weight: 600;
+	}
+	.note.bad {
+		color: var(--alert);
 	}
 	.quiet {
 		margin: 0;

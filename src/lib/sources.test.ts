@@ -582,6 +582,16 @@ describe('a source’s plugin on a plugin runtime', () => {
 			source: 'community'
 		});
 		expect(open.line).toContain('everything Node upstairs can');
+		// Who let it out and when is said for a plugin on a runtime too.
+		const letOut = containmentOf({
+			contained: false,
+			status: 'active',
+			runtime: rt,
+			source: 'community',
+			uncontained_by: 'ip_whitelist',
+			uncontained_at: '2026-12-30T10:00:00Z'
+		});
+		expect(letOut.line).toContain('Someone at a trusted address turned containment off on');
 		expect(
 			containmentMark({ contained: false, status: 'active', runtime: rt, source: 'community' })
 		).toEqual({

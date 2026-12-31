@@ -13,6 +13,8 @@
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 	import Plug from '@lucide/svelte/icons/plug';
+	import PluginIcon from '#lib/components/plugins/PluginIcon.svelte';
+	import { pluginIconUrls } from '#lib/pluginIcon.js';
 	import Plus from '@lucide/svelte/icons/plus';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import SettingsPage from '#lib/components/SettingsPage.svelte';
@@ -28,6 +30,7 @@
 		heldBy,
 		incomingVersion,
 		packageOf,
+		registryOf,
 		rowsOf,
 		withHeld,
 		type PluginRecord,
@@ -238,7 +241,9 @@
 			name: r.name,
 			version: r.update!
 		}));
+		const one = updatable.length === 1 ? updatable[0]!.record : null;
 		const yes = await ask({
+			icon: one && pluginIconUrls(one, registryOf(one, registry)),
 			title:
 				list.length === 1
 					? `Update ${list[0]!.name} to ${list[0]!.version}?`
@@ -411,12 +416,14 @@
 								href={href(r.id)}
 							>
 								<span class="top">
-									<span class={`mark ${kindOf(r)}`} aria-hidden="true">
-										{#if g?.icon}<Icon name={g.icon} size={22} />{:else}<Plug
-												size={22}
-												strokeWidth={1.8}
-											/>{/if}
-									</span>
+									<PluginIcon icon={pluginIconUrls(r.record, registryOf(r.record, registry))}>
+										<span class={`mark ${kindOf(r)}`} aria-hidden="true">
+											{#if g?.icon}<Icon name={g.icon} size={22} />{:else}<Plug
+													size={22}
+													strokeWidth={1.8}
+												/>{/if}
+										</span>
+									</PluginIcon>
 									<span class="who">
 										<span class="name">{r.name}</span>
 										<span class="ver">{r.version ?? 'No version'}</span>

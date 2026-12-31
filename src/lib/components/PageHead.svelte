@@ -21,6 +21,7 @@
 	let {
 		path = [],
 		title,
+		mark,
 		state,
 		facts,
 		actions,
@@ -31,6 +32,8 @@
 		/** The pages above this one, nearest last. */
 		path?: { label: string; href: string }[];
 		title: string;
+		/** A picture before the title: a plugin's icon. */
+		mark?: Snippet;
 		state?: { kind: StateKind; word: string };
 		/** One line of facts under the title. */
 		facts?: string;
@@ -54,6 +57,7 @@
 				</nav>
 			{/if}
 			<div class="hc-page-head-title">
+				{#if mark}{@render mark()}{/if}
 				<h1 class="hc-title">{title}</h1>
 				{#if state}<span class="hc-state tag {state.kind}">{state.word}</span>{/if}
 			</div>

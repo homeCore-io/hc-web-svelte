@@ -52,10 +52,10 @@ export const loadPlugin = (id: string) => call<PluginRecord>('GET', one(id));
 export const loadRegistry = () =>
 	call<{
 		plugins: RegistryPlugin[];
-		/** The sources the Catalog reads, and what they offer that is not shown (core 0.3.25). */
+		/** The sources the Catalog reads, and what they offer that is not shown (core 0.3.26). */
 		stores?: import('./stores.js').CatalogStore[];
 		hidden?: import('./stores.js').Hidden[];
-		/** What homeCore runs on: which of a version's packages it installs (core 0.3.25). */
+		/** What homeCore runs on: which of a version's packages it installs (core 0.3.26). */
 		platform?: import('./plugins.js').Platform;
 	}>('GET', '/registry/plugins');
 
@@ -96,9 +96,9 @@ export interface Installed {
 	note?: string;
 	/** Something the install left wrong, such as an MQTT profile now in this plugin's instance. */
 	warning?: string | null;
-	/** Whether it runs kept to its own folder (core 0.3.25). */
+	/** Whether it runs kept to its own folder (core 0.3.26). */
 	contained?: boolean;
-	/** What its package asks for beyond its folder (core 0.3.25). */
+	/** What its package asks for beyond its folder (core 0.3.26). */
 	asks?: { listen?: number[]; devices?: string[] };
 }
 /** Sent to a plugin runtime instead (202): it installs it on its next check-in. */
@@ -127,7 +127,7 @@ export const install = (
 	runtimeId?: string,
 	replacePublisher = false,
 	copy?: Copy,
-	/** From another store (core 0.3.25): its id, and that the person agreed to the risk shown. */
+	/** From another store (core 0.3.26): its id, and that the person agreed to the risk shown. */
 	from?: { store: string; acceptRisk: boolean }
 ) =>
 	call<Installed | Placed>('POST', '/plugins/install', {

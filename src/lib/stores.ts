@@ -1,5 +1,5 @@
 /**
- * Plugin stores (core 0.3.25): where the Catalog finds plugins beside
+ * Plugin stores (core 0.3.26): where the Catalog finds plugins beside
  * homeCore's own registry, and what the app says about a plugin that came
  * from one. Words and choices only; the pages draw them.
  *
@@ -623,7 +623,7 @@ export function runsLine(
 }
 
 /**
- * The oldest runtime host homeCore gives a store's plugin to (core 0.3.25):
+ * The oldest runtime host homeCore gives a store's plugin to (core 0.3.26):
  * the first that keeps one to its own folder and installs nothing homeCore
  * did not check.
  */

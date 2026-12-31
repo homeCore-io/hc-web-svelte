@@ -30,7 +30,7 @@ export interface CatalogIcon {
 	/** The index's own entry; its hash changes when the picture does. */
 	icon?: { sha256?: string };
 	icon_dark?: { sha256?: string };
-	/** The store that lists it (core 0.3.25); homeCore's own registry when absent. */
+	/** The store that lists it (core 0.3.26); homeCore's own registry when absent. */
 	store?: { id: string; kind?: string };
 }
 

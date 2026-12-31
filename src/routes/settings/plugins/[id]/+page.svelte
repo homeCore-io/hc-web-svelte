@@ -134,9 +134,9 @@
 	let failed = $state<string | null>(null);
 	// The registry's plugins; this one's entry is its package's.
 	let registry = $state<RegistryPlugin[]>([]);
-	/** What homeCore runs on (core 0.3.25): which package's size to show. */
+	/** What homeCore runs on (core 0.3.26): which package's size to show. */
 	let platform = $state<Platform | null>(null);
-	// The stores the Catalog reads (core 0.3.25), to say where this one came from.
+	// The stores the Catalog reads (core 0.3.26), to say where this one came from.
 	let sources = $state<CatalogStore[]>([]);
 	const reg = $derived(plugin ? registryOf(plugin, registry) : registry.find((p) => p.id === id));
 	let note = $state<string | null>(null);
@@ -542,9 +542,9 @@
 		reg && foreign && update && plugin ? asksMore(reg, versionOf(plugin) ?? undefined, update) : []
 	);
 	// Containment is homeCore's own doing, or the doing of the runtime a
-	// plugin is on, which tells homeCore what is in force (core 0.3.25 says
+	// plugin is on, which tells homeCore what is in force (core 0.3.26 says
 	// which runtime; before that a plugin on a runtime shows none). Not on a
-	// homeCore that doesn't say (before 0.3.25).
+	// homeCore that doesn't say (before 0.3.26).
 	const contain = $derived(
 		plugin &&
 			typeof plugin.contained === 'boolean' &&

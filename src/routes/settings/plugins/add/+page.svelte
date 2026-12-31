@@ -104,7 +104,7 @@
 	);
 
 	let registry = $state<RegistryPlugin[] | null>(null);
-	/** What homeCore runs on (core 0.3.25): which package's size to show. */
+	/** What homeCore runs on (core 0.3.26): which package's size to show. */
 	let platform = $state<Platform | null>(null);
 	let runtimes = $state<Runtime[]>([]);
 	let placements = $state<Placement[]>([]);
@@ -124,7 +124,7 @@
 	// Installed plugins are left out unless asked for; the Plugins page keeps those.
 	let showInstalled = $state(showsInstalled());
 	const toggleInstalled = () => setShowsInstalled((showInstalled = !showInstalled));
-	// The stores the Catalog reads (core 0.3.25), and what they offer that is not shown.
+	// The stores the Catalog reads (core 0.3.26), and what they offer that is not shown.
 	let sources = $state<CatalogStore[]>([]);
 	let notShown = $state<Hidden[]>([]);
 	// The store filter, kept in the address so a store's row can link to its plugins.

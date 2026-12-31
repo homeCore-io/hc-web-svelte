@@ -1,5 +1,5 @@
 <!--
-	Settings › Plugins › Stores (core 0.3.25): where the Catalog finds
+	Settings › Plugins › Stores (core 0.3.26): where the Catalog finds
 	plugins. homeCore's own store is always there. Another is added by its
 	address: homeCore reads it, shows who runs it and the fingerprint of its
 	key, and asks once. The key is then pinned; a store that changes it is

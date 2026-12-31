@@ -188,20 +188,20 @@ export interface PluginRecord {
 	 * before publishers were kept.
 	 */
 	publisher?: string;
-	/** The store it was installed from, when not homeCore's own (core 0.3.25). */
+	/** The store it was installed from, when not homeCore's own (core 0.3.26). */
 	store?: string | null;
-	/** Whether homeCore keeps it to its own folder when it runs (core 0.3.25). */
+	/** Whether homeCore keeps it to its own folder when it runs (core 0.3.26). */
 	contained?: boolean;
-	/** What its package asks for beyond its own folder (core 0.3.25). */
+	/** What its package asks for beyond its own folder (core 0.3.26). */
 	asks?: { listen?: number[]; devices?: string[] } | null;
-	/** Who turned its containment off (`user:alex`) and when, while it is off (core 0.3.25). */
+	/** Who turned its containment off (`user:alex`) and when, while it is off (core 0.3.26). */
 	uncontained_by?: string;
 	uncontained_at?: string;
 	/** What is in force for the run that last started; null when not contained or not started. */
 	containment?: { files?: boolean; listening?: boolean } | null;
 	/**
 	 * The plugin runtime it runs on, when it is not homeCore itself (core
-	 * 0.3.25). With it, `contained` and `containment` are that runtime's.
+	 * 0.3.26). With it, `contained` and `containment` are that runtime's.
 	 */
 	runtime?: { id: string; name: string; kind: string } | null;
 	/** The same as a person reads it: "homeCore (registry key `prod-1`)". */
@@ -213,7 +213,7 @@ export interface PluginRecord {
 	package?: string;
 	/** The name the operator gave it ("Z-Wave upstairs"), if any (core 0.3.2). */
 	display_name?: string | null;
-	/** The name its package had when installed (core 0.3.25): for one no Catalog lists. */
+	/** The name its package had when installed (core 0.3.26): for one no Catalog lists. */
 	package_name?: string | null;
 	/** Its package carried an icon, at `/plugins/{id}/icon` (core 0.3.25). */
 	has_icon?: boolean;
@@ -228,7 +228,7 @@ export interface RegistryPlugin {
 	category?: string;
 	/** It runs once per homeCore: no "Add another" (core 0.3.2). */
 	single_instance?: boolean;
-	/** Where the Catalog found it (core 0.3.25). Absent: homeCore's own registry. */
+	/** Where the Catalog found it (core 0.3.26). Absent: homeCore's own registry. */
 	store?: { id: string; name: string; kind: string };
 	/** False for a plugin from another store: homeCore has not looked at it. */
 	reviewed?: boolean;
@@ -243,7 +243,7 @@ export interface RegistryPlugin {
 	/** What the newest version asks for beyond its own folder. */
 	asks?: { devices?: string[]; listen?: number[] };
 	/**
-	 * Where the newest version of a store's plugin can run (core 0.3.25):
+	 * Where the newest version of a store's plugin can run (core 0.3.26):
 	 * homeCore itself, or plugin runtimes of these kinds.
 	 */
 	runs?: {
@@ -495,7 +495,7 @@ export function sizeOf(
 	platform?: Platform | null
 ): string | undefined {
 	const all = r.versions.find((v) => v.version === version)?.artifacts ?? [];
-	// The package this homeCore would install (core 0.3.25 says what it runs
+	// The package this homeCore would install (core 0.3.26 says what it runs
 	// on); before that, the first Linux one.
 	const a =
 		(platform && all.find((x) => x.os === platform.os && x.arch === platform.arch)) ||
@@ -506,7 +506,7 @@ export function sizeOf(
 		: `${(a.size / 1_048_576).toFixed(1)} MB`;
 }
 
-/** What homeCore runs on, as the Catalog says it (core 0.3.25). */
+/** What homeCore runs on, as the Catalog says it (core 0.3.26). */
 export interface Platform {
 	os: string;
 	arch: string;

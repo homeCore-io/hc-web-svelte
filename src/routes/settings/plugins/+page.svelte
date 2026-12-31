@@ -52,7 +52,7 @@
 	let list = $state<PluginRecord[] | null>(null);
 	let failed = $state<string | null>(null);
 	let registry = $state<RegistryPlugin[]>([]);
-	// The stores the Catalog reads (core 0.3.25), to say where a plugin came from.
+	// The stores the Catalog reads (core 0.3.26), to say where a plugin came from.
 	let sources = $state<CatalogStore[]>([]);
 	let noRegistry = $state<string | null>(null);
 	let runtimes = $state<number | null>(null);

@@ -37,7 +37,8 @@
 		licenseLine,
 		setContained,
 		updateFrom,
-		type CatalogSource
+		type CatalogSource,
+		type Hidden
 	} from '#lib/sources.js';
 	import PluginIcon from '#lib/components/plugins/PluginIcon.svelte';
 	import { pluginIconUrls } from '#lib/pluginIcon.js';
@@ -69,6 +70,7 @@
 		updateOf,
 		nameOf,
 		packageOf,
+		firstSentence,
 		registryOf,
 		versionOf,
 		noticesOf,
@@ -141,6 +143,16 @@
 	/** Whether they have been read: until then the plugin is not said to have lost its source. */
 	let sourcesRead = $state(false);
 	const reg = $derived(plugin ? registryOf(plugin, registry) : registry.find((p) => p.id === id));
+	/** What its source lists and the Catalog does not show: a plugin with no version left to install. */
+	let notShown = $state<Hidden[]>([]);
+	/** What it is: from the Catalog, or from its source's list when the Catalog no longer shows it. */
+	const about = $derived(
+		reg?.description ||
+			(plugin?.source
+				? notShown.find((h) => h.id === packageOf(plugin!) && h.source.id === plugin!.source)
+						?.description
+				: undefined)
+	);
 	let note = $state<string | null>(null);
 	// A note about a change on its way ("…is restarting") goes once it has
 	// happened, instead of staying up while the status underneath moves on.
@@ -230,6 +242,7 @@
 		void loadRegistry().then((r) => {
 			if (!r.ok) return;
 			registry = r.data.plugins;
+			notShown = r.data.hidden ?? [];
 			sources = r.data.sources ?? [];
 			sourcesRead = true;
 			platform = r.data.platform ?? null;
@@ -542,7 +555,9 @@
 	const foreign = $derived(!!reg?.source && reg.source.kind !== 'official');
 	const cameFrom = $derived(plugin ? installedFrom(plugin, sourcesRead ? sources : null) : null);
 	const asksNow = $derived(
-		reg && foreign && update && plugin ? asksMore(reg, versionOf(plugin) ?? undefined, update) : []
+		reg && foreign && update && plugin
+			? asksMore(reg, versionOf(plugin) ?? undefined, update, plugin.asks)
+			: []
 	);
 	// Containment is homeCore's own doing, or the doing of the runtime a
 	// plugin is on, which tells homeCore what is in force (core 0.3.26 says
@@ -745,14 +760,7 @@
 		plugin?.last_heartbeat ? `${ago(clock.now - Date.parse(plugin.last_heartbeat))} ago` : undefined
 	);
 	/** What the plugin is, in its registry line's first sentence, to lead the facts. */
-	const what = $derived(
-		reg?.description
-			? (/^.*?[.!?](?=\s|$)/.exec(reg.description.trim())?.[0] ?? reg.description.trim()).replace(
-					/[.!?]$/,
-					''
-				)
-			: null
-	);
+	const what = $derived(firstSentence(about));
 	const factsLine = $derived(
 		plugin && health
 			? [

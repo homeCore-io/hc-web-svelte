@@ -315,6 +315,13 @@ export const latestOf = (r: RegistryPlugin | undefined, core?: string | null) =>
 /** The version it runs: what it says, else what was installed. */
 export const versionOf = (p: PluginRecord) => p.version ?? p.installed_version;
 
+/** A description's first sentence without its period, to lead a line of facts. */
+export function firstSentence(text: string | null | undefined): string | null {
+	const t = text?.trim();
+	if (!t) return null;
+	return (/^.*?[.!?](?=\s|$)/.exec(t)?.[0] ?? t).replace(/[.!?]$/, '');
+}
+
 /** The package a plugin runs: its own id, or for a copy the package's. */
 export const packageOf = (p: PluginRecord): string => p.package || p.plugin_id;
 

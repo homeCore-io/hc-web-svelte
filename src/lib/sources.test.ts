@@ -3,6 +3,7 @@ import {
 	ALL_SOURCES,
 	addressProblem,
 	asksMore,
+	lastReadLine,
 	asksOf,
 	byline,
 	canDo,
@@ -217,6 +218,9 @@ describe('a Catalog plugin from a source', () => {
 		expect(contactLink('dana@example.net')).toBe('mailto:dana@example.net');
 		expect(contactLink('javascript:alert(1)')).toBeNull();
 		expect(contactLink('http://example.net')).toBeNull();
+		// A trial source on this machine: its link is plain http, and not shown.
+		expect(contactLink('http://127.0.0.1:18191/who.html')).toBeNull();
+		expect(contactLink('https://fernbank.example/who')).toBe('https://fernbank.example/who');
 		expect(contactLink(undefined)).toBeNull();
 	});
 
@@ -251,6 +255,17 @@ describe('a Catalog plugin from a source', () => {
 		expect(asksMore(plugin(), '0.1.0', '0.2.0')).toEqual(['port 8123', '/dev/ttyUSB0']);
 		expect(asksMore(plugin(), '0.2.0', '0.2.0')).toEqual([]);
 		expect(asksMore(plugin(), '0.2.0', '0.1.0')).toEqual([]);
+		// The version it runs is gone from the list: what it was installed with counts.
+		expect(asksMore(plugin(), '0.0.9', '0.2.0')).toEqual([]);
+		expect(asksMore(plugin(), '0.0.9', '0.2.0', { listen: [], devices: [] })).toEqual([
+			'port 8123',
+			'/dev/ttyUSB0'
+		]);
+		expect(asksMore(plugin(), '0.0.9', '0.2.0', { listen: [8123] })).toEqual(['/dev/ttyUSB0']);
+		// And it counts over the list when both are there.
+		expect(
+			asksMore(plugin(), '0.1.0', '0.2.0', { listen: [8123], devices: ['/dev/ttyUSB0'] })
+		).toEqual([]);
 		// What it runs is not listed (withdrawn, or older than the list): nothing to compare.
 		expect(asksMore(plugin(), '0.0.1', '0.2.0')).toEqual([]);
 		expect(asksMore(plugin(), undefined, '0.2.0')).toEqual([]);
@@ -589,6 +604,25 @@ describe('a source’s plugin on a plugin runtime', () => {
 		});
 		expect([stuck.state, stuck.word, stuck.tone]).toEqual(['cannot', 'Not started', 'bad']);
 		expect(stuck.line).toContain('no Landlock');
+	});
+});
+
+describe('when a source was last read', () => {
+	const NOW = Date.parse('2026-12-31T12:00:00Z');
+	const at = (min: number) => new Date(NOW - min * 60_000).toISOString();
+	it('says it once when the list was accepted at that reading', () => {
+		expect(lastReadLine({ checked_at: at(3), accepted_at: at(3) }, NOW)).toBe('3 min ago');
+		// Seconds apart reads as the same time: "just now; ... just now" said nothing.
+		expect(lastReadLine({ checked_at: at(0), accepted_at: at(0.4) }, NOW)).toBe('just now');
+	});
+	it('says which list is in use when a later reading was not accepted', () => {
+		expect(lastReadLine({ checked_at: at(0), accepted_at: at(125) }, NOW)).toBe(
+			'just now. The list in use was read 2 h ago'
+		);
+		expect(lastReadLine({ checked_at: at(4) }, NOW)).toBe(
+			'4 min ago. No list from it has been accepted'
+		);
+		expect(lastReadLine({}, NOW)).toBeNull();
 	});
 });
 

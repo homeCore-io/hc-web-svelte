@@ -13,7 +13,6 @@
 	import SettingsPage from '#lib/components/SettingsPage.svelte';
 	import { loadRegistry, loadStatus } from '#lib/pluginAdmin.js';
 	import type { PluginRecord, RegistryPlugin } from '#lib/plugins.js';
-	import { agoOf } from '#lib/when.js';
 	import { clock } from '#lib/clock.svelte.js';
 	import {
 		SOURCES_DOCS,
@@ -22,6 +21,7 @@
 		ended,
 		confirmSourceKey,
 		contactLink,
+		lastReadLine,
 		isOfficial,
 		hostOf,
 		loadSources,
@@ -430,11 +430,7 @@
 								<dt>Signing key</dt>
 								<dd><code class="hc-num">{s.fingerprint_short}</code></dd>
 								{#if s.checked_at}<dt>Last read</dt>
-									<dd>
-										{agoOf(s.checked_at, clock.now)}{s.accepted_at && s.accepted_at !== s.checked_at
-											? `; its list was last taken ${agoOf(s.accepted_at, clock.now)}`
-											: ''}
-									</dd>{/if}
+									<dd>{lastReadLine(s, clock.now)}</dd>{/if}
 								{#if s.rules || contactLink(s.contact)}<dt>From the source</dt>
 									<dd class="links">
 										{#if s.rules}<a href={s.rules} target="_blank" rel="noreferrer">Its rules</a

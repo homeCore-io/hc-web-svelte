@@ -9,6 +9,7 @@
 import { call } from './pluginAdmin.js';
 import { compareVersions, type Notice, type PluginRecord, type RegistryPlugin } from './plugins.js';
 import { DOCS } from './docs.js';
+import { agoOf } from './when.js';
 
 /** Where the app explains sources. */
 export const SOURCES_DOCS = `${DOCS}/plugins/sources`;
@@ -89,6 +90,8 @@ export interface CatalogSource {
 export interface Hidden {
 	id: string;
 	name: string;
+	/** What it is, as its source says (core 0.3.26). */
+	description?: string;
 	source: { id: string; name: string };
 	code: 'official_id' | 'other_source' | 'no_build' | string;
 	reason: string;
@@ -387,15 +390,40 @@ export function canDo(asks: Asks, contained = true, on?: string): Can[] {
 	return out;
 }
 
-/** What `to` asks for that `from` did not: an update that asks for more says so. */
+/**
+ * What `to` asks for beyond what is in force: an update that asks for more
+ * says so. `held` is what the installed plugin was given when it was
+ * installed (its record's `asks`, core 0.3.26) and is what counts: the
+ * version it runs may no longer be in the source's list. Without it, what
+ * the list says the version `from` asks for; with neither, nothing is known
+ * and nothing is said.
+ */
 export function asksMore(
 	p: Pick<RegistryPlugin, 'versions' | 'asks'>,
 	from: string | undefined,
-	to: string
+	to: string,
+	held?: Asks | null
 ): string[] {
-	if (!from || !p.versions.some((v) => v.version === from)) return [];
-	const had = new Set(said(asksOf(p, from)));
+	const listed = !!from && p.versions.some((v) => v.version === from);
+	if (!held && !listed) return [];
+	const had = new Set(said(held ?? asksOf(p, from)));
 	return said(asksOf(p, to)).filter((x) => !had.has(x));
+}
+
+/**
+ * When a source was last read, and when a list from it was last accepted if
+ * that reads as another time: a source whose key changed or whose list was
+ * refused is still read, and keeps the list it had.
+ */
+export function lastReadLine(
+	s: Pick<Source, 'checked_at' | 'accepted_at'>,
+	now: number
+): string | null {
+	if (!s.checked_at) return null;
+	const read = agoOf(s.checked_at, now);
+	const taken = s.accepted_at ? agoOf(s.accepted_at, now) : null;
+	if (!taken) return `${read}. No list from it has been accepted`;
+	return taken === read ? read : `${read}. The list in use was read ${taken}`;
 }
 
 /** Why a plugin or one version of it was withdrawn; null when it was not. */

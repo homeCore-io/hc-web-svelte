@@ -129,12 +129,17 @@ export function instanceFacts(i: PluginInstance | undefined, now = Date.now()): 
 	if (!i) return [];
 	const out: Fact[] = [];
 	if (i.pid !== undefined) out.push({ label: 'Process id', value: String(i.pid) });
-	if (i.connects !== undefined)
+	if (i.connects !== undefined) {
+		// A plugin's first heartbeat is written before its first connection is
+		// acknowledged and says 0, though it arrived over that connection. It is
+		// counted here: "0 (never reconnected)" was shown for a connected plugin
+		// until its next heartbeat, a minute later.
+		const made = Math.max(1, i.connects);
 		out.push({
 			label: 'Connections made',
-			value:
-				i.connects <= 1 ? `${i.connects} (never reconnected)` : `${i.connects} since it started`
+			value: made === 1 ? '1 (never reconnected)' : `${made} since it started`
 		});
+	}
 	if (i.replaced !== undefined)
 		out.push({
 			label: 'Pushed off',

@@ -101,6 +101,10 @@ describe('a plugin’s running copy', () => {
 			{ label: 'Last heartbeat', value: '12 s ago' },
 			{ label: 'Copy id', value: 'a1b2' }
 		]);
+		// Its first heartbeat says 0, written before the connection it came over.
+		expect(instanceFacts({ connects: 0 }, NOW)).toEqual([
+			{ label: 'Connections made', value: '1 (never reconnected)' }
+		]);
 		const fighting = instanceFacts({ connects: 61, replaced: 60, dropped_commands: 3 }, NOW);
 		expect(fighting.map((f) => f.value)).toEqual([
 			'61 since it started',

@@ -2,8 +2,10 @@
 	A plugin's own icon, on a neutral rounded tile: the picture its author
 	shipped, served by homeCore (`pluginIconUrls`). Always an `<img>`, never
 	inline, so the file can do nothing here. In a dark theme the dark one
-	shows when the plugin has one. With no icon, or one that doesn't load,
-	the usual symbol shows instead (`children`, else a plug).
+	shows when the plugin has one; a plugin with only the usual one keeps a
+	light tile there, so a dark drawing stays visible. With no icon, or one
+	that doesn't load, the usual symbol shows instead (`children`, else a
+	plug).
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
@@ -28,7 +30,7 @@
 </script>
 
 {#if shown}
-	<span class="tile" style:--side={`${size}px`} aria-hidden="true">
+	<span class="tile" class:solo={!shown.dark} style:--side={`${size}px`} aria-hidden="true">
 		<img
 			class="light"
 			class:both={!!shown.dark}
@@ -96,11 +98,17 @@
 		:global(:root:not([data-theme='light'])) .light.both {
 			display: none;
 		}
+		:global(:root:not([data-theme='light'])) .tile.solo {
+			background: color-mix(in srgb, var(--ink) 88%, var(--surface-2));
+		}
 	}
 	:global(:root[data-theme='dark']) .dark {
 		display: block;
 	}
 	:global(:root[data-theme='dark']) .light.both {
 		display: none;
+	}
+	:global(:root[data-theme='dark']) .tile.solo {
+		background: color-mix(in srgb, var(--ink) 88%, var(--surface-2));
 	}
 </style>

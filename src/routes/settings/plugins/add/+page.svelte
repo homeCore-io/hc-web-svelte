@@ -408,7 +408,7 @@
 					<li>
 						<button type="button" class="hc-panel tile" onclick={() => pick(p.id)}>
 							<span class="top">
-								<PluginIcon icon={pluginIconUrls(null, p)} size={36}>
+								<PluginIcon icon={pluginIconUrls(null, p)} size={32}>
 									<span class="hc-item-icon" aria-hidden="true"><Plug size={16} /></span>
 								</PluginIcon>
 								<strong>{p.name}</strong>
@@ -462,7 +462,7 @@
 									aria-current={chosen?.id === p.id ? 'page' : undefined}
 									onclick={() => pick(p.id)}
 								>
-									<PluginIcon icon={pluginIconUrls(null, p)} size={36}>
+									<PluginIcon icon={pluginIconUrls(null, p)} size={32}>
 										<span class="hc-item-icon" aria-hidden="true"><Plug size={16} /></span>
 									</PluginIcon>
 									<span class="text">

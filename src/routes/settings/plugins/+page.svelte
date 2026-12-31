@@ -446,11 +446,17 @@
 										{#if r.state.detail}<span class="hc-small">{r.state.detail}</span>{/if}
 									</span>
 								</span>
-								{#if installedFrom(r.record, sources) || containmentMark(r.record) || isWithdrawn(r.record)}
+								{#if installedFrom(r.record, sources) || r.record.runtime || containmentMark(r.record) || isWithdrawn(r.record)}
 									{@const from = installedFrom(r.record, sources)}
 									{@const kept = containmentMark(r.record)}
+									{@const on = r.record.runtime}
 									<span class="tags">
 										{#if from}<span class={`hc-state tag ${from.tone}`}>{from.word}</span>{/if}
+										{#if on}<span
+												class="hc-state tag off"
+												title={`Runs on ${on.name}, a ${kindName(on.kind)} runtime`}
+												>{on.name || `${kindName(on.kind)} runtime`}</span
+											>{/if}
 										{#if kept}<span class={`hc-state tag ${kept.tone}`}>{kept.word}</span>{/if}
 										{#if isWithdrawn(r.record)}<span class="hc-state tag bad">Withdrawn</span>{/if}
 									</span>

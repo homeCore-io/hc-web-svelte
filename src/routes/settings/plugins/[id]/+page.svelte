@@ -76,7 +76,7 @@
 		type PluginRecord,
 		type RegistryPlugin
 	} from '#lib/plugins.js';
-	import { installsAtOnce } from '#lib/runtimes.js';
+	import { installsAtOnce, kindName } from '#lib/runtimes.js';
 	import {
 		install,
 		lifecycle,
@@ -541,10 +541,14 @@
 	const asksNow = $derived(
 		reg && foreign && update && plugin ? asksMore(reg, versionOf(plugin) ?? undefined, update) : []
 	);
-	// Containment is homeCore's own doing: not for a plugin on a runtime, nor
-	// on a homeCore that doesn't say (before 0.3.25).
+	// Containment is homeCore's own doing, or the doing of the runtime a
+	// plugin is on, which tells homeCore what is in force (core 0.3.25 says
+	// which runtime; before that a plugin on a runtime shows none). Not on a
+	// homeCore that doesn't say (before 0.3.25).
 	const contain = $derived(
-		plugin && plugin.managed && !runsOn && typeof plugin.contained === 'boolean'
+		plugin &&
+			typeof plugin.contained === 'boolean' &&
+			((plugin.managed && !runsOn) || !!plugin.runtime)
 			? containmentOf(plugin)
 			: null
 	);
@@ -556,7 +560,9 @@
 				title: `Run ${name} without containment?`,
 				body: `${name} restarts and is no longer kept to its own folder.`,
 				lost: [
-					'It can then read homeCore’s settings and passwords and every plugin’s files.',
+					plugin.runtime
+						? `It can then read everything ${plugin.runtime.name || 'its runtime'} can, the runtime’s key to homeCore and the other plugins there included.`
+						: 'It can then read homeCore’s settings and passwords and every plugin’s files.',
 					...(plugin.store ? ['homeCore has not made or reviewed this plugin.'] : [])
 				],
 				go: 'Run without containment',
@@ -1047,7 +1053,10 @@
 						<dd>{health.word} {health.detail}</dd>
 						<dt>Runs on</dt>
 						<dd>
-							{#if runsOn}<a href="/settings/plugins/runtimes">{runsOn.name}</a>, a plugin runtime{:else}homeCore{/if}
+							{#if runsOn}<a href="/settings/plugins/runtimes">{runsOn.name}</a>, a {plugin.runtime
+									?.kind
+									? `${kindName(plugin.runtime.kind)} `
+									: 'plugin '}runtime{:else}homeCore{/if}
 						</dd>
 						<dt>Devices</dt>
 						<dd>{mine.length}</dd>

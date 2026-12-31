@@ -19,6 +19,9 @@ import {
 	repoLink,
 	reviewLine,
 	riskOf,
+	runsLine,
+	tooOldForStores,
+	tooOldLine,
 	sourceLine,
 	storeBadge,
 	storeChips,
@@ -467,5 +470,117 @@ describe('an installed plugin', () => {
 			tone: 'off',
 			gone: true
 		});
+	});
+});
+
+describe('a store’s plugin on a plugin runtime', () => {
+	const rt = { id: 'rt-1', name: 'Node upstairs', kind: 'node' };
+	const kind = (k: string) => (k === 'node' ? 'Node.js' : k);
+
+	it('says on the install screen where it will run', () => {
+		expect(runsLine({ state: 'here' }, undefined, kind)).toEqual({
+			line: 'It runs on homeCore’s own computer, kept to its own folder.'
+		});
+		const none = runsLine({ state: 'none', kind: 'node' }, undefined, kind);
+		expect(none.on).toBeUndefined();
+		expect(none.line).toBe('It runs on a Node.js runtime, kept to its own folder there.');
+		const one = runsLine(
+			{ state: 'ready', kind: 'node', on: [{ runtime_id: 'rt-1', name: 'Node upstairs' }] },
+			undefined,
+			kind
+		);
+		expect(one.on).toBe('Node upstairs');
+		expect(one.line).toContain(
+			'It runs on Node upstairs, a Node.js runtime, kept to its own folder there.'
+		);
+		expect(one.line).toContain('checks it against the store’s signed list');
+		const two = {
+			state: 'ready',
+			kind: 'node',
+			on: [
+				{ runtime_id: 'rt-1', name: 'Node upstairs' },
+				{ runtime_id: 'rt-2', name: 'Node in the shed' }
+			]
+		};
+		expect(runsLine(two, undefined, kind).on).toBeUndefined();
+		expect(runsLine(two, undefined, kind).line).toContain('which you choose');
+		expect(runsLine(two, 'rt-2', kind).on).toBe('Node in the shed');
+	});
+
+	it('says before the install that a runtime is too old for a store’s plugin', () => {
+		expect(tooOldForStores({ host_version: '0.2.12' })).toBe(true);
+		expect(tooOldForStores({ host_version: '0.2.13' })).toBe(false);
+		expect(tooOldForStores({ host_version: '0.10.0' })).toBe(false);
+		expect(tooOldForStores({})).toBe(true);
+		expect(tooOldLine({ name: 'Node upstairs', host_version: '0.2.12' })).toBe(
+			'Node upstairs is version 0.2.12. Plugins from a store need version 0.2.13 or later, which keeps them to their own folder. Update it first: pull the newer image and restart its container.'
+		);
+		expect(tooOldLine({ name: 'Node upstairs' })).toContain('has not said which version it is');
+	});
+
+	it('says what it can do there, contained or not', () => {
+		const kept = canDo({ devices: ['/dev/ttyUSB0'] }, true, 'Node upstairs');
+		expect(kept[0]!.title).toBe('Kept to its own folder on Node upstairs');
+		expect(kept[0]!.detail).toContain('the runtime’s key to homeCore');
+		expect(kept[2]!.detail).toContain('the computer that runtime is on');
+		const open = canDo({}, false, 'Node upstairs');
+		expect(open[0]!.title).toBe('Not kept to its own folder on Node upstairs');
+		expect(open[0]!.tone).toBe('open');
+	});
+
+	it('shows what the runtime says is in force, and nothing before it says', () => {
+		const pending = containmentOf({
+			contained: true,
+			containment: null,
+			status: 'active',
+			runtime: rt
+		});
+		expect([pending.state, pending.tone]).toEqual(['pending', 'off']);
+		expect(pending.line).toContain('Node upstairs keeps it to its own folder from its next start');
+		expect(pending.line).toContain('has not said yet');
+		const on = containmentOf({
+			contained: true,
+			containment: { files: true, listening: true },
+			status: 'active',
+			runtime: rt
+		});
+		expect([on.state, on.word]).toEqual(['contained', 'Contained']);
+		expect(on.line).toContain('Kept to its own folder on Node upstairs');
+		const partial = containmentOf({
+			contained: true,
+			containment: { files: true, listening: false },
+			status: 'active',
+			runtime: rt
+		});
+		expect(partial.line).toContain('too old to limit the ports');
+		const open = containmentOf({
+			contained: false,
+			status: 'active',
+			runtime: rt,
+			store: 'community'
+		});
+		expect(open.line).toContain('everything Node upstairs can');
+		expect(
+			containmentMark({ contained: false, status: 'active', runtime: rt, store: 'community' })
+		).toEqual({
+			word: 'Not contained',
+			tone: 'on'
+		});
+		// homeCore's own plugin on a runtime, not contained: not news.
+		expect(containmentMark({ contained: false, status: 'active', runtime: rt })).toBeNull();
+		const stuck = containmentOf({
+			contained: true,
+			status: 'offline',
+			runtime: rt,
+			notices: [
+				{
+					level: 'error',
+					code: 'cannot_contain',
+					message: 'This plugin was not started. Its runtime has no Landlock.'
+				}
+			]
+		});
+		expect([stuck.state, stuck.word, stuck.tone]).toEqual(['cannot', 'Not started', 'bad']);
+		expect(stuck.line).toContain('no Landlock');
 	});
 });

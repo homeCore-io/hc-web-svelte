@@ -269,6 +269,56 @@ describe('the audit, in words', () => {
 		expect(deny('broker.deny_added')).toBe('admin refused a connection at the broker');
 	});
 
+	it('says whose containment was turned off or on, and which runtime was added', () => {
+		const said = (event_type: string, target_kind: string, target_id: string) =>
+			text(auditWords(entry({ event_type, target_kind, target_id })));
+		expect(said('plugin.uncontained', 'plugin', 'plugin.example-node')).toBe(
+			'admin turned containment off for the plugin plugin.example-node'
+		);
+		expect(said('plugin.contained', 'plugin', 'plugin.example-node')).toBe(
+			'admin turned containment on for the plugin plugin.example-node'
+		);
+		expect(said('plugin_runtime.added', 'plugin_runtime', 'rt-80f9df6b')).toBe(
+			'admin added the plugin runtime rt-80f9df6b'
+		);
+	});
+
+	it('says what was installed, and from where', () => {
+		const installed = (detail: Record<string, unknown>) =>
+			text(auditWords(entry({ event_type: 'plugin.installed', target_kind: 'plugin', detail })));
+		expect(
+			installed({
+				name: 'Example plugin',
+				version: '0.1.0',
+				source: 'community',
+				source_name: 'homeCore community plugins'
+			})
+		).toBe('admin installed the plugin Example plugin 0.1.0 from homeCore community plugins');
+		expect(
+			installed({
+				name: 'Example plugin',
+				version: '0.1.1',
+				replaced: '0.1.0',
+				source_name: 'homeCore community plugins'
+			})
+		).toBe('admin updated the plugin Example plugin to 0.1.1 from homeCore community plugins');
+		expect(installed({ name: 'Hue', version: '0.3.13', source_name: 'homeCore’s registry' })).toBe(
+			'admin installed the plugin Hue 0.3.13 from homeCore’s registry'
+		);
+		// From a core before 0.3.26: as it always read.
+		expect(installed({ name: 'Hue' })).toBe('admin installed the plugin Hue');
+	});
+
+	it('says what was done to a plugin source', () => {
+		const did = (event_type: string) =>
+			text(auditWords(entry({ event_type, target_kind: 'source', target_id: 'community' })));
+		expect(did('source.added')).toBe('admin added the plugin source community');
+		expect(did('source.refreshed')).toBe('admin read the plugin source community again');
+		expect(did('source.key_confirmed')).toBe(
+			'admin accepted the new signing key of the plugin source community'
+		);
+	});
+
 	it('puts who did what to what as a sentence', () => {
 		expect(text(auditWords(entry({})))).toBe('admin signed in');
 		expect(

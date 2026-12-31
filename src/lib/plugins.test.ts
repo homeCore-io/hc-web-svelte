@@ -98,6 +98,26 @@ describe('versions', () => {
 describe('how it is, in words', () => {
 	test('running, off, not answering', () => {
 		expect(stateOf(rec({ uptime_started: '2026-10-16T13:07:00Z' }), NOW).word).toBe('Running');
+		// Placed on a runtime, never heard from: its runtime is what starts it.
+		const placed = { id: 'rt-1', name: 'Node upstairs', kind: 'node' };
+		expect(stateOf(rec({ status: 'starting' }), NOW).word).toBe('Starting');
+		expect(stateOf(rec({ status: 'starting', runtime: placed }), NOW)).toEqual({
+			word: 'Not started yet',
+			detail: 'waiting for Node upstairs',
+			tone: 'quiet'
+		});
+		// Its runtime says it keeps exiting: said in place of whatever it was last.
+		const exits = rec({
+			status: 'offline',
+			runtime: placed,
+			notices: [{ level: 'error', code: 'crash_loop', message: 'plugin.x keeps exiting.' }]
+		});
+		expect(stateOf(exits, NOW)).toEqual({
+			word: 'Keeps exiting',
+			detail: 'each time its runtime starts it',
+			tone: 'bad'
+		});
+		expect(stateOf({ ...exits, enabled: false }, NOW).word).toBe('Turned off');
 		// Settings and System count "running" the way this list says it.
 		for (const r of [rec({}), rec({ enabled: false }), rec({ status: 'offline' })])
 			expect(isRunning(r)).toBe(stateOf(r, NOW).word === 'Running');
@@ -398,6 +418,15 @@ describe('copies of a plugin (core 0.3.2)', () => {
 		expect(nameOf(second, zwave)).toBe('Z-Wave 2');
 		expect(nameOf({ ...second, display_name: 'Z-Wave garage' }, zwave)).toBe('Z-Wave garage');
 		expect(nameOf(first, zwave)).toBe('Z-Wave');
+	});
+
+	it('keeps the name a package was installed under when no Catalog lists it', () => {
+		const gone = rec({ plugin_id: 'plugin.tidepool', package_name: 'Tidepool Pumps' });
+		expect(nameOf(gone)).toBe('Tidepool Pumps');
+		// The Catalog's name wins while there is one.
+		expect(nameOf(gone, reg('plugin.tidepool', 'Tidepool Pumps 2', ['0.1.0']))).toBe(
+			'Tidepool Pumps 2'
+		);
 	});
 
 	it('offers no registry update to an uploaded package', () => {

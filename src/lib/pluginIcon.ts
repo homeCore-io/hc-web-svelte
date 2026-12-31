@@ -30,13 +30,15 @@ export interface CatalogIcon {
 	/** The index's own entry; its hash changes when the picture does. */
 	icon?: { sha256?: string };
 	icon_dark?: { sha256?: string };
+	/** The source that lists it (core 0.3.26); homeCore's own registry when absent. */
+	source?: { id: string; kind?: string };
 }
 
 const enc = encodeURIComponent;
 
 /** `v` only makes a changed picture a new address; homeCore ignores it. */
-const url = (path: string, theme: 'light' | 'dark', v: string | undefined) =>
-	`/api/v1/plugins/${path}/icon?theme=${theme}${v ? `&v=${enc(v)}` : ''}`;
+const url = (path: string, theme: 'light' | 'dark', v: string | undefined, source?: string) =>
+	`/api/v1/plugins/${path}/icon?theme=${theme}${source ? `&source=${enc(source)}` : ''}${v ? `&v=${enc(v)}` : ''}`;
 
 /**
  * Where a plugin's icon is: its own when it is installed with one, else the
@@ -57,10 +59,15 @@ export function pluginIconUrls(
 	}
 	if (catalog?.has_icon) {
 		const path = `catalog/${enc(catalog.id)}`;
+		// A source's plugin: its icon is asked of that source, by way of homeCore.
+		const source =
+			catalog.source && catalog.source.kind !== 'official' && catalog.source.id !== 'homecore'
+				? catalog.source.id
+				: undefined;
 		return {
-			light: url(path, 'light', catalog.icon?.sha256?.slice(0, 12)),
+			light: url(path, 'light', catalog.icon?.sha256?.slice(0, 12), source),
 			...(catalog.has_icon_dark
-				? { dark: url(path, 'dark', catalog.icon_dark?.sha256?.slice(0, 12)) }
+				? { dark: url(path, 'dark', catalog.icon_dark?.sha256?.slice(0, 12), source) }
 				: {})
 		};
 	}

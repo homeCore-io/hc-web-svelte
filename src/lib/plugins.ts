@@ -188,6 +188,22 @@ export interface PluginRecord {
 	 * before publishers were kept.
 	 */
 	publisher?: string;
+	/** The source it was installed from, when not homeCore's own (core 0.3.26). */
+	source?: string | null;
+	/** Whether homeCore keeps it to its own folder when it runs (core 0.3.26). */
+	contained?: boolean;
+	/** What its package asks for beyond its own folder (core 0.3.26). */
+	asks?: { listen?: number[]; devices?: string[] } | null;
+	/** Who turned its containment off (`user:alex`) and when, while it is off (core 0.3.26). */
+	uncontained_by?: string;
+	uncontained_at?: string;
+	/** What is in force for the run that last started; null when not contained or not started. */
+	containment?: { files?: boolean; listening?: boolean } | null;
+	/**
+	 * The plugin runtime it runs on, when it is not homeCore itself (core
+	 * 0.3.26). With it, `contained` and `containment` are that runtime's.
+	 */
+	runtime?: { id: string; name: string; kind: string } | null;
 	/** The same as a person reads it: "homeCore (registry key `prod-1`)". */
 	publisher_label?: string;
 	/**
@@ -197,6 +213,8 @@ export interface PluginRecord {
 	package?: string;
 	/** The name the operator gave it ("Z-Wave upstairs"), if any (core 0.3.2). */
 	display_name?: string | null;
+	/** The name its package had when installed (core 0.3.26): for one no Catalog lists. */
+	package_name?: string | null;
 	/** Its package carried an icon, at `/plugins/{id}/icon` (core 0.3.25). */
 	has_icon?: boolean;
 	/** And one for dark themes (core 0.3.25). */
@@ -210,6 +228,33 @@ export interface RegistryPlugin {
 	category?: string;
 	/** It runs once per homeCore: no "Add another" (core 0.3.2). */
 	single_instance?: boolean;
+	/** Where the Catalog found it (core 0.3.26). Absent: homeCore's own registry. */
+	source?: { id: string; name: string; kind: string };
+	/** False for a plugin from another source: homeCore has not looked at it. */
+	reviewed?: boolean;
+	/** What an install from a source is pinned to: `community:dana/hc-shelly`. */
+	publisher?: string;
+	/** Who made it, as the source names them. */
+	author?: string;
+	repo?: string;
+	/** `open` or `closed`: whether its code can be read. */
+	source_code?: string;
+	license?: string;
+	contact?: string;
+	/** What the newest version asks for beyond its own folder. */
+	asks?: { devices?: string[]; listen?: number[] };
+	/**
+	 * Where the newest version of a source's plugin can run (core 0.3.26):
+	 * homeCore itself, or plugin runtimes of these kinds.
+	 */
+	runs?: {
+		native: boolean;
+		runtimes: { kind: string; series: string; platform: string; arch: string }[];
+	};
+	/** The source took the whole plugin back. */
+	withdrawn?: { reason?: string; date?: string } | null;
+	/** Versions the source took back, by version. */
+	withdrawn_versions?: Record<string, { reason?: string; date?: string }>;
 	/** The registry has its icon, at `/plugins/catalog/{id}/icon` (core 0.3.25). */
 	has_icon?: boolean;
 	/** And one for dark themes (core 0.3.25). */
@@ -220,6 +265,7 @@ export interface RegistryPlugin {
 	versions: {
 		version: string;
 		min_core?: string;
+		asks?: { devices?: string[]; listen?: number[] };
 		artifacts: { os: string; arch: string; size: number; runtime?: string; abi?: string }[];
 	}[];
 }
@@ -269,6 +315,13 @@ export const latestOf = (r: RegistryPlugin | undefined, core?: string | null) =>
 /** The version it runs: what it says, else what was installed. */
 export const versionOf = (p: PluginRecord) => p.version ?? p.installed_version;
 
+/** A description's first sentence without its period, to lead a line of facts. */
+export function firstSentence(text: string | null | undefined): string | null {
+	const t = text?.trim();
+	if (!t) return null;
+	return (/^.*?[.!?](?=\s|$)/.exec(t)?.[0] ?? t).replace(/[.!?]$/, '');
+}
+
 /** The package a plugin runs: its own id, or for a copy the package's. */
 export const packageOf = (p: PluginRecord): string => p.package || p.plugin_id;
 
@@ -276,7 +329,12 @@ export const packageOf = (p: PluginRecord): string => p.package || p.plugin_id;
 export const registryOf = (
 	p: PluginRecord,
 	registry: RegistryPlugin[] = []
-): RegistryPlugin | undefined => registry.find((r) => r.id === packageOf(p));
+): RegistryPlugin | undefined =>
+	registry.find((r) => r.id === packageOf(p) && (p.source ?? null) === sourceIdOf(r));
+
+/** The source a Catalog entry is from; null for homeCore's own registry. */
+const sourceIdOf = (r: RegistryPlugin) =>
+	r.source && r.source.kind !== 'official' && r.source.id !== 'homecore' ? r.source.id : null;
 
 /**
  * A newer version in the registry that runs on `core`, if there is one. Not
@@ -301,6 +359,13 @@ export type Tone = 'good' | 'quiet' | 'bad';
 /** Running as the Plugins list says it: turned on and active. */
 export const isRunning = (p: PluginRecord) => p.enabled && p.status === 'active';
 
+/**
+ * What its runtime says of a placed plugin that exits as often as it is
+ * started, with its last output: the `crash_loop` notice (core 0.3.26).
+ */
+export const keepsExiting = (p: Pick<PluginRecord, 'notices'>) =>
+	(p.notices ?? []).find((n) => n.code === 'crash_loop');
+
 /** Its state in words: "Running since 15:07", "Offline — last heard 3 h ago". */
 export function stateOf(
 	p: PluginRecord,
@@ -322,11 +387,18 @@ export function stateOf(
 		const ms = now - at.getTime();
 		return ms < 86_400_000 ? `since ${timeOf(at)}` : `for ${ago(ms)}`;
 	};
+	// On a plugin runtime, which says it exits as often as it is started
+	// (core 0.3.26 says so on the plugin too).
+	if (keepsExiting(p))
+		return { word: 'Keeps exiting', detail: 'each time its runtime starts it', tone: 'bad' };
 	switch (p.status) {
 		case 'active':
 			return { word: 'Running', detail: since(p.uptime_started), tone: 'good' };
 		case 'starting':
-			return { word: 'Starting', detail: '', tone: 'quiet' };
+			// Placed on a runtime and not heard from yet: the runtime starts it.
+			return p.runtime?.name
+				? { word: 'Not started yet', detail: `waiting for ${p.runtime.name}`, tone: 'quiet' }
+				: { word: 'Starting', detail: '', tone: 'quiet' };
 		case 'stopped':
 			return { word: 'Stopped', detail: '', tone: 'quiet' };
 		case 'offline':
@@ -395,7 +467,7 @@ export function nameOf(p: PluginRecord, r?: RegistryPlugin): string {
 	const known = knownPluginName(p.plugin_id);
 	if (known) return known;
 	const copy = packageOf(p) !== p.plugin_id ? copyOf(p.plugin_id) : undefined;
-	const base = knownPluginName(packageOf(p)) ?? r?.name;
+	const base = knownPluginName(packageOf(p)) ?? r?.name ?? (p.package_name || undefined);
 	if (copy && base) return `${base} ${copy[1]}`;
 	return base ?? pluginLabel(p.plugin_id);
 }
@@ -439,9 +511,27 @@ export const named = (registry: RegistryPlugin[]): RegistryPlugin[] =>
 	registry.map((r) => ({ ...r, name: knownPluginName(r.id) ?? r.name }));
 
 /** "4.0 MB" for this machine's artifact, if the registry says. */
-export function sizeOf(r: RegistryPlugin, version: string): string | undefined {
-	const a = r.versions.find((v) => v.version === version)?.artifacts.find((x) => x.os === 'linux');
-	return a ? `${(a.size / 1_048_576).toFixed(1)} MB` : undefined;
+export function sizeOf(
+	r: RegistryPlugin,
+	version: string,
+	platform?: Platform | null
+): string | undefined {
+	const all = r.versions.find((v) => v.version === version)?.artifacts ?? [];
+	// The package this homeCore would install (core 0.3.26 says what it runs
+	// on); before that, the first Linux one.
+	const a =
+		(platform && all.find((x) => x.os === platform.os && x.arch === platform.arch)) ||
+		all.find((x) => x.os === (platform?.os ?? 'linux'));
+	if (!a) return undefined;
+	return a.size < 104_858
+		? `${Math.max(1, Math.round(a.size / 1024))} KB`
+		: `${(a.size / 1_048_576).toFixed(1)} MB`;
+}
+
+/** What homeCore runs on, as the Catalog says it (core 0.3.26). */
+export interface Platform {
+	os: string;
+	arch: string;
 }
 
 // ---- actions ----

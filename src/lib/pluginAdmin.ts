@@ -9,7 +9,7 @@ import type { LogLine, PluginRecord, RegistryPlugin, StreamEvent } from './plugi
 export type Answer<T> =
 	{ ok: true; data: T } | { ok: false; error: string; status?: number; body?: unknown };
 
-async function call<T>(method: string, path: string, body?: unknown): Promise<Answer<T>> {
+export async function call<T>(method: string, path: string, body?: unknown): Promise<Answer<T>> {
 	let res: Response;
 	try {
 		res = await fetch(`/api/v1${path}`, {
@@ -49,7 +49,15 @@ const one = (id: string) => `/plugins/${encodeURIComponent(id)}`;
 export const loadPlugins = () => call<PluginRecord[]>('GET', '/plugins');
 export const loadStatus = () => call<PluginRecord[]>('GET', '/plugins/status');
 export const loadPlugin = (id: string) => call<PluginRecord>('GET', one(id));
-export const loadRegistry = () => call<{ plugins: RegistryPlugin[] }>('GET', '/registry/plugins');
+export const loadRegistry = () =>
+	call<{
+		plugins: RegistryPlugin[];
+		/** The sources the Catalog reads, and what they offer that is not shown (core 0.3.26). */
+		sources?: import('./sources.js').CatalogSource[];
+		hidden?: import('./sources.js').Hidden[];
+		/** What homeCore runs on: which of a version's packages it installs (core 0.3.26). */
+		platform?: import('./plugins.js').Platform;
+	}>('GET', '/registry/plugins');
 
 export const lifecycle = (id: string, what: 'start' | 'stop' | 'restart') =>
 	call<{ ok: boolean }>('POST', `${one(id)}/${what}`);
@@ -88,6 +96,10 @@ export interface Installed {
 	note?: string;
 	/** Something the install left wrong, such as an MQTT profile now in this plugin's instance. */
 	warning?: string | null;
+	/** Whether it runs kept to its own folder (core 0.3.26). */
+	contained?: boolean;
+	/** What its package asks for beyond its folder (core 0.3.26). */
+	asks?: { listen?: number[]; devices?: string[] };
 }
 /** Sent to a plugin runtime instead (202): it installs it on its next check-in. */
 export interface Placed {
@@ -114,10 +126,13 @@ export const install = (
 	version?: string,
 	runtimeId?: string,
 	replacePublisher = false,
-	copy?: Copy
+	copy?: Copy,
+	/** From another source (core 0.3.26): its id, and that the person agreed to the risk shown. */
+	from?: { source: string; acceptRisk: boolean }
 ) =>
 	call<Installed | Placed>('POST', '/plugins/install', {
 		id,
+		...(from ? { source: from.source, accept_risk: from.acceptRisk } : {}),
 		...(version ? { version } : {}),
 		...(runtimeId ? { runtime_id: runtimeId } : {}),
 		...(replacePublisher ? { replace_publisher: true } : {}),

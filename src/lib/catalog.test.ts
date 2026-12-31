@@ -22,6 +22,15 @@ describe('an installed plugin in the Catalog', () => {
 	test('a version that isn’t known is said so, not left blank', () => {
 		expect(installedText(rec('0.1.14'))).toBe('Installed · 0.1.14');
 		expect(installedText(rec())).toBe('Installed, version unknown');
+		expect(installedText(rec('0.1.14'), 'prod-1')).toBe('Installed · 0.1.14 · from homeCore');
+		// One from another source is never said to be from homeCore.
+		const theirs = { ...rec('0.2.0'), source: 'sams' } as PluginRecord;
+		expect(installedText(theirs, 'sams:community:dana/hc-x', 'Sam’s plugins')).toBe(
+			'Installed · 0.2.0 · from Sam’s plugins'
+		);
+		expect(installedText(theirs, 'sams:community:dana/hc-x')).toBe(
+			'Installed · 0.2.0 · from another source'
+		);
 	});
 	test('an update only over a known, older version', () => {
 		expect(installLabel('Caséta', '0.1.15')).toBe('Install Caséta');

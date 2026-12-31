@@ -37,6 +37,7 @@
 		type RegistryPlugin
 	} from '#lib/plugins.js';
 	import { ask } from '#lib/confirm.svelte.js';
+	import { containmentMark, installedFrom, isWithdrawn, type CatalogSource } from '#lib/sources.js';
 	import { kindName } from '#lib/runtimes.js';
 	import {
 		loadInterpreters,
@@ -51,6 +52,10 @@
 	let list = $state<PluginRecord[] | null>(null);
 	let failed = $state<string | null>(null);
 	let registry = $state<RegistryPlugin[]>([]);
+	// The sources the Catalog reads (core 0.3.26), to say where a plugin came from.
+	let sources = $state<CatalogSource[]>([]);
+	/** Whether they have been read: until then no plugin is said to have lost its source. */
+	let sourcesRead = $state(false);
 	let noRegistry = $state<string | null>(null);
 	let runtimes = $state<number | null>(null);
 	let placed = $state<Placement[]>([]);
@@ -78,6 +83,8 @@
 		void loadRegistry().then((r) => {
 			if (r.ok) {
 				registry = r.data.plugins;
+				sources = r.data.sources ?? [];
+				sourcesRead = true;
 				noRegistry = null;
 			} else noRegistry = r.error;
 		});
@@ -163,7 +170,11 @@
 		const t = setInterval(() => void load(), 2000);
 		return () => clearInterval(t);
 	});
-	const updatable = $derived(rows.filter((r) => r.update && !arriving.has(r.id)));
+	// A plugin from another source is updated on its own page, where what the
+	// new version asks for is shown: never in passing.
+	const updatable = $derived(
+		rows.filter((r) => r.update && !arriving.has(r.id) && !r.record.source)
+	);
 	const updates = $derived(updatable.length);
 	const href = (id: string) => `/settings/plugins/${encodeURIComponent(id)}`;
 
@@ -288,6 +299,11 @@
 	<SettingsPage title="Plugins" {facts}>
 		{#snippet actions()}
 			{#if session.can('plugins:write')}
+				{#if session.isAdmin && sources.length}
+					<a class="hc-btn" href="/settings/plugins/sources"
+						>Sources{sources.length > 1 ? ` · ${sources.length}` : ''}</a
+					>
+				{/if}
 				<a class="hc-btn" href="/settings/plugins/runtimes"
 					>Runtimes{runtimes === null ? '' : ` · ${runtimes || 'none'}`}{#if behind.size}<span
 							class="hc-state on">{updateWord(behindKind)}</span
@@ -433,6 +449,21 @@
 										{#if r.state.detail}<span class="hc-small">{r.state.detail}</span>{/if}
 									</span>
 								</span>
+								{#if installedFrom(r.record, sourcesRead ? sources : null) || r.record.runtime || containmentMark(r.record) || isWithdrawn(r.record)}
+									{@const from = installedFrom(r.record, sourcesRead ? sources : null)}
+									{@const kept = containmentMark(r.record)}
+									{@const on = r.record.runtime}
+									<span class="tags">
+										{#if from}<span class={`hc-state tag ${from.tone}`}>{from.word}</span>{/if}
+										{#if on}<span
+												class="hc-state tag off"
+												title={`Runs on ${on.name}, a ${kindName(on.kind)} runtime`}
+												>{on.name || `${kindName(on.kind)} runtime`}</span
+											>{/if}
+										{#if kept}<span class={`hc-state tag ${kept.tone}`}>{kept.word}</span>{/if}
+										{#if isWithdrawn(r.record)}<span class="hc-state tag bad">Withdrawn</span>{/if}
+									</span>
+								{/if}
 								<span class="hc-small what" class:bad={!!r.notice}
 									>{r.notice ? r.notice.message : r.what || holds[r.id] || 'No devices yet'}</span
 								>
@@ -643,6 +674,11 @@
 	.name {
 		font-weight: 600;
 		overflow-wrap: anywhere;
+	}
+	.tags {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
 	}
 	.ver {
 		font-family: var(--font-num);

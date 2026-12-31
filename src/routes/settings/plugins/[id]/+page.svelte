@@ -8,6 +8,12 @@
 <script lang="ts">
 	import CircleArrowUp from '@lucide/svelte/icons/circle-arrow-up';
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
+	import FolderLock from '@lucide/svelte/icons/folder-lock';
+	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+	import FolderOpen from '@lucide/svelte/icons/folder-open';
+	import Globe from '@lucide/svelte/icons/globe';
+	import Library from '@lucide/svelte/icons/library';
+	import Usb from '@lucide/svelte/icons/usb';
 	import { whileShown } from '#lib/refresh.js';
 	import { timeOf } from '#lib/when.js';
 	import { fieldsOf, tidyLog } from '#lib/system.js';
@@ -20,6 +26,20 @@
 	import { clock } from '#lib/clock.svelte.js';
 	import { live } from '#lib/live.svelte.js';
 	import { ask } from '#lib/confirm.svelte.js';
+	import {
+		asksMore,
+		containmentOf,
+		installedFrom,
+		originLine,
+		ended,
+		repoLink,
+		reviewLine,
+		licenseLine,
+		setContained,
+		updateFrom,
+		type CatalogSource,
+		type Hidden
+	} from '#lib/sources.js';
 	import PluginIcon from '#lib/components/plugins/PluginIcon.svelte';
 	import { pluginIconUrls } from '#lib/pluginIcon.js';
 	import { devices } from '#lib/devices.svelte.js';
@@ -43,12 +63,14 @@
 		dangerous,
 		latestOf,
 		sizeOf,
+		type Platform,
 		startedAgain,
 		stateOf,
 		incomingVersion,
 		updateOf,
 		nameOf,
 		packageOf,
+		firstSentence,
 		registryOf,
 		versionOf,
 		noticesOf,
@@ -56,7 +78,7 @@
 		type PluginRecord,
 		type RegistryPlugin
 	} from '#lib/plugins.js';
-	import { installsAtOnce } from '#lib/runtimes.js';
+	import { installsAtOnce, kindName } from '#lib/runtimes.js';
 	import {
 		install,
 		lifecycle,
@@ -114,7 +136,23 @@
 	let failed = $state<string | null>(null);
 	// The registry's plugins; this one's entry is its package's.
 	let registry = $state<RegistryPlugin[]>([]);
+	/** What homeCore runs on (core 0.3.26): which package's size to show. */
+	let platform = $state<Platform | null>(null);
+	// The sources the Catalog reads (core 0.3.26), to say where this one came from.
+	let sources = $state<CatalogSource[]>([]);
+	/** Whether they have been read: until then the plugin is not said to have lost its source. */
+	let sourcesRead = $state(false);
 	const reg = $derived(plugin ? registryOf(plugin, registry) : registry.find((p) => p.id === id));
+	/** What its source lists and the Catalog does not show: a plugin with no version left to install. */
+	let notShown = $state<Hidden[]>([]);
+	/** What it is: from the Catalog, or from its source's list when the Catalog no longer shows it. */
+	const about = $derived(
+		reg?.description ||
+			(plugin?.source
+				? notShown.find((h) => h.id === packageOf(plugin!) && h.source.id === plugin!.source)
+						?.description
+				: undefined)
+	);
 	let note = $state<string | null>(null);
 	// A note about a change on its way ("…is restarting") goes once it has
 	// happened, instead of staying up while the status underneath moves on.
@@ -201,7 +239,14 @@
 	);
 	onMount(() => {
 		void load();
-		void loadRegistry().then((r) => r.ok && (registry = r.data.plugins));
+		void loadRegistry().then((r) => {
+			if (!r.ok) return;
+			registry = r.data.plugins;
+			notShown = r.data.hidden ?? [];
+			sources = r.data.sources ?? [];
+			sourcesRead = true;
+			platform = r.data.platform ?? null;
+		});
 		void findRuntime();
 		void findPublisher();
 		const stop = live.listen((f) => {
@@ -270,7 +315,7 @@
 	const health = $derived(plugin ? stateOf(plugin, clock.now) : null);
 	const update = $derived(plugin ? updateOf(plugin, reg, core.version) : undefined);
 	const size = $derived(
-		plugin && reg && versionOf(plugin) ? sizeOf(reg, versionOf(plugin)!) : undefined
+		plugin && reg && versionOf(plugin) ? sizeOf(reg, versionOf(plugin)!, platform) : undefined
 	);
 	const actions = $derived(
 		plugin?.capabilities?.actions?.filter(
@@ -458,7 +503,11 @@
 		const yes = await ask({
 			icon: pluginIconUrls(plugin, reg),
 			title: `Update ${name} to ${update}?`,
-			body: `Downloads it from the registry (${sizeOf(reg!, update) ?? 'signed'}), checks its signature, and restarts ${name}. Its settings stay${mine.length ? `; ${its(mine.length, 'is', 'are')} back within moments` : ''}.`,
+			body: foreign
+				? `Downloads it from ${reg?.repo ? `github.com/${reg.repo}` : 'where its source says'}, checks it against the list ${reg?.source?.name ?? 'its source'} signed, and restarts ${name}. ${reviewLine(reg!) ?? ''} Its settings stay.`
+				: `Downloads it from the registry (${sizeOf(reg!, update, platform) ?? 'signed'}), checks its signature, and restarts ${name}. Its settings stay${mine.length ? `; ${its(mine.length, 'is', 'are')} back within moments` : ''}.`,
+			// An update that asks for more says so, and needs this yes.
+			lost: asksNow.length ? [`This version asks for more: ${asksNow.join(', ')}.`] : [],
 			go: 'Update'
 		});
 		if (!yes) return;
@@ -479,7 +528,8 @@
 			version,
 			runsOn?.id,
 			replacePublisher,
-			{ instance: id }
+			{ instance: id },
+			updateFrom(reg)
 		);
 		busy = false;
 		updatingTo = null;
@@ -498,6 +548,53 @@
 		// The banner says it's on its way and the page watches for it.
 		if (r.ok && wasPlaced(r.data)) await findRuntime();
 		if (r.ok && !wasPlaced(r.data) && r.data.activated) expect('running', r.data.version);
+		await load();
+	}
+
+	// ---- where it came from, and whether it is kept to its own folder ----
+	const foreign = $derived(!!reg?.source && reg.source.kind !== 'official');
+	const cameFrom = $derived(plugin ? installedFrom(plugin, sourcesRead ? sources : null) : null);
+	const asksNow = $derived(
+		reg && foreign && update && plugin
+			? asksMore(reg, versionOf(plugin) ?? undefined, update, plugin.asks)
+			: []
+	);
+	// Containment is homeCore's own doing, or the doing of the runtime a
+	// plugin is on, which tells homeCore what is in force (core 0.3.26 says
+	// which runtime; before that a plugin on a runtime shows none). Not on a
+	// homeCore that doesn't say (before 0.3.26).
+	const contain = $derived(
+		plugin &&
+			typeof plugin.contained === 'boolean' &&
+			((plugin.managed && !runsOn) || !!plugin.runtime)
+			? containmentOf(plugin)
+			: null
+	);
+	async function toggleContained() {
+		if (!plugin || !contain) return;
+		const on = contain.state === 'open';
+		if (!on) {
+			const yes = await ask({
+				title: `Run ${name} without containment?`,
+				body: `${name} restarts and is no longer kept to its own folder.`,
+				lost: [
+					plugin.runtime
+						? `It can then read everything ${plugin.runtime.name || 'its runtime'} can, the runtime’s key to homeCore and the other plugins there included.`
+						: 'It can then read homeCore’s settings and passwords and every plugin’s files.',
+					...(plugin.source ? ['homeCore has not made or reviewed this plugin.'] : [])
+				],
+				go: 'Run without containment',
+				danger: true
+			});
+			if (!yes) return;
+		}
+		busy = true;
+		const r = await setContained(id, on);
+		busy = false;
+		if (!r.ok) return void (note = r.error);
+		note = on
+			? `${name} is kept to its own folder from its next start; it is restarting.`
+			: `${name} runs without containment; it is restarting.`;
 		await load();
 	}
 
@@ -535,7 +632,7 @@
 		const gone = preview ? preview.devices.length : mine.length;
 		const yes = await ask({
 			title: `Uninstall ${name}?`,
-			body: 'It’s stopped and its program deleted. You can add it again from the registry.',
+			body: 'It’s stopped and its program deleted. You can add it again from the Catalog.',
 			lost: [
 				...(preview
 					? preview.automations.length
@@ -663,14 +760,7 @@
 		plugin?.last_heartbeat ? `${ago(clock.now - Date.parse(plugin.last_heartbeat))} ago` : undefined
 	);
 	/** What the plugin is, in its registry line's first sentence, to lead the facts. */
-	const what = $derived(
-		reg?.description
-			? (/^.*?[.!?](?=\s|$)/.exec(reg.description.trim())?.[0] ?? reg.description.trim()).replace(
-					/[.!?]$/,
-					''
-				)
-			: null
-	);
+	const what = $derived(firstSentence(about));
 	const factsLine = $derived(
 		plugin && health
 			? [
@@ -974,7 +1064,10 @@
 						<dd>{health.word} {health.detail}</dd>
 						<dt>Runs on</dt>
 						<dd>
-							{#if runsOn}<a href="/settings/plugins/runtimes">{runsOn.name}</a>, a plugin runtime{:else}homeCore{/if}
+							{#if runsOn}<a href="/settings/plugins/runtimes">{runsOn.name}</a>, a {plugin.runtime
+									?.kind
+									? `${kindName(plugin.runtime.kind)} `
+									: 'plugin '}runtime{:else}homeCore{/if}
 						</dd>
 						<dt>Devices</dt>
 						<dd>{mine.length}</dd>
@@ -1010,6 +1103,93 @@
 						</p>
 					</div>
 				</section>
+
+				{#if cameFrom || contain}
+					{@const asked = [
+						...(plugin.asks?.listen ?? []).map((port) => `port ${port}`),
+						...(plugin.asks?.devices ?? [])
+					]}
+					<section class="hc-panel" aria-label="Where it comes from and what it can reach">
+						<div class="hc-panel-head">
+							<h2 class="hc-eyebrow">{cameFrom ? 'Where it comes from' : 'What it can reach'}</h2>
+						</div>
+						<ul class="origin">
+							{#if cameFrom}
+								<li>
+									<span class="sign" aria-hidden="true"><Library size={18} /></span>
+									<span class="what">
+										<span class="line"
+											><strong
+												>{sources.find((s) => s.id === plugin?.source)?.name ?? 'A source'}</strong
+											>
+											<span class={`hc-state tag ${cameFrom.tone}`}>{cameFrom.word}</span></span
+										>
+										<span class="hc-small"
+											>{cameFrom.gone
+												? 'It gets no updates while its source is off or removed.'
+												: ((reg && reviewLine(reg)) ??
+													'Not reviewed, tested or vouched for by homeCore.')}</span
+										>
+										{#if reg && foreign}
+											<span class="hc-small"
+												>{#if repoLink(reg)}<a href={repoLink(reg)} target="_blank" rel="noreferrer"
+														>{originLine(reg)}</a
+													>{:else}{originLine(reg)}{/if}. {licenseLine(reg)}. Updates must come from
+												the same place.</span
+											>
+										{/if}
+									</span>
+								</li>
+							{/if}
+							{#if contain}
+								<li class={contain.state}>
+									<span class="sign" aria-hidden="true"
+										>{#if contain.state === 'open' || contain.state === 'cannot'}<FolderOpen
+												size={18}
+											/>{:else}<FolderLock size={18} />{/if}</span
+									>
+									<span class="what">
+										<span class="line"
+											><strong>{contain.word}</strong>
+											{#if canWrite}
+												<button
+													type="button"
+													class="hc-btn small"
+													disabled={busy}
+													onclick={toggleContained}>{contain.action}</button
+												>
+											{/if}</span
+										>
+										<span class="hc-small">{contain.line}</span>
+									</span>
+								</li>
+								{#if asked.length}
+									<li class="asks">
+										<span class="sign" aria-hidden="true"><Usb size={18} /></span>
+										<span class="what">
+											<strong>Its package asks for {asked.join(', ')}</strong>
+											<span class="hc-small"
+												>Beyond its own folder, that is all it may open while contained.</span
+											>
+										</span>
+									</li>
+								{/if}
+								{#if plugin.source}
+									<li class="open">
+										<span class="sign" aria-hidden="true"><Globe size={18} /></span>
+										<span class="what">
+											<strong>Can reach your network and the internet</strong>
+											<span class="hc-small"
+												>Every plugin that talks to devices can. homeCore cannot limit where it
+												connects.</span
+											>
+										</span>
+									</li>
+								{/if}
+							{/if}
+						</ul>
+					</section>
+				{/if}
 
 				{#if remedied || facts.length || copies.length}
 					<section class="hc-panel">
@@ -1188,11 +1368,34 @@
 					{/if}
 				</div>
 			{/if}
-			{#each noticesOf(plugin) as n (n.code)}
-				<div class="hc-notice" class:bad={n.level === 'error'}>
+			{#if contain && (contain.state === 'cannot' || (contain.state === 'open' && plugin.source))}
+				<div class="hc-notice" class:bad={contain.state === 'cannot'}>
 					<span class="hc-notice-text"
-						>{n.message}{#if n.remedy}{' '}<span class="more">{n.remedy}</span>{/if}</span
+						>{contain.word}.
+						<span class="more">{contain.line}</span></span
 					>
+					{#if canWrite}
+						<button type="button" class="hc-btn" disabled={busy} onclick={toggleContained}
+							>{contain.action}</button
+						>
+					{/if}
+				</div>
+			{/if}
+			{#each noticesOf(plugin).filter((n) => !(contain?.state === 'cannot' && n.code === 'cannot_contain')) as n (n.code)}
+				<div class="hc-notice" class:bad={n.level === 'error' || n.code === 'withdrawn'}>
+					{#if n.code === 'withdrawn'}<TriangleAlert size={18} />{/if}
+					<span class="hc-notice-text"
+						>{n.remedy ? ended(n.message) : n.message}{#if n.remedy}{' '}<span class="more"
+								>{ended(n.remedy)}</span
+							>{/if}</span
+					>
+					{#if n.code === 'withdrawn' && canWrite}
+						<a
+							class="hc-btn"
+							href={`/settings/plugins/add?id=${encodeURIComponent(reg?.id ?? plugin.package ?? id)}`}
+							>See it in the Catalog</a
+						>
+					{/if}
 				</div>
 			{/each}
 
@@ -1324,6 +1527,56 @@
 	}
 	.stack p {
 		margin: 0;
+	}
+	.origin {
+		list-style: none;
+		margin: 0;
+		padding: var(--space-4);
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-3);
+	}
+	.origin li {
+		display: flex;
+		align-items: flex-start;
+		gap: var(--space-3);
+	}
+	.origin .sign {
+		flex: none;
+		width: 34px;
+		height: 34px;
+		display: grid;
+		place-items: center;
+		border-radius: var(--r-m);
+		background: var(--surface-2);
+		color: var(--ink-2);
+	}
+	.origin .contained .sign {
+		background: var(--state-good-bg);
+		color: var(--state-good-ink);
+	}
+	.origin .open .sign,
+	.origin .asks .sign {
+		background: var(--lit-bg);
+		color: var(--lit-ink);
+	}
+	.origin .cannot .sign {
+		background: var(--state-bad-bg);
+		color: var(--state-bad-ink);
+	}
+	.origin .what {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		min-width: 0;
+		flex: 1;
+	}
+	.origin .line {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-2);
 	}
 	.cols {
 		display: grid;

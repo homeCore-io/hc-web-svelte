@@ -37,6 +37,7 @@
 		type RegistryPlugin
 	} from '#lib/plugins.js';
 	import { ask } from '#lib/confirm.svelte.js';
+	import { containmentMark, installedFrom, isWithdrawn, type CatalogStore } from '#lib/stores.js';
 	import { kindName } from '#lib/runtimes.js';
 	import {
 		loadInterpreters,
@@ -51,6 +52,8 @@
 	let list = $state<PluginRecord[] | null>(null);
 	let failed = $state<string | null>(null);
 	let registry = $state<RegistryPlugin[]>([]);
+	// The stores the Catalog reads (core 0.3.25), to say where a plugin came from.
+	let sources = $state<CatalogStore[]>([]);
 	let noRegistry = $state<string | null>(null);
 	let runtimes = $state<number | null>(null);
 	let placed = $state<Placement[]>([]);
@@ -78,6 +81,7 @@
 		void loadRegistry().then((r) => {
 			if (r.ok) {
 				registry = r.data.plugins;
+				sources = r.data.stores ?? [];
 				noRegistry = null;
 			} else noRegistry = r.error;
 		});
@@ -163,7 +167,11 @@
 		const t = setInterval(() => void load(), 2000);
 		return () => clearInterval(t);
 	});
-	const updatable = $derived(rows.filter((r) => r.update && !arriving.has(r.id)));
+	// A plugin from another store is updated on its own page, where what the
+	// new version asks for is shown: never in passing.
+	const updatable = $derived(
+		rows.filter((r) => r.update && !arriving.has(r.id) && !r.record.store)
+	);
 	const updates = $derived(updatable.length);
 	const href = (id: string) => `/settings/plugins/${encodeURIComponent(id)}`;
 
@@ -288,6 +296,11 @@
 	<SettingsPage title="Plugins" {facts}>
 		{#snippet actions()}
 			{#if session.can('plugins:write')}
+				{#if session.isAdmin && sources.length}
+					<a class="hc-btn" href="/settings/plugins/stores"
+						>Stores{sources.length > 1 ? ` · ${sources.length}` : ''}</a
+					>
+				{/if}
 				<a class="hc-btn" href="/settings/plugins/runtimes"
 					>Runtimes{runtimes === null ? '' : ` · ${runtimes || 'none'}`}{#if behind.size}<span
 							class="hc-state on">{updateWord(behindKind)}</span
@@ -430,6 +443,14 @@
 									</span>
 									<span class="state">
 										<span class={`hc-state ${kindOf(r)}`}>{r.state.word}</span>
+										{#if installedFrom(r.record, sources)}<span class="hc-state off"
+												>{installedFrom(r.record, sources)?.word}</span
+											>{/if}
+										{#if containmentMark(r.record)}<span
+												class={`hc-state ${containmentMark(r.record)?.tone}`}
+												>{containmentMark(r.record)?.word}</span
+											>{/if}
+										{#if isWithdrawn(r.record)}<span class="hc-state bad">Withdrawn</span>{/if}
 										{#if r.state.detail}<span class="hc-small">{r.state.detail}</span>{/if}
 									</span>
 								</span>

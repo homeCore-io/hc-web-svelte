@@ -1,0 +1,606 @@
+<!--
+	Settings › Plugins › Stores (core 0.3.25): where the Catalog finds
+	plugins. homeCore's own store is always there. Another is added by its
+	address: homeCore reads it, shows who runs it and the fingerprint of its
+	key, and asks once. The key is then pinned; a store that changes it is
+	refused until an admin confirms the new one here.
+-->
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { session } from '#lib/me.svelte.js';
+	import { heading } from '#lib/heading.svelte.js';
+	import { ask } from '#lib/confirm.svelte.js';
+	import SettingsPage from '#lib/components/SettingsPage.svelte';
+	import { loadStatus } from '#lib/pluginAdmin.js';
+	import type { PluginRecord } from '#lib/plugins.js';
+	import {
+		STORES_DOCS,
+		addStore,
+		addressProblem,
+		confirmStoreKey,
+		hostOf,
+		loadStores,
+		looksLikeAddress,
+		pluginCount,
+		previewStore,
+		refreshStore,
+		removeStore,
+		setStoreEnabled,
+		storeBadge,
+		storeFix,
+		storeLine,
+		storeStatus,
+		type Preview,
+		type Store,
+		type Suggested
+	} from '#lib/stores.js';
+	import Plus from '@lucide/svelte/icons/plus';
+	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
+	import KeyRound from '@lucide/svelte/icons/key-round';
+	import ShieldCheck from '@lucide/svelte/icons/shield-check';
+	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+
+	$effect(() => heading.show(null, { href: '/settings/plugins', label: 'Plugins' }));
+
+	let stores = $state<Store[] | null>(null);
+	let suggested = $state<Suggested[]>([]);
+	let have = $state<PluginRecord[]>([]);
+	let failed = $state<string | null>(null);
+	let note = $state<string | null>(null);
+	let busy = $state<string | null>(null);
+
+	async function read() {
+		const [r, s] = await Promise.all([loadStores(), loadStatus()]);
+		if (s.ok) have = s.data;
+		if (!r.ok) return void (failed = r.error);
+		failed = null;
+		stores = r.data.stores;
+		suggested = r.data.suggested ?? [];
+	}
+	onMount(read);
+
+	/** Put a changed store back in its place in the list. */
+	function put(s: Store) {
+		stores = (stores ?? []).map((x) => (x.id === s.id ? s : x));
+	}
+	const installedFrom = (id: string) => have.filter((p) => p.store === id);
+
+	const offered = $derived(
+		(stores ?? []).reduce((n, s) => n + (s.enabled && s.plugins ? s.plugins : 0), 0)
+	);
+	const others = $derived((stores ?? []).filter((s) => s.kind !== 'official'));
+	const wrong = $derived(others.filter((s) => s.status === 'problem' || s.status === 'stale'));
+	const fromOthers = $derived(have.filter((p) => !!p.store).length);
+	const facts = $derived(
+		'Where the Catalog finds plugins. A store lists plugins; it does not make them.'
+	);
+
+	// ---- adding ----
+	let adding = $state(false);
+	let address = $state('');
+	let looking = $state(false);
+	let seen = $state<Preview | null>(null);
+	let addNote = $state<string | null>(null);
+	const typedWrong = $derived(addressProblem(address));
+
+	function startAdding(url = '') {
+		adding = true;
+		address = url;
+		seen = null;
+		addNote = null;
+		if (url) void look();
+	}
+	function stopAdding() {
+		adding = false;
+		seen = null;
+		addNote = null;
+		address = '';
+	}
+	async function look() {
+		if (!looksLikeAddress(address)) return;
+		looking = true;
+		seen = null;
+		addNote = null;
+		const r = await previewStore(address.trim());
+		looking = false;
+		if (!r.ok) return void (addNote = r.error);
+		seen = r.data;
+	}
+	async function add() {
+		if (!seen) return;
+		busy = 'add';
+		const r = await addStore(seen.url, seen.fingerprint);
+		busy = null;
+		if (!r.ok) {
+			// The store changed while it was being looked at: look again.
+			addNote = r.error;
+			seen = null;
+			return;
+		}
+		note = `${r.data.name} is added. Its plugins are in the Catalog.`;
+		stopAdding();
+		await read();
+	}
+
+	// ---- one store ----
+	async function refresh(s: Store, acceptChanged = false) {
+		if (acceptChanged) {
+			const yes = await ask({
+				title: `Accept ${s.name}’s list as it is now?`,
+				body: 'Its list went back: a plugin or a version that was there is gone. Accept it only if the store took that away on purpose.',
+				go: 'Accept its list'
+			});
+			if (!yes) return;
+		}
+		busy = s.id;
+		const r = await refreshStore(s.id, acceptChanged);
+		busy = null;
+		if (!r.ok) return void (note = r.error);
+		put(r.data);
+		note = r.data.problem ? null : `${s.name} is up to date.`;
+	}
+	async function turn(s: Store, on: boolean) {
+		if (!on) {
+			const mine = installedFrom(s.id);
+			const yes = await ask({
+				title: `Turn ${s.name} off?`,
+				body: 'Its plugins leave the Catalog and nothing is installed from it.',
+				lost: mine.length
+					? [
+							`${mine.length === 1 ? '1 plugin' : `${mine.length} plugins`} installed from it ${mine.length === 1 ? 'keeps' : 'keep'} running and ${mine.length === 1 ? 'gets' : 'get'} no updates.`
+						]
+					: [],
+				go: 'Turn off'
+			});
+			if (!yes) return;
+		}
+		busy = s.id;
+		const r = await setStoreEnabled(s.id, on);
+		busy = null;
+		if (!r.ok) return void (note = r.error);
+		put(r.data);
+		note = on ? `${s.name} is on.` : `${s.name} is off.`;
+	}
+	async function remove(s: Store) {
+		const mine = installedFrom(s.id);
+		const yes = await ask({
+			title: `Remove ${s.name}?`,
+			body: 'Its plugins leave the Catalog. You can add it again with the same address.',
+			lost: mine.length
+				? [
+						`${mine.length === 1 ? '1 plugin' : `${mine.length} plugins`} installed from it ${mine.length === 1 ? 'stays' : 'stay'} installed, ${mine.length === 1 ? 'stops' : 'stop'} updating and ${mine.length === 1 ? 'says' : 'say'} so.`
+					]
+				: [],
+			go: 'Remove',
+			danger: true
+		});
+		if (!yes) return;
+		busy = s.id;
+		const r = await removeStore(s.id);
+		busy = null;
+		if (!r.ok) return void (note = r.error);
+		note = `${s.name} is removed.`;
+		await read();
+	}
+	async function confirmKey(s: Store) {
+		if (!s.new_key) return;
+		const yes = await ask({
+			title: `Trust ${s.name}’s new key?`,
+			body: `It now signs with ${s.new_key.fingerprint_short}; you confirmed ${s.fingerprint_short ?? 'another key'}. Do this only if whoever runs the store says the key changed.`,
+			go: 'Trust the new key',
+			danger: true
+		});
+		if (!yes) return;
+		busy = s.id;
+		const r = await confirmStoreKey(s.id, s.new_key.fingerprint);
+		busy = null;
+		if (!r.ok) return void (note = r.error);
+		put(r.data);
+		note = `${s.name} is pinned to its new key.`;
+	}
+</script>
+
+{#if !session.isAdmin}
+	<p class="quiet">Stores are for the house’s admins.</p>
+{:else}
+	<SettingsPage title="Stores" {facts}>
+		{#snippet actions()}
+			<a class="hc-btn" href={STORES_DOCS} target="_blank" rel="noreferrer">About stores</a>
+			<button type="button" class="hc-btn go" onclick={() => startAdding()} disabled={adding}
+				><Plus size={16} aria-hidden="true" />Add a store</button
+			>
+		{/snippet}
+
+		{#if failed}
+			<div class="hc-notice bad" role="alert">
+				<span class="hc-notice-text"
+					>The stores could not be read.
+					<span class="more">{failed}</span></span
+				>
+				<button type="button" class="hc-btn" onclick={read}>Try again</button>
+			</div>
+		{:else if stores === null}
+			<p class="quiet">Reading the stores…</p>
+		{:else}
+			<div class="hc-stats">
+				<div class="hc-stat">
+					<span class="hc-eyebrow">Stores</span>
+					<span class="hc-stat-value">{stores.length}</span>
+				</div>
+				<div class="hc-stat">
+					<span class="hc-eyebrow">From other stores</span>
+					<span class="hc-stat-value">{offered}</span>
+					<span class="hc-small">on offer in the Catalog</span>
+				</div>
+				<div class="hc-stat">
+					<span class="hc-eyebrow">Installed from them</span>
+					<span class="hc-stat-value">{fromOthers}</span>
+				</div>
+				<div class="hc-stat" class:alert={wrong.length > 0}>
+					<span class="hc-eyebrow">Need a look</span>
+					<span class="hc-stat-value">{wrong.length}</span>
+				</div>
+			</div>
+
+			{#if note}<p class="note" role="status">{note}</p>{/if}
+
+			{#if adding}
+				<section class="hc-panel add" aria-label="Add a store">
+					<h2 class="hc-section-title">Add a store</h2>
+					<form
+						class="ask"
+						onsubmit={(e) => {
+							e.preventDefault();
+							void look();
+						}}
+					>
+						<label class="hc-field grow">
+							<span class="hc-label">Store address</span>
+							<input
+								class="hc-input"
+								type="url"
+								inputmode="url"
+								autocomplete="off"
+								spellcheck="false"
+								placeholder="https://plugins.example.net"
+								bind:value={address}
+								oninput={() => (seen = null)}
+							/>
+						</label>
+						<button type="submit" class="hc-btn" disabled={looking || !looksLikeAddress(address)}
+							>{looking ? 'Reading it…' : 'Look at it'}</button
+						>
+					</form>
+					{#if typedWrong}<p class="hc-small">{typedWrong}</p>{/if}
+					{#if addNote}
+						<div class="hc-notice bad" role="alert">
+							<span class="hc-notice-text">{addNote}</span>
+						</div>
+					{/if}
+					{#if seen}
+						<div class="seen">
+							<span class="mark {storeBadge(seen).kind}" aria-hidden="true"
+								>{seen.name.slice(0, 1).toUpperCase()}</span
+							>
+							<div class="who">
+								<strong>{seen.name}</strong>
+								<span class="hc-small"
+									>{pluginCount(seen.plugins)}{seen.contact ? ` · run by ${seen.contact}` : ''} · {hostOf(
+										seen.url
+									)}</span
+								>
+								{#if seen.description}<span class="hc-small">{seen.description}</span>{/if}
+								{#if seen.rules}<a
+										class="hc-small"
+										href={seen.rules}
+										target="_blank"
+										rel="noreferrer">Its rules</a
+									>{/if}
+							</div>
+						</div>
+						<p class="key">
+							<KeyRound size={16} aria-hidden="true" />
+							<span class="hc-small">Signing key</span>
+							<code class="hc-num">{seen.fingerprint_short}</code>
+						</p>
+						<p class="hc-small">
+							If whoever runs the store gave you its key’s fingerprint, it should start with this.
+						</p>
+						<div class="hc-notice">
+							<TriangleAlert size={18} aria-hidden="true" />
+							<span class="hc-notice-text">{seen.statement}</span>
+						</div>
+					{/if}
+					<div class="row">
+						{#if seen}
+							<button type="button" class="hc-btn go" disabled={busy === 'add'} onclick={add}
+								>{busy === 'add' ? 'Adding…' : 'Add this store'}</button
+							>
+						{/if}
+						<button type="button" class="hc-btn" onclick={stopAdding}>Cancel</button>
+					</div>
+				</section>
+			{/if}
+
+			<ul class="stores">
+				{#each stores as s (s.id)}
+					{@const badge = storeBadge(s)}
+					{@const status = storeStatus(s)}
+					{@const fix = storeFix(s)}
+					{@const mine = installedFrom(s.id)}
+					<li class="hc-panel store" class:off={!s.enabled}>
+						<div class="head">
+							<span class="mark {badge.kind}" aria-hidden="true">
+								{#if badge.kind === 'official'}<ShieldCheck size={22} />{:else}{s.name
+										.slice(0, 1)
+										.toUpperCase()}{/if}
+							</span>
+							<div class="who">
+								<span class="name"
+									><strong>{s.name}</strong>
+									<span class="hc-state tag store-{badge.kind}">{badge.word}</span></span
+								>
+								<span class="hc-small">{storeLine(s)}</span>
+								{#if s.description && badge.kind !== 'official'}<span class="hc-small"
+										>{s.description}</span
+									>{/if}
+							</div>
+							<div class="count">
+								{#if badge.kind !== 'official'}
+									<span class="hc-state tag {status.tone}">{status.word}</span>
+								{/if}
+								{#if pluginCount(s.plugins)}<span class="hc-num">{pluginCount(s.plugins)}</span
+									>{/if}
+								{#if mine.length}<span class="hc-small">{mine.length} installed</span>{/if}
+							</div>
+						</div>
+
+						{#if badge.kind !== 'official'}
+							<dl class="hc-kv facts">
+								<dt>Address</dt>
+								<dd>{hostOf(s.url)}</dd>
+								<dt>Signing key</dt>
+								<dd><code class="hc-num">{s.fingerprint_short}</code></dd>
+								{#if s.rules}<dt>Rules</dt>
+									<dd><a href={s.rules} target="_blank" rel="noreferrer">Read them</a></dd>{/if}
+							</dl>
+							{#if s.problem && s.enabled}
+								<div class="hc-notice" class:bad={s.status === 'problem'} role="status">
+									<span class="hc-notice-text"
+										>{s.problem.message}
+										<span class="more">{s.problem.remedy}</span>
+										{#if fix === 'key' && s.new_key}<span class="more"
+												>New key: <code class="hc-num">{s.new_key.fingerprint_short}</code></span
+											>{/if}</span
+									>
+									{#if fix === 'key'}
+										<button
+											type="button"
+											class="hc-btn"
+											disabled={busy === s.id}
+											onclick={() => confirmKey(s)}>Trust the new key</button
+										>
+									{:else if fix === 'accept'}
+										<button
+											type="button"
+											class="hc-btn"
+											disabled={busy === s.id}
+											onclick={() => refresh(s, true)}>Accept its list as it is</button
+										>
+									{/if}
+								</div>
+							{/if}
+							{#if s.left_out}
+								<p class="hc-small">
+									{s.left_out === 1 ? '1 entry' : `${s.left_out} entries`} in this store
+									{s.left_out === 1 ? 'is' : 'are'} left out because homeCore could not use
+									{s.left_out === 1 ? 'it' : 'them'}. The log says why.
+								</p>
+							{/if}
+							<div class="row">
+								{#if s.enabled}
+									<button
+										type="button"
+										class="hc-btn small"
+										disabled={busy === s.id}
+										onclick={() => refresh(s)}
+										><RefreshCw size={14} aria-hidden="true" />{busy === s.id
+											? 'Reading…'
+											: 'Refresh'}</button
+									>
+									<a
+										class="hc-btn small"
+										href="/settings/plugins/add?store={encodeURIComponent(s.id)}">See its plugins</a
+									>
+								{/if}
+								<span class="grow"></span>
+								{#if s.declared}
+									<span class="hc-small">Written in homecore.toml; change it there.</span>
+								{:else}
+									<button
+										type="button"
+										class="hc-btn small"
+										disabled={busy === s.id}
+										onclick={() => turn(s, !s.enabled)}>{s.enabled ? 'Turn off' : 'Turn on'}</button
+									>
+									<button
+										type="button"
+										class="hc-btn small"
+										disabled={busy === s.id}
+										onclick={() => remove(s)}>Remove</button
+									>
+								{/if}
+							</div>
+						{/if}
+					</li>
+				{/each}
+				{#each suggested as offer (offer.url)}
+					<li class="hc-panel store offer">
+						<div class="head">
+							<span class="mark community" aria-hidden="true">C</span>
+							<div class="who">
+								<span class="name"
+									><strong>{offer.name}</strong>
+									<span class="hc-state tag off">Not added</span></span
+								>
+								<span class="hc-small">{offer.description}</span>
+								<span class="hc-small">{hostOf(offer.url)}</span>
+							</div>
+							<div class="count">
+								<button
+									type="button"
+									class="hc-btn small"
+									disabled={adding}
+									onclick={() => startAdding(offer.url)}>Look at it</button
+								>
+							</div>
+						</div>
+					</li>
+				{/each}
+			</ul>
+
+			<p class="hc-small foot">
+				homeCore’s own store is always there. No other store is added until an admin adds it.
+				Removing a store keeps its plugins installed; they stop updating and say so.
+				<a href={STORES_DOCS} target="_blank" rel="noreferrer">More about stores</a>
+			</p>
+		{/if}
+	</SettingsPage>
+{/if}
+
+<style>
+	.quiet {
+		color: var(--ink-2);
+	}
+	.note {
+		margin: 0;
+		color: var(--ink-2);
+		font-size: var(--text-note);
+	}
+	.hc-stat.alert .hc-stat-value {
+		color: var(--alert);
+	}
+	.stores {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-3);
+	}
+	.store,
+	.add {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-3);
+		padding: var(--space-4);
+	}
+	.store.off .who,
+	.store.off .mark {
+		opacity: 0.6;
+	}
+	.store.offer {
+		border-style: dashed;
+	}
+	.head,
+	.seen {
+		display: flex;
+		align-items: flex-start;
+		gap: var(--space-3);
+		min-width: 0;
+	}
+	.who {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		min-width: 0;
+		flex: 1;
+	}
+	.name {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+		font-size: var(--text-row);
+	}
+	.count {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-end;
+		gap: 4px;
+		white-space: nowrap;
+	}
+	.mark {
+		flex: none;
+		width: 44px;
+		height: 44px;
+		display: grid;
+		place-items: center;
+		border-radius: var(--r-m);
+		font-size: var(--text-section);
+		font-weight: 700;
+		background: var(--surface-2);
+		color: var(--ink);
+	}
+	.mark.official {
+		background: var(--accent);
+		color: var(--accent-ink, var(--surface));
+	}
+	.mark.community {
+		background: color-mix(in srgb, var(--accent) 18%, var(--surface-2));
+		color: var(--accent);
+	}
+	.mark.other {
+		background: color-mix(in srgb, var(--alert) 16%, var(--surface-2));
+		color: var(--alert);
+	}
+	.store-community {
+		background: color-mix(in srgb, var(--accent) 14%, transparent);
+		color: var(--accent);
+	}
+	.store-other {
+		background: color-mix(in srgb, var(--alert) 14%, transparent);
+		color: var(--alert);
+	}
+	.facts {
+		margin: 0;
+	}
+	.row,
+	.ask {
+		display: flex;
+		align-items: flex-end;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+	}
+	.grow {
+		flex: 1;
+	}
+	.ask input {
+		width: 100%;
+	}
+	.key {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		margin: 0;
+	}
+	.key code {
+		font-size: var(--text-row);
+		font-weight: 700;
+		letter-spacing: 0.04em;
+	}
+	.foot {
+		margin: 0;
+		max-width: 70ch;
+	}
+	@media (max-width: 640px) {
+		.head {
+			flex-wrap: wrap;
+		}
+		.count {
+			flex-direction: row;
+			align-items: center;
+			width: 100%;
+		}
+	}
+</style>

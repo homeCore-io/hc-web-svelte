@@ -60,6 +60,32 @@
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import SettingsPage from '#lib/components/SettingsPage.svelte';
 	import PublisherRefused from '#lib/components/plugins/PublisherRefused.svelte';
+	import {
+		ALL_STORES,
+		STORES_DOCS,
+		asksMore,
+		asksOf,
+		byline,
+		canDo,
+		contactLink,
+		fromStore,
+		isOfficial,
+		originLine,
+		repoLink,
+		reviewLine,
+		setContained,
+		sourceLine,
+		storeBadge,
+		storeChips,
+		troubled,
+		withdrawnLine,
+		type CatalogStore,
+		type Hidden
+	} from '#lib/stores.js';
+	import FolderLock from '@lucide/svelte/icons/folder-lock';
+	import Globe from '@lucide/svelte/icons/globe';
+	import Usb from '@lucide/svelte/icons/usb';
+	import Check from '@lucide/svelte/icons/check';
 
 	$effect(() => heading.show(null, { href: '/settings/plugins', label: 'Plugins' }));
 
@@ -90,7 +116,20 @@
 	// Installed plugins are left out unless asked for; the Plugins page keeps those.
 	let showInstalled = $state(showsInstalled());
 	const toggleInstalled = () => setShowsInstalled((showInstalled = !showInstalled));
-	const inCat = $derived(registry?.filter((p) => cat === 'All' || catOf(p) === cat) ?? []);
+	// The stores the Catalog reads (core 0.3.25), and what they offer that is not shown.
+	let sources = $state<CatalogStore[]>([]);
+	let notShown = $state<Hidden[]>([]);
+	// The store filter, kept in the address so a store's row can link to its plugins.
+	const store = $derived(page.url.searchParams.get('store') ?? ALL_STORES);
+	const chips = $derived(storeChips(registry ?? [], sources));
+	function pickStore(id: string) {
+		const q = new URLSearchParams(page.url.search);
+		if (id === ALL_STORES) q.delete('store');
+		else q.set('store', id);
+		void goto(`?${q}`, { replace: true });
+	}
+	const inStore = $derived(fromStore(registry ?? [], store));
+	const inCat = $derived(inStore.filter((p) => cat === 'All' || catOf(p) === cat));
 	let query = $state('');
 	const listedNow = $derived(listed(inCat, have, showInstalled));
 	const hidden = $derived(inCat.length - listedNow.length);
@@ -102,8 +141,7 @@
 				)
 			: listedNow;
 	});
-	const inCatCount = (c: string) =>
-		(registry ?? []).filter((p) => c === 'All' || catOf(p) === c).length;
+	const inCatCount = (c: string) => inStore.filter((p) => c === 'All' || catOf(p) === c).length;
 	async function read() {
 		failed = null;
 		const [r, s, rt, pl] = await Promise.all([
@@ -116,6 +154,8 @@
 		if (rt.ok) runtimes = rt.data.runtimes;
 		if (!r.ok) return void (failed = r.error);
 		registry = named(r.data.plugins).sort((a, b) => a.name.localeCompare(b.name));
+		sources = r.data.stores ?? [];
+		notShown = r.data.hidden ?? [];
 		if (s.ok) have = s.data;
 	}
 	onMount(read);
@@ -123,7 +163,11 @@
 		kind === 'extensions'
 			? 'Drawings and cards for this app'
 			: registry
-				? `From the homeCore registry · signed releases · ${registry.length} plugins, ${have.length} installed`
+				? `${
+						sources.filter((x) => x.enabled).length > 1
+							? `From ${sources.filter((x) => x.enabled).length} stores`
+							: 'From the homeCore registry · signed releases'
+					} · ${registry.length} plugins, ${have.length} installed`
 				: 'From the homeCore registry · signed releases'
 	);
 	const TABS = KINDS.map(([id, label]) => ({
@@ -189,6 +233,25 @@
 	);
 	const pick = (id: string) =>
 		void goto(`?id=${encodeURIComponent(id)}`, { replace: wide.current });
+
+	// ---- a plugin from another store ----
+	const foreign = $derived(!!chosen && !isOfficial(chosen));
+	const withdrawn = $derived(chosen ? withdrawnLine(chosen, version || undefined) : null);
+	/** Let it out of its own folder once installed: off unless the person says so. */
+	let uncontained = $state(false);
+	$effect(() => {
+		void chosenId;
+		uncontained = false;
+	});
+	const can = $derived(
+		chosen && foreign ? canDo(asksOf(chosen, version || undefined), !uncontained) : []
+	);
+	/** What this version asks for that the installed one did not. */
+	const more = $derived(
+		chosen && foreign && installed && version
+			? asksMore(chosen, versionOf(installed) ?? undefined, version)
+			: []
+	);
 
 	let busy = $state(false);
 	let note = $state<string | null>(null);
@@ -297,7 +360,18 @@
 		refused = null;
 		stopWatching();
 		note = `Downloading ${chosen.name} and checking its signature`;
-		const r = await install(chosen.id, version, runOn || undefined, replacePublisher, copy);
+		// Installing from another store is agreeing to what this screen says of it.
+		const from = foreign && chosen.store ? { store: chosen.store.id, acceptRisk: true } : undefined;
+		const r = await install(chosen.id, version, runOn || undefined, replacePublisher, copy, from);
+		// Contained unless the person turned that off above.
+		if (r.ok && !wasPlaced(r.data) && from && uncontained) {
+			const out = await setContained(r.data.installed, false);
+			if (!out.ok) {
+				busy = false;
+				note = `${chosen.name} is installed and kept to its own folder: turning containment off did not work (${out.error}) You can do that on its page.`;
+				return;
+			}
+		}
 		busy = false;
 		const conflict = publisherConflict(r, chosen.id);
 		if (conflict) {
@@ -366,6 +440,31 @@
 	{:else if registry === null}
 		<p class="quiet">Reading the registry…</p>
 	{:else}
+		{#each troubled(sources) as bad (bad.id)}
+			<div class="hc-notice" role="status">
+				<TriangleAlert size={18} aria-hidden="true" />
+				<span class="hc-notice-text"
+					>{bad.problem?.message}
+					<span class="more">{bad.problem?.remedy}</span></span
+				>
+				{#if session.isAdmin}<a class="hc-btn small" href="/settings/plugins/stores">Stores</a>{/if}
+			</div>
+		{/each}
+		{#if chips.length}
+			<div class="chips stores" role="group" aria-label="Store">
+				{#each chips as c (c.id)}
+					<button
+						type="button"
+						class="hc-chip"
+						class:on={store === c.id}
+						aria-pressed={store === c.id}
+						onclick={() => pickStore(c.id)}>{c.label} <span class="n">{c.count}</span></button
+					>
+				{/each}
+				{#if session.isAdmin}<a class="hc-small" href="/settings/plugins/stores">Manage stores</a
+					>{/if}
+			</div>
+		{/if}
 		<div class="hc-toolbar">
 			<label class="search">
 				<Search size={18} aria-hidden="true" />
@@ -411,17 +510,23 @@
 								<PluginIcon icon={pluginIconUrls(null, p)} size={32}>
 									<span class="hc-item-icon" aria-hidden="true"><Plug size={16} /></span>
 								</PluginIcon>
-								<strong>{p.name}</strong>
+								<span class="named"
+									><strong>{p.name}</strong>
+									<span class="hc-small">{byline(p)}</span></span
+								>
 							</span>
 							<span class="hc-small line">{p.description || 'No description in the registry.'}</span
 							>
 							<span class="foot">
+								{#if chips.length}<span class="hc-state tag store-{storeBadge(p.store).kind}"
+										>{storeBadge(p.store).word}</span
+									>{/if}
+								{#if p.withdrawn}<span class="hc-state tag bad">Withdrawn</span>{/if}
 								<span class="hc-small hc-num">{newest(p) ?? ''}</span>
 								{#if runtimeKind(p)}<span class="hc-small">{runtimeKind(p)} runtime</span>{/if}
 								<span class="grow"></span>
-								{#if mine}<span class="hc-state tag good">Installed</span>{:else}<span
-										class="hc-btn small go">Install</span
-									>{/if}
+								{#if mine}<span class="hc-state tag good">Installed</span
+									>{:else if !p.withdrawn}<span class="hc-btn small go">Install</span>{/if}
 							</span>
 						</button>
 					</li>
@@ -509,12 +614,95 @@
 							<div class="who">
 								<h2 class="hc-section-title">{chosen.name}</h2>
 								<p class="hc-small">{chosen.description || 'No description in the registry.'}</p>
+								{#if foreign}
+									<p class="from">
+										<span class="hc-state tag store-{storeBadge(chosen.store).kind}"
+											>{storeBadge(chosen.store).word}</span
+										>
+										<span class="hc-small">{byline(chosen)}</span>
+									</p>
+								{/if}
 							</div>
 							<span class="hc-state tag" class:good={!!installed} class:off={!installed}
 								>{installed ? 'Installed' : 'Not installed'}</span
 							>
 						</div>
 						<div class="hc-panel-body card">
+							{#if withdrawn}
+								<div class="hc-notice bad" role="status">
+									<TriangleAlert size={18} aria-hidden="true" />
+									<span class="hc-notice-text"
+										>{withdrawn}
+										<span class="more"
+											>{chosen.withdrawn
+												? 'It can’t be installed.'
+												: 'Choose another version.'}{installed
+												? ' The one installed here keeps running until you remove it.'
+												: ''}</span
+										></span
+									>
+								</div>
+							{/if}
+							{#if foreign}
+								<div class="risk">
+									<strong>Not made or reviewed by homeCore.</strong>
+									<span class="hc-small"
+										>{reviewLine(chosen)} Install it only if you trust who made it.</span
+									>
+								</div>
+								<section class="tell">
+									<h3 class="hc-eyebrow">Where it comes from</h3>
+									<p>
+										{#if repoLink(chosen)}<a
+												href={repoLink(chosen)}
+												target="_blank"
+												rel="noreferrer">{originLine(chosen, version || undefined)}</a
+											>{:else}{originLine(chosen, version || undefined)}{/if}
+									</p>
+									<p class="hc-small">
+										{sourceLine(chosen)}. Updates must come from the same place.
+										{#if contactLink(chosen.contact)}<a
+												href={contactLink(chosen.contact)}
+												target="_blank"
+												rel="noreferrer">Contact its author</a
+											>{/if}
+									</p>
+								</section>
+								<section class="tell">
+									<h3 class="hc-eyebrow">What it can do</h3>
+									<ul class="can">
+										{#each can as c (c.title)}
+											<li class={c.tone}>
+												<span class="sign" aria-hidden="true">
+													{#if c.title.startsWith('Can reach')}<Globe size={18} />
+													{:else if c.tone === 'asks'}<Usb size={18} />
+													{:else if c.title.startsWith('Asks for nothing')}<Check size={18} />
+													{:else}<FolderLock size={18} />{/if}
+												</span>
+												<span class="what"
+													><strong>{c.title}</strong><span class="hc-small">{c.detail}</span></span
+												>
+											</li>
+										{/each}
+									</ul>
+									{#if more.length}
+										<p class="asks-more">
+											<strong>This version asks for more than the one you have:</strong>
+											{more.join(', ')}.
+										</p>
+									{/if}
+								</section>
+								<label class="uncontain">
+									<span class="what"
+										><strong>Run without containment</strong>
+										<span class="hc-small"
+											>It could then read homeCore’s settings and passwords and every plugin’s
+											files. Leave this off unless its author says it needs it.</span
+										></span
+									>
+									<input type="checkbox" class="hc-switch" bind:checked={uncontained} />
+								</label>
+							{/if}
 							<dl class="hc-kv">
 								<dt>Id</dt>
 								<dd class="mono">{chosen.id}</dd>
@@ -633,7 +821,7 @@
 								type="button"
 								class="hc-btn"
 								class:go={!(isInstalledVersion(version, installed) && !choices.length)}
-								disabled={busy || waiting || !version || !!tooNew || blocked}
+								disabled={busy || waiting || !version || !!tooNew || blocked || !!withdrawn}
 								onclick={() => go()}
 							>
 								{busy
@@ -694,10 +882,127 @@
 				{/if}
 			</div>
 		{/if}
+		{#if notShown.length || sources.length > 1}
+			<details class="hc-small">
+				<summary
+					>Plugins from other stores are listed by their authors or the store, and are not reviewed
+					by homeCore{notShown.length ? `. ${notShown.length} not shown` : ''}</summary
+				>
+				{#if notShown.length}
+					<ul class="hidden-list">
+						{#each notShown as h (h.store.id + h.id)}
+							<li>{h.name} from {h.store.name}: {h.reason}.</li>
+						{/each}
+					</ul>
+				{/if}
+				<p><a href={STORES_DOCS} target="_blank" rel="noreferrer">How stores work</a></p>
+			</details>
+		{/if}
 	{/if}
 </SettingsPage>
 
 <style>
+	.chips.stores {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2);
+	}
+	.named {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+	}
+	.store-official {
+		background: var(--surface-2);
+		color: var(--ink-2);
+	}
+	.store-community {
+		background: color-mix(in srgb, var(--accent) 14%, transparent);
+		color: var(--accent);
+	}
+	.store-other {
+		background: color-mix(in srgb, var(--alert) 14%, transparent);
+		color: var(--alert);
+	}
+	.from {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		margin: var(--space-1) 0 0;
+	}
+	.risk {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		padding: var(--space-3) var(--space-4);
+		border-radius: var(--r-m);
+		background: var(--lit-bg);
+		color: var(--lit-ink);
+	}
+	.risk .hc-small {
+		color: inherit;
+	}
+	.tell {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-1);
+	}
+	.tell p,
+	.tell h3 {
+		margin: 0;
+	}
+	.can {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
+	}
+	.can li,
+	.uncontain {
+		display: flex;
+		align-items: flex-start;
+		gap: var(--space-3);
+	}
+	.can .sign {
+		flex: none;
+		width: 34px;
+		height: 34px;
+		display: grid;
+		place-items: center;
+		border-radius: var(--r-m);
+		background: var(--surface-2);
+		color: var(--ink-2);
+	}
+	.can .open .sign,
+	.can .asks .sign {
+		background: var(--lit-bg);
+		color: var(--lit-ink);
+	}
+	.what {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		flex: 1;
+	}
+	.asks-more {
+		margin: 0;
+		color: var(--alert);
+	}
+	.uncontain {
+		padding: var(--space-3) var(--space-4);
+		border: 1px solid var(--line);
+		border-radius: var(--r-m);
+		cursor: pointer;
+	}
+	.hidden-list {
+		margin: 0;
+		padding-left: var(--space-5);
+		color: var(--ink-2);
+		font-size: var(--text-note);
+	}
 	.needs {
 		display: flex;
 		flex-direction: column;

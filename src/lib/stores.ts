@@ -1,0 +1,530 @@
+/**
+ * Plugin stores (core 0.3.25): where the Catalog finds plugins beside
+ * homeCore's own registry, and what the app says about a plugin that came
+ * from one. Words and choices only; the pages draw them.
+ *
+ * A store lists plugins, it does not make them. homeCore's own is reviewed;
+ * every other store's plugins are marked as not reviewed by homeCore.
+ */
+import { call } from './pluginAdmin.js';
+import { compareVersions, type Notice, type PluginRecord, type RegistryPlugin } from './plugins.js';
+import { DOCS } from './docs.js';
+
+/** Where the app explains stores. */
+export const STORES_DOCS = `${DOCS}/plugins/stores`;
+
+export type StoreKind = 'official' | 'community' | 'other';
+
+export interface StoreProblem {
+	code: string;
+	message: string;
+	remedy: string;
+}
+
+/** A store as Settings lists it (`GET /stores`). */
+export interface Store {
+	id: string;
+	name: string;
+	kind: string;
+	url?: string;
+	description?: string;
+	rules?: string;
+	contact?: string;
+	key_id?: string;
+	fingerprint?: string;
+	fingerprint_short?: string;
+	enabled: boolean;
+	/** Written in homecore.toml: changed there, not here. */
+	declared?: boolean;
+	removable?: boolean;
+	added_at?: string;
+	added_by?: string;
+	accepted_at?: string;
+	checked_at?: string;
+	status: 'ok' | 'off' | 'problem' | 'stale' | 'not_read' | string;
+	problem?: StoreProblem | null;
+	plugins?: number | null;
+	/** Entries the store lists that homeCore left out. */
+	left_out?: number;
+	/** The key the store signs with now, when it is not the confirmed one. */
+	new_key?: { fingerprint: string; fingerprint_short: string } | null;
+}
+
+/** A store on offer that is not added. */
+export interface Suggested {
+	name: string;
+	url: string;
+	kind: string;
+	description?: string;
+}
+
+/** What a store's address gave, before it is added (`POST /stores/preview`). */
+export interface Preview {
+	url: string;
+	id: string;
+	name: string;
+	kind: string;
+	description?: string;
+	rules?: string;
+	contact?: string;
+	key_id?: string;
+	fingerprint: string;
+	fingerprint_short: string;
+	plugins: number;
+	skipped: number;
+	statement: string;
+}
+
+/** A source as the Catalog names it. */
+export interface CatalogStore {
+	id: string;
+	name: string;
+	kind: string;
+	enabled: boolean;
+	status: string;
+	problem?: StoreProblem | null;
+}
+
+/** What a store offers and the Catalog does not show. */
+export interface Hidden {
+	id: string;
+	name: string;
+	store: { id: string; name: string };
+	code: 'official_id' | 'other_store' | 'no_build' | string;
+	reason: string;
+}
+
+export interface Asks {
+	devices?: string[];
+	listen?: number[];
+}
+
+// ---- the API ----
+
+const one = (id: string) => `/stores/${encodeURIComponent(id)}`;
+
+export const loadStores = () => call<{ stores: Store[]; suggested: Suggested[] }>('GET', '/stores');
+export const previewStore = (url: string) => call<Preview>('POST', '/stores/preview', { url });
+export const addStore = (url: string, fingerprint: string) =>
+	call<Store>('POST', '/stores', { url, fingerprint });
+export const setStoreEnabled = (id: string, enabled: boolean) =>
+	call<Store>('PATCH', one(id), { enabled });
+export const confirmStoreKey = (id: string, fingerprint: string) =>
+	call<Store>('PATCH', one(id), { accept_key: fingerprint });
+export const removeStore = (id: string) =>
+	call<{ removed: string; plugins_kept: string[] }>('DELETE', one(id));
+export const refreshStore = (id: string, acceptChanged = false) =>
+	call<Store>('POST', `${one(id)}/refresh`, { accept_changed: acceptChanged });
+/** Keep a plugin to its own folder, or let it out (`PATCH /plugins/{id}`). */
+export const setContained = (id: string, contained: boolean) =>
+	call<{
+		plugin_id: string;
+		contained: boolean;
+		containment?: PluginRecord['containment'];
+		containment_pending?: boolean;
+	}>('PATCH', `/plugins/${encodeURIComponent(id)}`, { contained });
+
+// ---- a store, in words ----
+
+const kindOf = (kind: string | undefined): StoreKind =>
+	kind === 'official' || kind === 'community' ? kind : 'other';
+
+/** The badge every Catalog card and store row carries. */
+export function storeBadge(store: { kind?: string } | null | undefined): {
+	word: string;
+	kind: StoreKind;
+} {
+	const kind = store ? kindOf(store.kind) : 'official';
+	return {
+		kind,
+		word: kind === 'official' ? 'homeCore' : kind === 'community' ? 'Community' : 'Other store'
+	};
+}
+
+/** The host of a store's address, as a person reads it. */
+export function hostOf(url: string | undefined): string {
+	if (!url) return '';
+	try {
+		return new URL(url).host;
+	} catch {
+		return url;
+	}
+}
+
+/** "Dec 30", in this browser's words; empty when the date isn't one. */
+export function shortDay(at: string | undefined, locale?: string): string {
+	if (!at) return '';
+	const d = new Date(at);
+	return Number.isNaN(d.getTime())
+		? ''
+		: d.toLocaleDateString(locale, { month: 'short', day: 'numeric', timeZone: 'UTC' });
+}
+
+/** The line under a store's name: what it is, and who added it. */
+export function storeLine(s: Store, locale?: string): string {
+	const kind = kindOf(s.kind);
+	if (kind === 'official') return 'Built, signed and reviewed by homeCore. Always on.';
+	const added = s.declared
+		? 'Written in homecore.toml.'
+		: s.added_by
+			? `Added by ${s.added_by}${shortDay(s.added_at, locale) ? ` on ${shortDay(s.added_at, locale)}` : ''}.`
+			: '';
+	const what =
+		kind === 'community'
+			? 'Listed by their authors. Not reviewed by homeCore.'
+			: 'Run by someone else. Not reviewed by homeCore.';
+	return added ? `${what} ${added}` : what;
+}
+
+/** How a store is doing, as its row's tag. */
+export function storeStatus(s: Pick<Store, 'status' | 'plugins' | 'problem'>): {
+	word: string;
+	tone: 'good' | 'off' | 'bad' | 'on';
+} {
+	switch (s.status) {
+		case 'ok':
+			return { word: 'Up to date', tone: 'good' };
+		case 'off':
+			return { word: 'Off', tone: 'off' };
+		case 'stale':
+			return { word: 'Out of date', tone: 'on' };
+		case 'not_read':
+			return { word: 'Not read yet', tone: 'off' };
+		default:
+			return {
+				word: s.problem?.code === 'key_changed' ? 'New key to confirm' : 'Needs attention',
+				tone: 'bad'
+			};
+	}
+}
+
+/** What can be done about a store's problem, beyond reading it again. */
+export function storeFix(
+	s: Pick<Store, 'problem' | 'new_key' | 'declared'>
+): 'key' | 'accept' | null {
+	if (s.declared) return null;
+	if (s.problem?.code === 'key_changed' && s.new_key) return 'key';
+	if (s.problem?.code === 'rolled_back') return 'accept';
+	return null;
+}
+
+/** "42 plugins", "1 plugin", or nothing when the store has not been read. */
+export const pluginCount = (n: number | null | undefined) =>
+	n === null || n === undefined ? '' : `${n} ${n === 1 ? 'plugin' : 'plugins'}`;
+
+/** A typed address is worth looking up: it names a host. */
+export function looksLikeAddress(typed: string): boolean {
+	const t = typed.trim();
+	if (!t || /\s/.test(t)) return false;
+	if (/^[a-z][a-z0-9+.-]*:\/\//i.test(t) && !/^https:\/\//i.test(t)) return false;
+	return /^(https:\/\/)?[a-z0-9.-]+\.[a-z]{2,}(:\d+)?(\/.*)?$/i.test(t);
+}
+
+/** Why an address can't be a store's, for the field's own note. */
+export function addressProblem(typed: string): string | null {
+	const t = typed.trim();
+	if (!t) return null;
+	if (/^http:\/\//i.test(t)) return 'A store’s address starts with https://';
+	return looksLikeAddress(t) ? null : 'That is not a store’s address.';
+}
+
+// ---- a Catalog plugin, in words ----
+
+type Listed = Pick<
+	RegistryPlugin,
+	| 'store'
+	| 'reviewed'
+	| 'author'
+	| 'repo'
+	| 'source'
+	| 'license'
+	| 'withdrawn'
+	| 'withdrawn_versions'
+	| 'versions'
+	| 'asks'
+	| 'name'
+>;
+
+/** Whether it is homeCore's own: from the registry, or a homeCore that names no store. */
+export const isOfficial = (p: Pick<RegistryPlugin, 'store'>) =>
+	!p.store || kindOf(p.store.kind) === 'official';
+
+/** "by dana" under a card's name; "homeCore" for homeCore's own. */
+export function byline(p: Pick<RegistryPlugin, 'store' | 'author'>): string {
+	if (isOfficial(p)) return 'homeCore';
+	return p.author ? `by ${p.author}` : `from ${p.store?.name ?? 'another store'}`;
+}
+
+/** The standing line on a plugin that is not homeCore's own. */
+export function reviewLine(p: Pick<RegistryPlugin, 'store'>): string | null {
+	if (isOfficial(p)) return null;
+	return kindOf(p.store?.kind) === 'community'
+		? 'Listed by its author, not reviewed by homeCore.'
+		: `Listed by ${p.store?.name ?? 'another store'}, not reviewed by homeCore.`;
+}
+
+/** "Open source, MIT" or "Closed source". */
+export function sourceLine(p: Pick<RegistryPlugin, 'source' | 'license'>): string {
+	if (p.source !== 'open') return 'Closed source';
+	return p.license ? `Open source, ${p.license}` : 'Open source';
+}
+
+/** Where a version comes from: "Built from github.com/dana/hc-shelly at v0.1.0". */
+export function originLine(p: Pick<RegistryPlugin, 'repo' | 'store'>, version?: string): string {
+	if (p.repo)
+		return `Built from github.com/${p.repo}${version ? ` at v${version.replace(/^v/, '')}` : ''}`;
+	return `Listed by ${p.store?.name ?? 'its store'}`;
+}
+
+/** The link to its source, when the store names a repository. */
+export const repoLink = (p: Pick<RegistryPlugin, 'repo' | 'source'>) =>
+	p.repo && p.source === 'open' && /^[\w.-]+\/[\w.-]+$/.test(p.repo)
+		? `https://github.com/${p.repo}`
+		: null;
+
+/** A contact as a link: an https address, or a mail address. */
+export function contactLink(contact: string | undefined): string | null {
+	if (!contact) return null;
+	if (/^https:\/\//i.test(contact)) return contact;
+	return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact) ? `mailto:${contact}` : null;
+}
+
+/** What `version` of a store's plugin asks for; the newest's when none is named. */
+export function asksOf(p: Pick<RegistryPlugin, 'versions' | 'asks'>, version?: string): Asks {
+	const v = version ? p.versions.find((x) => x.version === version) : undefined;
+	return v ? (v.asks ?? {}) : (p.asks ?? {});
+}
+
+const said = (a: Asks) => [...(a.listen ?? []).map((port) => `port ${port}`), ...(a.devices ?? [])];
+
+export interface Can {
+	title: string;
+	detail: string;
+	/** `safe` is a limit on it, `open` something it is free to do, `asks` something it asked for. */
+	tone: 'safe' | 'open' | 'asks';
+}
+
+/**
+ * What a plugin from another store can do, as the install screen lists it.
+ * The network line is always there: homeCore cannot limit where it connects.
+ */
+export function canDo(asks: Asks, contained = true): Can[] {
+	const ports = asks.listen ?? [];
+	const devices = asks.devices ?? [];
+	const out: Can[] = [
+		contained
+			? {
+					title: 'Kept to its own folder',
+					detail: 'It cannot read homeCore’s settings, your passwords, or other plugins.',
+					tone: 'safe'
+				}
+			: {
+					title: 'Not kept to its own folder',
+					detail: 'It can read homeCore’s settings and passwords and every plugin’s files.',
+					tone: 'open'
+				},
+		{
+			title: 'Can reach your network and the internet',
+			detail: 'Every plugin that talks to devices can. homeCore cannot limit where it connects.',
+			tone: 'open'
+		}
+	];
+	if (!ports.length && !devices.length)
+		out.push({
+			title: 'Asks for nothing else',
+			detail: 'No USB devices, no ports of its own.',
+			tone: 'safe'
+		});
+	if (ports.length)
+		out.push({
+			title: `Listens on ${ports.length === 1 ? 'port' : 'ports'} ${ports.join(', ')}`,
+			detail: 'Other things on your network can connect to it there.',
+			tone: 'asks'
+		});
+	if (devices.length)
+		out.push({
+			title: `Uses ${devices.join(', ')}`,
+			detail: `${devices.length === 1 ? 'A device' : 'Devices'} plugged into this computer, such as a USB stick.`,
+			tone: 'asks'
+		});
+	return out;
+}
+
+/** What `to` asks for that `from` did not: an update that asks for more says so. */
+export function asksMore(
+	p: Pick<RegistryPlugin, 'versions' | 'asks'>,
+	from: string | undefined,
+	to: string
+): string[] {
+	if (!from || !p.versions.some((v) => v.version === from)) return [];
+	const had = new Set(said(asksOf(p, from)));
+	return said(asksOf(p, to)).filter((x) => !had.has(x));
+}
+
+/** Why a plugin or one version of it was withdrawn; null when it was not. */
+export function withdrawnOf(
+	p: Pick<RegistryPlugin, 'withdrawn' | 'withdrawn_versions'>,
+	version?: string
+): { whole: boolean; reason: string; date: string } | null {
+	const w = p.withdrawn ?? (version ? p.withdrawn_versions?.[version] : undefined);
+	if (!w) return null;
+	return { whole: !!p.withdrawn, reason: w.reason?.trim() ?? '', date: w.date?.trim() ?? '' };
+}
+
+/** "Withdrawn by its store on 2027-01-03: It bricks dimmers." */
+export function withdrawnLine(
+	p: Pick<RegistryPlugin, 'withdrawn' | 'withdrawn_versions' | 'store'>,
+	version?: string
+): string | null {
+	const w = withdrawnOf(p, version);
+	if (!w) return null;
+	const what = w.whole ? 'Withdrawn' : `Version ${version} was withdrawn`;
+	const by = ` by ${p.store?.name ?? 'its store'}`;
+	const on = w.date ? ` on ${w.date}` : '';
+	return `${what}${by}${on}${w.reason ? `: ${w.reason}` : '.'}`;
+}
+
+/** The risk a homeCore refused an install without (409 `risk_not_accepted`). */
+export function riskOf(r: { ok: boolean; status?: number; body?: unknown }): {
+	statement: string;
+	asks: Asks;
+} | null {
+	if (r.ok || r.status !== 409) return null;
+	const body = r.body as { code?: unknown; risk?: { statement?: unknown; asks?: Asks } } | null;
+	if (body?.code !== 'risk_not_accepted' || typeof body.risk?.statement !== 'string') return null;
+	return { statement: body.risk.statement, asks: body.risk.asks ?? {} };
+}
+
+// ---- the Catalog's store filter ----
+
+export const ALL_STORES = '';
+
+/** The chips above the Catalog: every store that lists something, with how many. */
+export function storeChips(
+	plugins: Pick<RegistryPlugin, 'store'>[],
+	stores: Pick<CatalogStore, 'id' | 'name' | 'kind'>[]
+): { id: string; label: string; count: number }[] {
+	const idOf = (p: Pick<RegistryPlugin, 'store'>) => p.store?.id ?? 'homecore';
+	const names = new Map(stores.map((s) => [s.id, s.name]));
+	const counts = new Map<string, number>();
+	for (const p of plugins) counts.set(idOf(p), (counts.get(idOf(p)) ?? 0) + 1);
+	// One source needs no filter.
+	if (counts.size < 2) return [];
+	const order = [...new Set([...stores.map((s) => s.id), ...counts.keys()])];
+	return [
+		{ id: ALL_STORES, label: 'All stores', count: plugins.length },
+		...order
+			.filter((id) => counts.has(id))
+			.map((id) => ({
+				id,
+				label: names.get(id) ?? plugins.find((p) => idOf(p) === id)?.store?.name ?? 'homeCore',
+				count: counts.get(id) ?? 0
+			}))
+	];
+}
+
+/** The plugins of one store; all of them for `ALL_STORES`. */
+export const fromStore = <P extends Pick<RegistryPlugin, 'store'>>(plugins: P[], store: string) =>
+	store === ALL_STORES ? plugins : plugins.filter((p) => (p.store?.id ?? 'homecore') === store);
+
+/** The stores the Catalog could not read, to say so above the list. */
+export const troubled = (stores: CatalogStore[]) =>
+	stores.filter((s) => s.enabled && (s.status === 'problem' || s.status === 'stale') && s.problem);
+
+/** The newest version of a store's plugin that is on offer here. */
+export function newestOffered(p: Pick<RegistryPlugin, 'versions'>): string | undefined {
+	return p.versions.map((v) => v.version).sort((a, b) => compareVersions(b, a))[0];
+}
+
+// ---- an installed plugin ----
+
+type Running = Pick<PluginRecord, 'contained' | 'containment' | 'notices' | 'store' | 'status'>;
+
+/** homeCore's notice that this computer cannot contain plugins. */
+const cannotContain = (p: Pick<PluginRecord, 'notices'>) =>
+	(p.notices ?? []).find((n) => n.code === 'cannot_contain');
+
+export interface Containment {
+	state: 'contained' | 'pending' | 'open' | 'cannot';
+	word: string;
+	tone: 'good' | 'off' | 'bad' | 'on';
+	line: string;
+	/** What the switch offers. */
+	action: string;
+}
+
+/**
+ * Whether a plugin is kept to its own folder, as its page says it. Contained
+ * is quiet. Not contained is a standing mark. A plugin that cannot be
+ * contained on this computer is not started until an admin chooses.
+ */
+export function containmentOf(p: Running): Containment {
+	const cannot = cannotContain(p);
+	if (p.contained && cannot)
+		return {
+			state: 'cannot',
+			word: 'Not started',
+			tone: 'bad',
+			line: cannot.message,
+			action: 'Run without containment'
+		};
+	if (!p.contained)
+		return {
+			state: 'open',
+			word: 'Not contained',
+			tone: 'on',
+			line: 'It can read homeCore’s settings and passwords and other plugins’ files.',
+			action: 'Contain it'
+		};
+	if (!p.containment)
+		return {
+			state: 'pending',
+			word: 'Contained when it starts',
+			tone: 'off',
+			line: 'It is kept to its own folder from its next start.',
+			action: 'Run without containment'
+		};
+	const partial = p.containment.files && !p.containment.listening;
+	return {
+		state: 'contained',
+		word: 'Contained',
+		tone: 'good',
+		line: partial
+			? 'Kept to its own folder. This computer’s system is too old to limit the ports it opens.'
+			: 'Kept to its own folder. It cannot read homeCore’s settings, your passwords, or other plugins.',
+		action: 'Run without containment'
+	};
+}
+
+/** Whether the Plugins list marks it: only what a person should notice. */
+export function containmentMark(p: Running): { word: string; tone: 'bad' | 'on' } | null {
+	const c = containmentOf(p);
+	// homeCore's own plugins are not contained, and that is not news.
+	if (c.state === 'open' && !p.store) return null;
+	return c.state === 'open' || c.state === 'cannot'
+		? { word: c.word, tone: c.tone as 'bad' | 'on' }
+		: null;
+}
+
+/** The store's notices on an installed plugin: withdrawn, or its store is gone. */
+export const storeNotices = (p: Pick<PluginRecord, 'notices'>): Notice[] =>
+	(p.notices ?? []).filter((n) => n.code === 'withdrawn' || n.code === 'store_gone');
+
+/** Whether its store withdrew it or the version it runs. */
+export const isWithdrawn = (p: Pick<PluginRecord, 'notices'>) =>
+	(p.notices ?? []).some((n) => n.code === 'withdrawn');
+
+/** Where an installed plugin came from, for its page and its row. */
+export function installedFrom(
+	p: Pick<PluginRecord, 'store'>,
+	stores: Pick<CatalogStore, 'id' | 'name' | 'kind' | 'enabled'>[]
+): { word: string; kind: StoreKind; gone: boolean } | null {
+	if (!p.store) return null;
+	const s = stores.find((x) => x.id === p.store);
+	if (!s) return { word: 'Store removed', kind: 'other', gone: true };
+	return { word: storeBadge(s).word, kind: kindOf(s.kind), gone: !s.enabled };
+}
+
+/** The entry a store plugin's update comes from, to send with the install. */
+export const updateFrom = (reg: Listed | null | undefined) =>
+	reg && !isOfficial(reg) && reg.store ? { store: reg.store.id, acceptRisk: true } : undefined;

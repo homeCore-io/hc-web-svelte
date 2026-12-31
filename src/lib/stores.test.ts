@@ -1,0 +1,434 @@
+import { describe, expect, it } from 'vitest';
+import {
+	ALL_STORES,
+	addressProblem,
+	asksMore,
+	asksOf,
+	byline,
+	canDo,
+	contactLink,
+	containmentMark,
+	containmentOf,
+	fromStore,
+	hostOf,
+	installedFrom,
+	isWithdrawn,
+	looksLikeAddress,
+	originLine,
+	pluginCount,
+	repoLink,
+	reviewLine,
+	riskOf,
+	sourceLine,
+	storeBadge,
+	storeChips,
+	storeFix,
+	storeLine,
+	storeNotices,
+	storeStatus,
+	troubled,
+	updateFrom,
+	withdrawnLine,
+	withdrawnOf,
+	type CatalogStore,
+	type Store
+} from './stores.js';
+import { pluginIconUrls } from './pluginIcon.js';
+import type { RegistryPlugin } from './plugins.js';
+
+const official = { id: 'homecore', name: 'homeCore', kind: 'official' };
+const community = { id: 'community', name: 'homeCore community', kind: 'community' };
+const sams = { id: 'sam', name: 'Sam’s plugins', kind: 'other' };
+
+const plugin = (more: Partial<RegistryPlugin> = {}): RegistryPlugin => ({
+	id: 'plugin.shelly',
+	name: 'Shelly Dimmer',
+	description: 'Shelly dimmers on your network.',
+	versions: [
+		{ version: '0.1.0', artifacts: [], asks: { devices: [], listen: [] } },
+		{ version: '0.2.0', artifacts: [], asks: { devices: ['/dev/ttyUSB0'], listen: [8123] } }
+	],
+	store: community,
+	reviewed: false,
+	author: 'dana',
+	repo: 'dana/hc-shelly',
+	source: 'open',
+	license: 'MIT',
+	asks: { devices: ['/dev/ttyUSB0'], listen: [8123] },
+	...more
+});
+
+const store = (more: Partial<Store> = {}): Store => ({
+	id: 'sam',
+	name: 'Sam’s plugins',
+	kind: 'other',
+	url: 'https://plugins.example.net/index.json',
+	enabled: true,
+	status: 'ok',
+	plugins: 3,
+	added_by: 'Alex',
+	added_at: '2026-12-30T10:00:00Z',
+	...more
+});
+
+describe('a store, in words', () => {
+	it('badges every source', () => {
+		expect(storeBadge(official)).toEqual({ word: 'homeCore', kind: 'official' });
+		expect(storeBadge(community)).toEqual({ word: 'Community', kind: 'community' });
+		expect(storeBadge(sams)).toEqual({ word: 'Other store', kind: 'other' });
+		// A kind this app has not heard of is still not homeCore's.
+		expect(storeBadge({ kind: 'partner' }).kind).toBe('other');
+		// An older homeCore names no store: everything is its own.
+		expect(storeBadge(undefined).kind).toBe('official');
+	});
+
+	it('says what a store is and who added it', () => {
+		expect(storeLine(store({ kind: 'official' }))).toBe(
+			'Built, signed and reviewed by homeCore. Always on.'
+		);
+		expect(storeLine(store(), 'en-US')).toBe(
+			'Run by someone else. Not reviewed by homeCore. Added by Alex on Dec 30.'
+		);
+		expect(storeLine(store({ kind: 'community', added_by: '', added_at: '' }))).toBe(
+			'Listed by their authors. Not reviewed by homeCore.'
+		);
+		expect(storeLine(store({ declared: true }))).toContain('Written in homecore.toml.');
+		expect(storeLine(store({ added_at: 'soon' }), 'en-US')).toContain('Added by Alex.');
+	});
+
+	it('says how a store is doing', () => {
+		expect(storeStatus(store())).toEqual({ word: 'Up to date', tone: 'good' });
+		expect(storeStatus(store({ status: 'off' })).word).toBe('Off');
+		expect(storeStatus(store({ status: 'stale' }))).toEqual({ word: 'Out of date', tone: 'on' });
+		expect(storeStatus(store({ status: 'not_read' })).word).toBe('Not read yet');
+		const changed = store({
+			status: 'problem',
+			problem: { code: 'key_changed', message: 'm', remedy: 'r' },
+			new_key: { fingerprint: 'ab', fingerprint_short: 'ab' }
+		});
+		expect(storeStatus(changed)).toEqual({ word: 'New key to confirm', tone: 'bad' });
+		expect(storeFix(changed)).toBe('key');
+		const back = store({
+			status: 'problem',
+			problem: { code: 'rolled_back', message: 'm', remedy: 'r' }
+		});
+		expect(storeStatus(back).word).toBe('Needs attention');
+		expect(storeFix(back)).toBe('accept');
+		// One written in homecore.toml is put right there.
+		expect(storeFix({ ...back, declared: true })).toBeNull();
+		expect(
+			storeFix(
+				store({ status: 'problem', problem: { code: 'unreachable', message: '', remedy: '' } })
+			)
+		).toBeNull();
+		expect(storeFix(store())).toBeNull();
+	});
+
+	it('counts plugins and reads hosts', () => {
+		expect(pluginCount(42)).toBe('42 plugins');
+		expect(pluginCount(1)).toBe('1 plugin');
+		expect(pluginCount(0)).toBe('0 plugins');
+		expect(pluginCount(null)).toBe('');
+		expect(hostOf('https://store.homecore.io/index.json')).toBe('store.homecore.io');
+		expect(hostOf('not an address')).toBe('not an address');
+		expect(hostOf(undefined)).toBe('');
+	});
+
+	it('tells a store address from anything else', () => {
+		for (const ok of [
+			'store.homecore.io',
+			'https://plugins.example.net/index.json',
+			' https://plugins.example.net/x/ ',
+			'plugins.example.net:8443/store'
+		])
+			expect(looksLikeAddress(ok), ok).toBe(true);
+		for (const bad of [
+			'',
+			'sam',
+			'http://plugins.example.net',
+			'ftp://x.example.net',
+			'a b.example.net'
+		])
+			expect(looksLikeAddress(bad), bad).toBe(false);
+		expect(addressProblem('')).toBeNull();
+		expect(addressProblem('plugins.example.net')).toBeNull();
+		expect(addressProblem('http://plugins.example.net')).toBe(
+			'A store’s address starts with https://'
+		);
+		expect(addressProblem('sam')).toBe('That is not a store’s address.');
+	});
+});
+
+describe('a Catalog plugin from a store', () => {
+	it('says who made it and that homeCore has not looked', () => {
+		expect(byline(plugin())).toBe('by dana');
+		expect(byline(plugin({ store: official }))).toBe('homeCore');
+		expect(byline(plugin({ store: undefined }))).toBe('homeCore');
+		expect(byline(plugin({ author: '', store: sams }))).toBe('from Sam’s plugins');
+		expect(reviewLine(plugin())).toBe('Listed by its author, not reviewed by homeCore.');
+		expect(reviewLine(plugin({ store: sams }))).toBe(
+			'Listed by Sam’s plugins, not reviewed by homeCore.'
+		);
+		expect(reviewLine(plugin({ store: official }))).toBeNull();
+		expect(reviewLine(plugin({ store: undefined }))).toBeNull();
+	});
+
+	it('says where it comes from', () => {
+		expect(sourceLine(plugin())).toBe('Open source, MIT');
+		expect(sourceLine(plugin({ license: '' }))).toBe('Open source');
+		expect(sourceLine(plugin({ source: 'closed' }))).toBe('Closed source');
+		expect(sourceLine(plugin({ source: undefined }))).toBe('Closed source');
+		expect(originLine(plugin(), '0.1.0')).toBe('Built from github.com/dana/hc-shelly at v0.1.0');
+		expect(originLine(plugin({ repo: '', store: sams }))).toBe('Listed by Sam’s plugins');
+		expect(repoLink(plugin())).toBe('https://github.com/dana/hc-shelly');
+		// Closed source has no source to link to; a repo that is not one is not a link.
+		expect(repoLink(plugin({ source: 'closed' }))).toBeNull();
+		expect(repoLink(plugin({ repo: 'javascript:alert(1)' }))).toBeNull();
+		expect(contactLink('https://github.com/dana/hc-shelly/issues')).toBe(
+			'https://github.com/dana/hc-shelly/issues'
+		);
+		expect(contactLink('dana@example.net')).toBe('mailto:dana@example.net');
+		expect(contactLink('javascript:alert(1)')).toBeNull();
+		expect(contactLink('http://example.net')).toBeNull();
+		expect(contactLink(undefined)).toBeNull();
+	});
+
+	it('lists what it can do, the network always', () => {
+		const nothing = canDo({ devices: [], listen: [] });
+		expect(nothing.map((c) => c.title)).toEqual([
+			'Kept to its own folder',
+			'Can reach your network and the internet',
+			'Asks for nothing else'
+		]);
+		const asks = canDo(asksOf(plugin(), '0.2.0'));
+		expect(asks.map((c) => c.title)).toEqual([
+			'Kept to its own folder',
+			'Can reach your network and the internet',
+			'Listens on port 8123',
+			'Uses /dev/ttyUSB0'
+		]);
+		expect(asks.filter((c) => c.tone === 'asks')).toHaveLength(2);
+		expect(canDo({ listen: [80, 443] })[2]!.title).toBe('Listens on ports 80, 443');
+		const open = canDo({}, false);
+		expect(open[0]!.title).toBe('Not kept to its own folder');
+		expect(open[1]!.title).toBe('Can reach your network and the internet');
+	});
+
+	it('reads what a version asks for, and what an update adds', () => {
+		expect(asksOf(plugin(), '0.1.0')).toEqual({ devices: [], listen: [] });
+		expect(asksOf(plugin())).toEqual({ devices: ['/dev/ttyUSB0'], listen: [8123] });
+		// A version with no listing asks for nothing.
+		expect(asksOf(plugin({ versions: [{ version: '1.0.0', artifacts: [] }] }), '1.0.0')).toEqual(
+			{}
+		);
+		expect(asksMore(plugin(), '0.1.0', '0.2.0')).toEqual(['port 8123', '/dev/ttyUSB0']);
+		expect(asksMore(plugin(), '0.2.0', '0.2.0')).toEqual([]);
+		expect(asksMore(plugin(), '0.2.0', '0.1.0')).toEqual([]);
+		// What it runs is not listed (withdrawn, or older than the list): nothing to compare.
+		expect(asksMore(plugin(), '0.0.1', '0.2.0')).toEqual([]);
+		expect(asksMore(plugin(), undefined, '0.2.0')).toEqual([]);
+	});
+
+	it('says when its store withdrew it', () => {
+		expect(withdrawnOf(plugin())).toBeNull();
+		expect(withdrawnLine(plugin())).toBeNull();
+		const whole = plugin({ withdrawn: { reason: 'Its author asked.', date: '2027-01-04' } });
+		expect(withdrawnOf(whole, '0.1.0')).toEqual({
+			whole: true,
+			reason: 'Its author asked.',
+			date: '2027-01-04'
+		});
+		expect(withdrawnLine(whole)).toBe(
+			'Withdrawn by homeCore community on 2027-01-04: Its author asked.'
+		);
+		const one = plugin({
+			withdrawn_versions: { '0.1.0': { reason: 'It bricks dimmers.', date: '' } }
+		});
+		expect(withdrawnOf(one, '0.2.0')).toBeNull();
+		expect(withdrawnLine(one, '0.1.0')).toBe(
+			'Version 0.1.0 was withdrawn by homeCore community: It bricks dimmers.'
+		);
+		expect(withdrawnLine(plugin({ withdrawn: {} }))).toBe('Withdrawn by homeCore community.');
+	});
+
+	it('reads the risk homeCore asks to be accepted', () => {
+		const refused = {
+			ok: false,
+			status: 409,
+			body: {
+				code: 'risk_not_accepted',
+				risk: { statement: 'It is not made or reviewed by homeCore.', asks: { listen: [8123] } }
+			}
+		};
+		expect(riskOf(refused)).toEqual({
+			statement: 'It is not made or reviewed by homeCore.',
+			asks: { listen: [8123] }
+		});
+		expect(riskOf({ ok: false, status: 409, body: { code: 'withdrawn' } })).toBeNull();
+		expect(riskOf({ ok: false, status: 502, body: refused.body })).toBeNull();
+		expect(riskOf({ ok: true })).toBeNull();
+		expect(riskOf({ ok: false, status: 409, body: 'no' })).toBeNull();
+	});
+
+	it('asks a store for its own icon', () => {
+		const listed = { id: 'plugin.shelly', has_icon: true, icon: { sha256: 'abcdef0123456789' } };
+		expect(pluginIconUrls(null, { ...listed, store: community })?.light).toBe(
+			'/api/v1/plugins/catalog/plugin.shelly/icon?theme=light&store=community&v=abcdef012345'
+		);
+		expect(pluginIconUrls(null, { ...listed, store: official })?.light).toBe(
+			'/api/v1/plugins/catalog/plugin.shelly/icon?theme=light&v=abcdef012345'
+		);
+	});
+
+	it('sends a store plugin’s update back to its store', () => {
+		expect(updateFrom(plugin())).toEqual({ store: 'community', acceptRisk: true });
+		expect(updateFrom(plugin({ store: official }))).toBeUndefined();
+		expect(updateFrom(plugin({ store: undefined }))).toBeUndefined();
+		expect(updateFrom(null)).toBeUndefined();
+	});
+});
+
+describe('the Catalog’s store filter', () => {
+	const stores: CatalogStore[] = [
+		{ ...official, enabled: true, status: 'ok' },
+		{ ...community, enabled: true, status: 'ok' },
+		{
+			...sams,
+			enabled: true,
+			status: 'problem',
+			problem: { code: 'unreachable', message: 'm', remedy: 'r' }
+		},
+		{ id: 'off', name: 'Off', kind: 'other', enabled: false, status: 'off' }
+	];
+	const list = [
+		plugin({ id: 'plugin.hue', store: official }),
+		plugin({ id: 'plugin.old', store: undefined }),
+		plugin({ id: 'plugin.shelly' }),
+		plugin({ id: 'plugin.pool', store: sams })
+	];
+
+	it('offers a chip per store that lists something', () => {
+		expect(storeChips(list, stores)).toEqual([
+			{ id: ALL_STORES, label: 'All stores', count: 4 },
+			{ id: 'homecore', label: 'homeCore', count: 2 },
+			{ id: 'community', label: 'homeCore community', count: 1 },
+			{ id: 'sam', label: 'Sam’s plugins', count: 1 }
+		]);
+		// One source: nothing to filter by.
+		expect(storeChips(list.slice(0, 2), stores)).toEqual([]);
+		expect(storeChips([], stores)).toEqual([]);
+		// A store the list names and `stores` does not is still a chip.
+		expect(storeChips(list, []).map((c) => c.label)).toEqual([
+			'All stores',
+			'homeCore',
+			'homeCore community',
+			'Sam’s plugins'
+		]);
+	});
+
+	it('filters by store', () => {
+		expect(fromStore(list, ALL_STORES)).toHaveLength(4);
+		expect(fromStore(list, 'homecore').map((p) => p.id)).toEqual(['plugin.hue', 'plugin.old']);
+		expect(fromStore(list, 'sam').map((p) => p.id)).toEqual(['plugin.pool']);
+		expect(fromStore(list, 'gone')).toEqual([]);
+	});
+
+	it('names the stores that could not be read', () => {
+		expect(troubled(stores).map((s) => s.id)).toEqual(['sam']);
+	});
+});
+
+describe('an installed plugin', () => {
+	const cannot = {
+		level: 'error' as const,
+		code: 'cannot_contain',
+		message: 'This computer’s system is too old to contain plugins, so homeCore has not started it.'
+	};
+
+	it('says whether it is contained', () => {
+		const on = containmentOf({
+			contained: true,
+			containment: { files: true, listening: true },
+			status: 'active'
+		});
+		expect([on.state, on.word, on.tone]).toEqual(['contained', 'Contained', 'good']);
+		expect(on.action).toBe('Run without containment');
+		const partial = containmentOf({
+			contained: true,
+			containment: { files: true, listening: false },
+			status: 'active'
+		});
+		expect(partial.line).toContain('too old to limit the ports');
+		const pending = containmentOf({ contained: true, containment: null, status: 'starting' });
+		expect([pending.state, pending.word]).toEqual(['pending', 'Contained when it starts']);
+		const open = containmentOf({ contained: false, status: 'active' });
+		expect([open.state, open.word, open.tone, open.action]).toEqual([
+			'open',
+			'Not contained',
+			'on',
+			'Contain it'
+		]);
+		const stuck = containmentOf({ contained: true, notices: [cannot], status: 'stopped' });
+		expect([stuck.state, stuck.word, stuck.tone]).toEqual(['cannot', 'Not started', 'bad']);
+		expect(stuck.line).toBe(cannot.message);
+		// Let out, the notice no longer holds.
+		expect(containmentOf({ contained: false, notices: [cannot], status: 'active' }).state).toBe(
+			'open'
+		);
+	});
+
+	it('marks the list only where a person should notice', () => {
+		const contained = {
+			contained: true,
+			containment: { files: true, listening: true },
+			status: 'active'
+		};
+		expect(containmentMark({ ...contained, store: 'community' })).toBeNull();
+		expect(containmentMark({ contained: false, store: 'community', status: 'active' })).toEqual({
+			word: 'Not contained',
+			tone: 'on'
+		});
+		// homeCore's own plugins are not contained, and that is not news.
+		expect(containmentMark({ contained: false, status: 'active' })).toBeNull();
+		expect(containmentMark({ contained: true, notices: [cannot], status: 'stopped' })).toEqual({
+			word: 'Not started',
+			tone: 'bad'
+		});
+	});
+
+	it('finds what its store says about it', () => {
+		const notices = [
+			{ level: 'warning' as const, code: 'withdrawn', message: 'Withdrawn.' },
+			{ level: 'info' as const, code: 'store_gone', message: 'Gone.' },
+			{ level: 'warning' as const, code: 'receiver_unreachable', message: 'Other.' }
+		];
+		expect(storeNotices({ notices }).map((n) => n.code)).toEqual(['withdrawn', 'store_gone']);
+		expect(isWithdrawn({ notices })).toBe(true);
+		expect(isWithdrawn({ notices: notices.slice(1) })).toBe(false);
+		expect(isWithdrawn({})).toBe(false);
+	});
+
+	it('says where it was installed from', () => {
+		const stores = [
+			{ ...community, enabled: true },
+			{ ...sams, enabled: false }
+		];
+		expect(installedFrom({ store: null }, stores)).toBeNull();
+		expect(installedFrom({}, stores)).toBeNull();
+		expect(installedFrom({ store: 'community' }, stores)).toEqual({
+			word: 'Community',
+			kind: 'community',
+			gone: false
+		});
+		expect(installedFrom({ store: 'sam' }, stores)).toEqual({
+			word: 'Other store',
+			kind: 'other',
+			gone: true
+		});
+		expect(installedFrom({ store: 'removed' }, stores)).toEqual({
+			word: 'Store removed',
+			kind: 'other',
+			gone: true
+		});
+	});
+});

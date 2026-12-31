@@ -188,6 +188,12 @@ export interface PluginRecord {
 	 * before publishers were kept.
 	 */
 	publisher?: string;
+	/** The store it was installed from, when not homeCore's own (core 0.3.25). */
+	store?: string | null;
+	/** Whether homeCore keeps it to its own folder when it runs (core 0.3.25). */
+	contained?: boolean;
+	/** What is in force for the run that last started; null when not contained or not started. */
+	containment?: { files?: boolean; listening?: boolean } | null;
 	/** The same as a person reads it: "homeCore (registry key `prod-1`)". */
 	publisher_label?: string;
 	/**
@@ -210,6 +216,24 @@ export interface RegistryPlugin {
 	category?: string;
 	/** It runs once per homeCore: no "Add another" (core 0.3.2). */
 	single_instance?: boolean;
+	/** Where the Catalog found it (core 0.3.25). Absent: homeCore's own registry. */
+	store?: { id: string; name: string; kind: string };
+	/** False for a plugin from another store: homeCore has not looked at it. */
+	reviewed?: boolean;
+	/** What an install from a store is pinned to: `community:dana/hc-shelly`. */
+	publisher?: string;
+	/** Who made it, as the store names them. */
+	author?: string;
+	repo?: string;
+	source?: string;
+	license?: string;
+	contact?: string;
+	/** What the newest version asks for beyond its own folder. */
+	asks?: { devices?: string[]; listen?: number[] };
+	/** The store took the whole plugin back. */
+	withdrawn?: { reason?: string; date?: string } | null;
+	/** Versions the store took back, by version. */
+	withdrawn_versions?: Record<string, { reason?: string; date?: string }>;
 	/** The registry has its icon, at `/plugins/catalog/{id}/icon` (core 0.3.25). */
 	has_icon?: boolean;
 	/** And one for dark themes (core 0.3.25). */
@@ -220,6 +244,7 @@ export interface RegistryPlugin {
 	versions: {
 		version: string;
 		min_core?: string;
+		asks?: { devices?: string[]; listen?: number[] };
 		artifacts: { os: string; arch: string; size: number; runtime?: string; abi?: string }[];
 	}[];
 }
@@ -276,7 +301,12 @@ export const packageOf = (p: PluginRecord): string => p.package || p.plugin_id;
 export const registryOf = (
 	p: PluginRecord,
 	registry: RegistryPlugin[] = []
-): RegistryPlugin | undefined => registry.find((r) => r.id === packageOf(p));
+): RegistryPlugin | undefined =>
+	registry.find((r) => r.id === packageOf(p) && (p.store ?? null) === storeIdOf(r));
+
+/** The store a Catalog entry is from; null for homeCore's own registry. */
+const storeIdOf = (r: RegistryPlugin) =>
+	r.store && r.store.kind !== 'official' && r.store.id !== 'homecore' ? r.store.id : null;
 
 /**
  * A newer version in the registry that runs on `core`, if there is one. Not

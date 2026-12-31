@@ -20,6 +20,15 @@
 	import { clock } from '#lib/clock.svelte.js';
 	import { live } from '#lib/live.svelte.js';
 	import { ask } from '#lib/confirm.svelte.js';
+	import {
+		asksMore,
+		containmentOf,
+		installedFrom,
+		reviewLine,
+		setContained,
+		updateFrom,
+		type CatalogStore
+	} from '#lib/stores.js';
 	import PluginIcon from '#lib/components/plugins/PluginIcon.svelte';
 	import { pluginIconUrls } from '#lib/pluginIcon.js';
 	import { devices } from '#lib/devices.svelte.js';
@@ -114,6 +123,8 @@
 	let failed = $state<string | null>(null);
 	// The registry's plugins; this one's entry is its package's.
 	let registry = $state<RegistryPlugin[]>([]);
+	// The stores the Catalog reads (core 0.3.25), to say where this one came from.
+	let sources = $state<CatalogStore[]>([]);
 	const reg = $derived(plugin ? registryOf(plugin, registry) : registry.find((p) => p.id === id));
 	let note = $state<string | null>(null);
 	// A note about a change on its way ("…is restarting") goes once it has
@@ -201,7 +212,11 @@
 	);
 	onMount(() => {
 		void load();
-		void loadRegistry().then((r) => r.ok && (registry = r.data.plugins));
+		void loadRegistry().then((r) => {
+			if (!r.ok) return;
+			registry = r.data.plugins;
+			sources = r.data.stores ?? [];
+		});
 		void findRuntime();
 		void findPublisher();
 		const stop = live.listen((f) => {
@@ -458,7 +473,11 @@
 		const yes = await ask({
 			icon: pluginIconUrls(plugin, reg),
 			title: `Update ${name} to ${update}?`,
-			body: `Downloads it from the registry (${sizeOf(reg!, update) ?? 'signed'}), checks its signature, and restarts ${name}. Its settings stay${mine.length ? `; ${its(mine.length, 'is', 'are')} back within moments` : ''}.`,
+			body: foreign
+				? `Downloads it from ${reg?.store?.name ?? 'its store'} and restarts ${name}. ${reviewLine(reg!) ?? ''} Its settings stay.`
+				: `Downloads it from the registry (${sizeOf(reg!, update) ?? 'signed'}), checks its signature, and restarts ${name}. Its settings stay${mine.length ? `; ${its(mine.length, 'is', 'are')} back within moments` : ''}.`,
+			// An update that asks for more says so, and needs this yes.
+			lost: asksNow.length ? [`This version asks for more: ${asksNow.join(', ')}.`] : [],
 			go: 'Update'
 		});
 		if (!yes) return;
@@ -479,7 +498,8 @@
 			version,
 			runsOn?.id,
 			replacePublisher,
-			{ instance: id }
+			{ instance: id },
+			updateFrom(reg)
 		);
 		busy = false;
 		updatingTo = null;
@@ -498,6 +518,45 @@
 		// The banner says it's on its way and the page watches for it.
 		if (r.ok && wasPlaced(r.data)) await findRuntime();
 		if (r.ok && !wasPlaced(r.data) && r.data.activated) expect('running', r.data.version);
+		await load();
+	}
+
+	// ---- where it came from, and whether it is kept to its own folder ----
+	const foreign = $derived(!!reg?.store && reg.store.kind !== 'official');
+	const cameFrom = $derived(plugin ? installedFrom(plugin, sources) : null);
+	const asksNow = $derived(
+		reg && foreign && update && plugin ? asksMore(reg, versionOf(plugin) ?? undefined, update) : []
+	);
+	// Containment is homeCore's own doing: not for a plugin on a runtime, nor
+	// on a homeCore that doesn't say (before 0.3.25).
+	const contain = $derived(
+		plugin && plugin.managed && !runsOn && typeof plugin.contained === 'boolean'
+			? containmentOf(plugin)
+			: null
+	);
+	async function toggleContained() {
+		if (!plugin || !contain) return;
+		const on = contain.state === 'open';
+		if (!on) {
+			const yes = await ask({
+				title: `Run ${name} without containment?`,
+				body: `${name} restarts and is no longer kept to its own folder.`,
+				lost: [
+					'It can then read homeCore’s settings and passwords and every plugin’s files.',
+					...(plugin.store ? ['homeCore has not made or reviewed this plugin.'] : [])
+				],
+				go: 'Run without containment',
+				danger: true
+			});
+			if (!yes) return;
+		}
+		busy = true;
+		const r = await setContained(id, on);
+		busy = false;
+		if (!r.ok) return void (note = r.error);
+		note = on
+			? `${name} is kept to its own folder from its next start; it is restarting.`
+			: `${name} runs without containment; it is restarting.`;
 		await load();
 	}
 
@@ -961,6 +1020,29 @@
 						<dd><code>{packageOf(plugin)}</code></dd>
 						{#if publisher}<dt>Publisher</dt>
 							<dd>{publisherOf(publisher)}</dd>{/if}
+						{#if cameFrom}<dt>Store</dt>
+							<dd>
+								{sources.find((s) => s.id === plugin?.store)?.name ?? cameFrom.word}
+								<span class="hc-state tag off">{cameFrom.word}</span>
+								<span class="hc-small"
+									>{cameFrom.gone
+										? 'It gets no updates while its store is off or removed.'
+										: 'Not made or reviewed by homeCore.'}</span
+								>
+							</dd>{/if}
+						{#if contain}<dt>Containment</dt>
+							<dd>
+								<span class={`hc-state tag ${contain.tone}`}>{contain.word}</span>
+								<span class="hc-small">{contain.line}</span>
+								{#if canWrite}
+									<button
+										type="button"
+										class="hc-btn small"
+										disabled={busy}
+										onclick={toggleContained}>{contain.action}</button
+									>
+								{/if}
+							</dd>{/if}
 						{#if size}<dt>Size</dt>
 							<dd>{size}</dd>{/if}
 						<dt>Id</dt>
@@ -1188,7 +1270,20 @@
 					{/if}
 				</div>
 			{/if}
-			{#each noticesOf(plugin) as n (n.code)}
+			{#if contain && (contain.state === 'cannot' || (contain.state === 'open' && plugin.store))}
+				<div class="hc-notice" class:bad={contain.state === 'cannot'}>
+					<span class="hc-notice-text"
+						>{contain.word}.
+						<span class="more">{contain.line}</span></span
+					>
+					{#if canWrite}
+						<button type="button" class="hc-btn" disabled={busy} onclick={toggleContained}
+							>{contain.action}</button
+						>
+					{/if}
+				</div>
+			{/if}
+			{#each noticesOf(plugin).filter((n) => !(contain?.state === 'cannot' && n.code === 'cannot_contain')) as n (n.code)}
 				<div class="hc-notice" class:bad={n.level === 'error'}>
 					<span class="hc-notice-text"
 						>{n.message}{#if n.remedy}{' '}<span class="more">{n.remedy}</span>{/if}</span

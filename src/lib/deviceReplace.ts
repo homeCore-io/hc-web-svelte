@@ -109,6 +109,8 @@ export interface Names {
 }
 export interface RoomChange {
 	from: string | null;
+	/** Where the old device is afterwards: out of a room a person put it in. */
+	from_after?: string | null;
 	to_before: string | null;
 	to_after: string | null;
 	flags: string[];
@@ -379,24 +381,71 @@ export const placeCount = (p: Places) =>
 	p.helpers.length +
 	p.rotations.length;
 
-/** What deleting a device will do to what uses it, for the question asked first. */
-export function deleteLists(u: DeviceUses): { lost: string[]; lists: UseGroup[] } {
+/**
+ * What several devices' uses come to, each place once: for a question asked
+ * about all of them together.
+ */
+export function mergeUses(all: DeviceUses[]): DeviceUses {
+	if (all.length === 1) return all[0]!;
+	const once = <T extends { id: string }>(pick: (u: DeviceUses) => T[]): T[] => {
+		const seen: Record<string, T> = {};
+		for (const u of all) for (const x of pick(u)) seen[x.id] ??= x;
+		return Object.values(seen);
+	};
+	// An automation may name one in a field and another only in text: the field counts.
+	const automations: Record<string, AutomationUse> = {};
+	for (const u of all)
+		for (const a of u.automations) {
+			const had = automations[a.id];
+			automations[a.id] = had ? { ...had, parts: [...new Set([...had.parts, ...a.parts])] } : a;
+		}
+	// A helper can follow two of them, each in its own way: one row each.
+	const helpers: Record<string, HelperUse> = {};
+	for (const u of all) for (const h of u.helpers) helpers[`${h.id} ${h.role}`] ??= h;
+	const merged: Places = {
+		automations: Object.values(automations),
+		scenes: once((u) => u.scenes),
+		alert_rules: once((u) => u.alert_rules),
+		alert_ignores: once((u) => u.alert_ignores),
+		helpers: Object.values(helpers),
+		rotations: once((u) => u.rotations)
+	};
+	return {
+		device_id: '',
+		exists: all.some((u) => u.exists),
+		name: null,
+		// As homeCore counts: an automation that names one only in text is not a place it changes.
+		count:
+			placeCount(merged) -
+			merged.automations.filter((a) => a.parts.length === 0 && !a.deleted).length,
+		by_hand_count: all.reduce((n, u) => n + u.by_hand_count, 0),
+		...merged
+	};
+}
+
+/**
+ * What deleting a device will do to what uses it, for the question asked
+ * first. `many`: the question is about several devices, so "them".
+ */
+export function deleteLists(u: DeviceUses, many = false): { lost: string[]; lists: UseGroup[] } {
+	const it = many ? 'them' : 'it';
 	const lost: string[] = [];
 	const structural = u.automations.filter((a) => a.parts.length > 0);
 	if (structural.length)
 		lost.push(
-			`${plural(structural.length, 'automation')} that ${structural.length === 1 ? 'names' : 'name'} it ${structural.length === 1 ? 'is' : 'are'} turned off until someone changes ${structural.length === 1 ? 'it' : 'them'}.`
+			`${plural(structural.length, 'automation')} that ${structural.length === 1 ? 'names' : 'name'} ${it} ${structural.length === 1 ? 'is' : 'are'} turned off until someone changes ${structural.length === 1 ? 'it' : 'them'}.`
 		);
-	if (u.scenes.length) lost.push(`${plural(u.scenes.length, 'scene')} will no longer set it.`);
+	if (u.scenes.length) lost.push(`${plural(u.scenes.length, 'scene')} will no longer set ${it}.`);
 	if (u.alert_rules.length)
 		lost.push(
-			`${plural(u.alert_rules.length, 'alert rule')} will stop watching it. One that watches nothing else is turned off.`
+			`${plural(u.alert_rules.length, 'alert rule')} will stop watching ${it}. One that watches nothing else is turned off.`
 		);
 	if (u.alert_ignores.length)
-		lost.push(`${plural(u.alert_ignores.length, 'ignored alert')} about it will be removed.`);
+		lost.push(`${plural(u.alert_ignores.length, 'ignored alert')} about ${it} will be removed.`);
 	const groups = u.helpers.filter((h) => h.role === 'group_member').length;
 	const thresholds = u.helpers.length - groups;
-	if (groups) lost.push(`${plural(groups, 'group')} will lose it as a member.`);
+	if (groups)
+		lost.push(`${plural(groups, 'group')} will lose ${it} as ${many ? 'members' : 'a member'}.`);
 	if (thresholds)
 		lost.push(`${plural(thresholds, 'threshold')} will have nothing to follow until changed.`);
 	if (u.rotations.length)
@@ -404,8 +453,32 @@ export function deleteLists(u: DeviceUses): { lost: string[]; lists: UseGroup[] 
 	return { lost, lists: useGroups(u) };
 }
 
-/** What a deletion tidied, one sentence each. */
-export function cleanedLines(rules: string[], c: Cleaned | undefined): string[] {
+/**
+ * What deleting several devices tidied, each place once (`DELETE /devices`
+ * answers `cleaned` per device).
+ */
+export function mergeCleaned(by: Record<string, Cleaned> | undefined): Cleaned {
+	const all = Object.values(by ?? {});
+	const once = <T extends { id: string }>(pick: (c: Cleaned) => T[] | undefined): T[] => {
+		const seen: Record<string, T> = {};
+		// The last word on a place is the one after every device left it.
+		for (const c of all) for (const x of pick(c) ?? []) seen[x.id] = { ...seen[x.id], ...x };
+		return Object.values(seen);
+	};
+	return {
+		scenes: once((c) => c.scenes),
+		alert_rules: once((c) => c.alert_rules),
+		alert_ignores: once((c) => c.alert_ignores),
+		helpers: all
+			.flatMap((c) => c.helpers ?? [])
+			.filter((h, i, list) => list.findIndex((x) => x.id === h.id && x.role === h.role) === i),
+		failed: all.flatMap((c) => c.failed ?? [])
+	};
+}
+
+/** What a deletion tidied, one sentence each. `many`: several devices went, so "them". */
+export function cleanedLines(rules: string[], c: Cleaned | undefined, many = false): string[] {
+	const it = many ? 'them' : 'it';
 	const out: string[] = [];
 	if (rules.length)
 		out.push(`Turned off ${plural(rules.length, 'automation')}: ${rules.join(', ')}.`);
@@ -413,7 +486,7 @@ export function cleanedLines(rules: string[], c: Cleaned | undefined): string[] 
 	if (scenes.length) {
 		const empty = scenes.filter((s) => s.left_empty).map((s) => s.name);
 		out.push(
-			`Removed it from ${plural(scenes.length, 'scene')}: ${scenes.map((s) => s.name).join(', ')}.` +
+			`Removed ${it} from ${plural(scenes.length, 'scene')}: ${scenes.map((s) => s.name).join(', ')}.` +
 				(empty.length ? ` Now empty: ${empty.join(', ')}.` : '')
 		);
 	}
@@ -422,23 +495,48 @@ export function cleanedLines(rules: string[], c: Cleaned | undefined): string[] 
 	const kept = alertRules.filter((r) => !r.turned_off);
 	if (off.length)
 		out.push(
-			`Turned off ${plural(off.length, 'alert rule')} that watched only it: ${off.map((r) => r.name).join(', ')}.`
+			`Turned off ${plural(off.length, 'alert rule')} that watched only ${it}: ${off.map((r) => r.name).join(', ')}.`
 		);
 	if (kept.length)
 		out.push(
-			`Removed it from ${plural(kept.length, 'alert rule')}: ${kept.map((r) => r.name).join(', ')}.`
+			`Removed ${it} from ${plural(kept.length, 'alert rule')}: ${kept.map((r) => r.name).join(', ')}.`
 		);
 	const ignores = c?.alert_ignores?.length ?? 0;
-	if (ignores) out.push(`Removed ${plural(ignores, 'ignored alert')} about it.`);
+	if (ignores) out.push(`Removed ${plural(ignores, 'ignored alert')} about ${it}.`);
 	for (const h of c?.helpers ?? [])
 		out.push(
 			h.role === 'threshold_source'
 				? `${h.name} has nothing to follow until it is given another device.`
-				: `Removed it from the group ${h.name}${h.left_empty ? ', which is now empty' : ''}.`
+				: `Removed ${it} from the group ${h.name}${h.left_empty ? ', which is now empty' : ''}.`
 		);
 	for (const f of c?.failed ?? [])
-		out.push(`${f.name ?? f.id ?? stepName(f.step)} still names it: ${f.error}`);
+		out.push(
+			`${f.name ?? f.id ?? stepName(f.step)} still names ${many ? 'one of them' : 'it'}: ${f.error}`
+		);
 	return out;
+}
+
+/**
+ * What uses each of these devices, as one list. Asked a few at a time;
+ * `error` is the first refusal, with `missed` how many went unanswered.
+ */
+export async function loadUsesOf(
+	ids: string[]
+): Promise<{ uses: DeviceUses; error: string | null; missed: number }> {
+	const got: DeviceUses[] = [];
+	let error: string | null = null;
+	let missed = 0;
+	for (let i = 0; i < ids.length; i += 6) {
+		const answers = await Promise.all(ids.slice(i, i + 6).map((id) => loadUses(id)));
+		for (const a of answers) {
+			if (a.ok) got.push(a.data);
+			else {
+				error ??= a.error;
+				missed++;
+			}
+		}
+	}
+	return { uses: mergeUses(got), error, missed };
 }
 
 const STEPS: Record<string, string> = {
@@ -472,19 +570,40 @@ export function changedText(r: Replaced): string {
 }
 
 /** A replacement's changes as the places it touched, for the result's links. */
-export const changedPlaces = (r: Replaced): Places => ({
-	automations: r.changed.automations.map((a) => ({
-		...a,
-		enabled: true,
-		parts: [],
-		deleted: false
-	})),
-	scenes: r.changed.scenes,
-	alert_rules: [],
-	alert_ignores: [],
-	helpers: [],
-	rotations: r.changed.rotations
-});
+/** What a replacement changed, by kind, each a link to where it can be looked over. */
+export function changedGroups(r: Replaced): UseGroup[] {
+	const rows = (
+		heading: string,
+		kind: string,
+		list: Named[],
+		href: (id: string) => string
+	): UseGroup => ({
+		heading,
+		rows: list.map((x) => ({ key: `${kind}:${x.id}`, name: x.name, kind, href: href(x.id) }))
+	});
+	const c = r.changed;
+	const ignores = c.alert_ignores.length;
+	return [
+		rows('Automations', 'Automation', c.automations, (id) => `/settings/automations/${enc(id)}`),
+		rows('Scenes', 'Scene', c.scenes, (id) => `/settings/scenes/${enc(id)}`),
+		rows('Alert rules', 'Alert rule', c.alert_rules, () => '/settings/alerts'),
+		{
+			heading: 'Ignored alerts',
+			rows: ignores
+				? [
+						{
+							key: 'ignores',
+							name: `${plural(ignores, 'ignored alert')} now about the new device`,
+							kind: 'Ignore',
+							href: '/settings/alerts'
+						}
+					]
+				: []
+		},
+		rows('Helpers', 'Helper', c.helpers, (id) => `/settings/devices/${enc(id)}`),
+		rows('Rotations', 'Rotation', c.rotations, (id) => `/settings/rotations/${enc(id)}`)
+	].filter((g) => g.rows.length > 0);
+}
 
 /** The name a device that may be gone goes by. */
 export const whoName = (x: { device_id: string; name: string | null; exists?: boolean }) =>

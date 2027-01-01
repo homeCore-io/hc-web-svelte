@@ -375,6 +375,8 @@
 	let tidied = $state<{ id: string; name: string; lines: string[] } | null>(null);
 	async function remove() {
 		if (!device) return;
+		// As it is called now: once it is gone only its id is left.
+		const called = name;
 		const using = uses ? uses.rules.length + uses.scenes.length + uses.alertRules.length : 0;
 		// What uses it, read now: the list on the page may be a while old.
 		let told = coreUses;
@@ -415,7 +417,7 @@
 			if (!res.ok) return void (trouble = res.error);
 			const lines = cleanedLines(res.data?.affected_rules ?? [], res.data?.cleaned);
 			// What else changed is said here, on the page the device left.
-			if (lines.length) return void (tidied = { id, name, lines });
+			if (lines.length) return void (tidied = { id, name: called, lines });
 		} else {
 			const done = await deleteDevices([id]);
 			if (done.error) return void (trouble = done.error);
@@ -745,7 +747,9 @@
 			<section class="hc-panel">
 				<div class="hc-panel-head">
 					<h2 class="hc-eyebrow">Used by</h2>
-					{#if coreUses}<span class="hc-small">{coreUses.count}</span>
+					{#if coreUses}<span class="hc-small"
+							>{useList.reduce((n, g) => n + g.rows.length, 0)}</span
+						>
 					{:else if uses && !fromCore}<span class="hc-small"
 							>{uses.rules.length + uses.scenes.length + uses.alertRules.length}</span
 						>{/if}

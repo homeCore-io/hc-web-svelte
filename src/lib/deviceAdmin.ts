@@ -6,6 +6,7 @@
  * Each answers null when done, or what went wrong, in words for a person.
  */
 import { DAY_MODE, NIGHT_MODE, isModeId } from './coreIds.js';
+import type { Cleaned } from './deviceReplace.js';
 
 async function call(method: string, path: string, body?: unknown): Promise<string | null> {
 	let res: Response;
@@ -34,6 +35,11 @@ export interface Deleted {
 	error: string | null;
 	/** Rules homeCore turned off because they named a deleted device. */
 	rules: string[];
+	/**
+	 * What else homeCore tidied (scenes, alert rules, ignores, helpers), by
+	 * device id: only devices something named. From homeCore 0.3.28.
+	 */
+	cleaned?: Record<string, Cleaned>;
 }
 
 /**
@@ -60,6 +66,7 @@ export async function deleteDevices(ids: string[]): Promise<Deleted> {
 		});
 		const body = (await res.json().catch(() => ({}))) as {
 			affected_rules?: string[];
+			cleaned?: Record<string, Cleaned>;
 			error?: string;
 		};
 		if (!res.ok)
@@ -70,7 +77,7 @@ export async function deleteDevices(ids: string[]): Promise<Deleted> {
 						: (body.error ?? `homeCore said no (${res.status}).`),
 				rules: []
 			};
-		return { error: null, rules: body.affected_rules ?? [] };
+		return { error: null, rules: body.affected_rules ?? [], cleaned: body.cleaned };
 	} catch {
 		return { error: 'homeCore is not answering.', rules: [] };
 	}

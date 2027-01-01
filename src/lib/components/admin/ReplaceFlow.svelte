@@ -20,7 +20,7 @@
 	import {
 		REPLACE_HELP,
 		candidatesFor,
-		changedPlaces,
+		changedGroups,
 		changedText,
 		followReplaced,
 		handText,
@@ -30,7 +30,7 @@
 		stepName,
 		useGroups,
 		whoName,
-		type Places,
+		type UseGroup,
 		type Preview,
 		type Problem,
 		type Replaced
@@ -138,6 +138,14 @@
 		if (res.data.complete) await follow();
 	}
 
+	const roomCalled = (slug: string | null) =>
+		slug ? (rooms.list.find((r) => r.slug === slug)?.name ?? slug) : 'no room';
+	/** homeCore's sentence, with the names it put in backticks set as code. */
+	const said = (message: string) =>
+		message
+			.split('`')
+			.map((text, i) => ({ text, code: i % 2 === 1 }))
+			.filter((b) => b.text);
 	const blocking = $derived(preview?.compatibility.filter((p) => p.blocks) ?? []);
 	const warnings = $derived(preview?.compatibility.filter((p) => !p.blocks) ?? []);
 	const day = (iso: string) => momentOf(iso);
@@ -156,8 +164,8 @@
 	</span>
 {/snippet}
 
-{#snippet places(p: Places)}
-	{#each useGroups(p, day) as g (g.heading)}
+{#snippet places(groups: UseGroup[])}
+	{#each groups as g (g.heading)}
 		<div class="group">
 			<h3 class="hc-eyebrow">{g.heading} <span class="n">{g.rows.length}</span></h3>
 			<ul class="hc-list">
@@ -257,6 +265,9 @@
 						{#if preview.names.from.after !== preview.names.from.before}
 							<span class="hc-small">Becomes “{preview.names.from.after}”</span>
 						{/if}
+						{#if preview.room.from && preview.room.from_after === null}
+							<span class="hc-small">Leaves {roomCalled(preview.room.from)}</span>
+						{/if}
 					</div>
 					<span class="arrow across" aria-hidden="true"><ArrowRight size={20} /></span>
 					<span class="arrow down" aria-hidden="true"><ArrowDown size={20} /></span>
@@ -266,7 +277,7 @@
 							devices.byId[to],
 							preview.names.to.before ?? preview.to.name,
 							preview.room.to_after !== preview.room.to_before
-								? `Moves to ${rooms.list.find((r) => r.slug === preview?.room.to_after)?.name ?? preview.room.to_after ?? 'no room'}`
+								? `Moves to ${roomCalled(preview.room.to_after)}`
 								: devices.byId[to]
 									? (roomName(devices.byId[to]!) ?? 'No room')
 									: null
@@ -294,7 +305,7 @@
 							<strong>Take its room</strong>
 							<span class="hc-small line"
 								>{preview.room.note ??
-									'The new device moves to its room and takes what was chosen for it: security, symbol and kind.'}</span
+									`The new device moves to its room and takes what was chosen for it: security, symbol and kind.${preview.room.from && preview.room.from_after === null ? ' The old one leaves the room.' : ''}`}</span
 							>
 						</span>
 					</label>
@@ -303,7 +314,8 @@
 				{#each blocking as p (p.what + p.name + p.problem)}
 					<div class="hc-notice bad">
 						<span class="hc-notice-text"
-							>{p.message}
+							>{#each said(p.message) as bit, i (i)}{#if bit.code}<code>{bit.text}</code
+									>{:else}{bit.text}{/if}{/each}
 							<span class="hc-small line">Used by {p.used_by.map((u) => u.name).join(', ')}</span>
 						</span>
 					</div>
@@ -311,7 +323,8 @@
 				{#each warnings as p (p.what + p.name + p.problem)}
 					<div class="hc-notice">
 						<span class="hc-notice-text"
-							>{p.message}
+							>{#each said(p.message) as bit, i (i)}{#if bit.code}<code>{bit.text}</code
+									>{:else}{bit.text}{/if}{/each}
 							<span class="hc-small line">Used by {p.used_by.map((u) => u.name).join(', ')}</span>
 						</span>
 					</div>
@@ -333,7 +346,7 @@
 						{preview.count === 1 ? 'One place' : `${preview.count} places`} will use {preview.names
 							.to.after ?? preview.to.name}
 					</p>
-					<div class="groups">{@render places(preview.changes)}</div>
+					<div class="groups">{@render places(useGroups(preview.changes, day))}</div>
 				{:else}
 					<p class="hc-small">Nothing homeCore holds names {fromName}.</p>
 				{/if}
@@ -420,8 +433,8 @@
 					<button type="button" class="hc-btn small" onclick={follow}>Try again</button>
 				</div>
 			{/if}
-			{#if placeCount(changedPlaces(result)) > 0}
-				<div class="groups">{@render places(changedPlaces(result))}</div>
+			{#if changedGroups(result).length > 0}
+				<div class="groups">{@render places(changedGroups(result))}</div>
 			{/if}
 			{#if result.by_hand.length}
 				<div class="group">

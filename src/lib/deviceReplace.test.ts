@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
 	candidatesFor,
+	changedGroups,
 	changedText,
 	cleanedLines,
 	deleteLists,
+	mergeCleaned,
+	mergeUses,
 	handText,
 	partsText,
 	placeCount,
@@ -145,6 +148,48 @@ describe('what uses a device', () => {
 		]);
 		expect(cleanedLines([], undefined)).toEqual([]);
 	});
+
+	it('asks about several devices at once, each place once, in the same words', () => {
+		const other: DeviceUses = {
+			...uses,
+			device_id: 'yolink.other',
+			automations: uses.automations.map((a) => ({ ...a, parts: ['action'] })),
+			scenes: [...uses.scenes, { id: 'another', name: 'Away' }]
+		};
+		const both = mergeUses([uses, other]);
+		expect(both.automations).toHaveLength(uses.automations.length);
+		expect(both.scenes).toHaveLength(uses.scenes.length + 1);
+		expect(both.helpers).toHaveLength(uses.helpers.length);
+		const { lost } = deleteLists(both, true);
+		expect(lost[0]).toBe(
+			`${both.automations.length} automations that name them are turned off until someone changes them.`
+		);
+		expect(lost).toContain(`${both.scenes.length} scenes will no longer set them.`);
+		expect(lost).toContain('1 group will lose them as members.');
+		expect(mergeUses([uses])).toMatchObject({ device_id: uses.device_id, count: uses.count });
+	});
+
+	it('says what deleting several tidied, each place once', () => {
+		const merged = mergeCleaned({
+			'yolink.a': {
+				scenes: [{ id: 's1', name: 'Goodnight' }],
+				alert_rules: [{ id: 'r1', name: 'Any door open' }],
+				helpers: [{ id: 'g', name: 'All doors', role: 'group_member' }]
+			},
+			'yolink.b': {
+				scenes: [{ id: 's1', name: 'Goodnight', left_empty: true }],
+				alert_rules: [{ id: 'r1', name: 'Any door open', turned_off: true }],
+				helpers: [{ id: 'g', name: 'All doors', role: 'group_member', left_empty: true }]
+			}
+		});
+		expect(cleanedLines(['Laundry light'], merged, true)).toEqual([
+			'Turned off 1 automation: Laundry light.',
+			'Removed them from 1 scene: Goodnight. Now empty: Goodnight.',
+			'Turned off 1 alert rule that watched only them: Any door open.',
+			'Removed them from the group All doors.'
+		]);
+		expect(cleanedLines([], mergeCleaned(undefined), true)).toEqual([]);
+	});
 });
 
 describe('using another device instead', () => {
@@ -181,6 +226,28 @@ describe('using another device instead', () => {
 			}
 		} as unknown as Replaced;
 		expect(changedText(r)).toBe('Changed 2 automations, 1 scene and its name.');
+		expect(
+			changedGroups({
+				changed: {
+					...r.changed,
+					alert_rules: [{ id: 'r', name: 'Door left open' }],
+					alert_ignores: [{ id: 'i' }, { id: 'j' }],
+					helpers: [{ id: 'core.group_doors', name: 'All doors' }]
+				}
+			} as unknown as Replaced).map((g) => [g.heading, g.rows.map((x) => [x.name, x.note])])
+		).toEqual([
+			[
+				'Automations',
+				[
+					['A', undefined],
+					['B', undefined]
+				]
+			],
+			['Scenes', [['S', undefined]]],
+			['Alert rules', [['Door left open', undefined]]],
+			['Ignored alerts', [['2 ignored alerts now about the new device', undefined]]],
+			['Helpers', [['All doors', undefined]]]
+		]);
 		r.changed = { ...r.changed, automations: [], scenes: [], name: false };
 		expect(changedText(r)).toBe('Nothing needed changing.');
 	});

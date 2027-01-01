@@ -8,6 +8,7 @@
 <script lang="ts">
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 	import ArrowDown from '@lucide/svelte/icons/arrow-down';
+	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 	import { devices } from '#lib/devices.svelte.js';
 	import { displayName, type CoreDevice } from '#lib/devices.js';
 	import { rooms } from '#lib/rooms.svelte.js';
@@ -20,6 +21,7 @@
 	import {
 		REPLACE_HELP,
 		candidatesFor,
+		codeBits,
 		changedGroups,
 		coreDone,
 		failedText,
@@ -150,11 +152,7 @@
 	const roomCalled = (slug: string | null) =>
 		slug ? (rooms.list.find((r) => r.slug === slug)?.name ?? slug) : 'no room';
 	/** homeCore's sentence, with the names it put in backticks set as code. */
-	const said = (message: string) =>
-		message
-			.split('`')
-			.map((text, i) => ({ text, code: i % 2 === 1 }))
-			.filter((b) => b.text);
+	const said = codeBits;
 	const blocking = $derived(preview?.compatibility.filter((p) => p.blocks) ?? []);
 	const warnings = $derived(preview?.compatibility.filter((p) => !p.blocks) ?? []);
 	const day = (iso: string) => momentOf(iso);
@@ -182,7 +180,10 @@
 					<li class="hc-item">
 						<span class="hc-item-body" class:muted={r.muted}>
 							{#if r.href}<a href={r.href}>{r.name}</a>{:else}{r.name}{/if}
-							{#if r.note}<span class="hc-small line">{r.note}</span>{/if}
+							{#if r.note}<span class="hc-small line"
+									>{#each said(r.note) as bit, i (i)}{#if bit.code}<code>{bit.text}</code
+											>{:else}{bit.text}{/if}{/each}</span
+								>{/if}
 						</span>
 					</li>
 				{/each}
@@ -399,7 +400,11 @@
 						type="button"
 						class="hc-btn go"
 						disabled={busy || (preview.blocked && !accept)}
-						onclick={go}>{busy ? 'Changing' : 'Use it instead'}</button
+						aria-busy={busy}
+						onclick={go}
+						>{#if busy}<span class="hc-spin working" aria-hidden="true"
+								><LoaderCircle size={14} /></span
+							>Changing{:else}Use it instead{/if}</button
 					>
 				</div>
 			{/if}
@@ -416,7 +421,9 @@
 				</span>
 				{#if !result.complete}
 					<button type="button" class="hc-btn small" disabled={busy} onclick={go}
-						>{busy ? 'Trying' : 'Try again'}</button
+						>{#if busy}<span class="hc-spin working" aria-hidden="true"
+								><LoaderCircle size={14} /></span
+							>Trying{:else}Try again{/if}</button
 					>
 				{/if}
 			</div>
@@ -428,11 +435,14 @@
 					<h3 class="hc-eyebrow">Not changed <span class="n">{result.failed.length}</span></h3>
 					<ul class="hc-list">
 						{#each result.failed as f, i (i)}
-							{@const said = failedText(f)}
+							{@const not = failedText(f)}
 							<li class="hc-item">
 								<span class="hc-item-body">
-									{said.name}
-									<span class="hc-small line">{said.why}</span>
+									{not.name}
+									<span class="hc-small line"
+										>{#each said(not.why) as bit, i (i)}{#if bit.code}<code>{bit.text}</code
+												>{:else}{bit.text}{/if}{/each}</span
+									>
 								</span>
 							</li>
 						{/each}
@@ -482,6 +492,11 @@
 </section>
 
 <style>
+	.working {
+		color: inherit;
+		margin-right: var(--space-2);
+		vertical-align: -2px;
+	}
 	.wide {
 		grid-column: 1 / -1;
 	}

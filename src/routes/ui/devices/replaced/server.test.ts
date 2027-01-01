@@ -50,7 +50,7 @@ beforeEach(async () => {
 	core = { count: 0, there: true, asked: [] };
 	vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
 		core.asked.push(`${url} ${new Headers(init?.headers).get('authorization')}`);
-		if (url.endsWith('/uses'))
+		if (url.endsWith('/uses?plugins=false'))
 			return core.count === null
 				? new Response('{}', { status: 500 })
 				: Response.json({
@@ -77,7 +77,7 @@ describe('POST /ui/devices/replaced', () => {
 	it('points a favorite and a room’s temperature source at the device used instead', async () => {
 		expect(await post({ from: OLD, to: NEW })).toEqual({ status: 200, body: { changed: 2 } });
 		expect(core.asked).toEqual([
-			`http://core.test/api/v1/devices/${OLD}/uses Bearer a-token`,
+			`http://core.test/api/v1/devices/${OLD}/uses?plugins=false Bearer a-token`,
 			`http://core.test/api/v1/devices/${NEW} Bearer a-token`
 		]);
 		const house = await docs().read('house', 'house');

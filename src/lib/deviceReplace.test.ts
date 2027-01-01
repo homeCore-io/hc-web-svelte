@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
 	candidatesFor,
+	codeBits,
+	mayStillBeOn,
+	offFirstLines,
+	stillOnQuestion,
+	turnedOffLine,
 	changedGroups,
 	changedText,
 	cleanedLines,
@@ -468,5 +473,62 @@ describe('plugins whose own settings name a device', () => {
 			{ name: 'Garage thermostat, switch', why: 'Thermostat: Door is not a plug or switch' }
 		]);
 		expect(coreDone({ failed: [{ step: 'scenes', error: 'disk full' }] })).toBe(false);
+	});
+
+	it('says a switch that is on is turned off first, and asks again about one that may still be on', () => {
+		const plugins: PluginReferences[] = [
+			{
+				plugin_id: 'plugin.thermostat',
+				asked: true,
+				references: [
+					{
+						id: 'g:switch',
+						device_id: 'zigbee.plug',
+						where: 'Garage thermostat, switch',
+						attribute: 'on',
+						access: 'set'
+					},
+					{
+						id: 'g:sensor',
+						device_id: 'zigbee.temp',
+						where: 'Garage thermostat, sensor',
+						attribute: 'temperature',
+						access: 'read'
+					}
+				]
+			}
+		];
+		expect(offFirstLines(plugins, { 'zigbee.plug': true })).toEqual([
+			'It is on, and Thermostat switches it (Garage thermostat, switch). homeCore turns it off first, then deletes it.'
+		]);
+		// Off, or only read: nothing to say.
+		expect(offFirstLines(plugins, { 'zigbee.plug': false, 'zigbee.temp': true })).toEqual([]);
+		expect(offFirstLines(plugins, { 'zigbee.plug': true }, true)[0]).toContain('One of them is on');
+
+		const said = {
+			code: 'may_still_be_on',
+			device_id: 'zigbee.plug',
+			name: 'Heater Plug',
+			reason: 'it is offline, so it cannot be turned off from here',
+			off_sent: false,
+			controlled_by: [{ plugin_id: 'plugin.thermostat', where: 'Garage thermostat, switch' }]
+		};
+		expect(mayStillBeOn({ error: 'no' })).toBeNull();
+		const q = stillOnQuestion([mayStillBeOn(said)!]);
+		expect(q.title).toBe('Heater Plug may still be on');
+		expect(q.lost).toEqual([
+			'Thermostat (Garage thermostat, switch) switches it. It is offline, so it cannot be turned off from here.',
+			'Once it is deleted, nothing in homeCore can turn it off.',
+			'Check that it is off before you go on.'
+		]);
+		expect(turnedOffLine({ sent: true, confirmed: true })).toEqual(['It was turned off first.']);
+		expect(
+			turnedOffLine({ sent: true, confirmed: false, reason: 'it did not report off' }, 'Kettle')
+		).toEqual(['Kettle may still be on: it did not report off. Check it by hand.']);
+		expect(codeBits('does not report `temperature` as a number')).toEqual([
+			{ text: 'does not report ', code: false },
+			{ text: 'temperature', code: true },
+			{ text: ' as a number', code: false }
+		]);
 	});
 });

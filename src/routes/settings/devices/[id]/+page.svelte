@@ -34,6 +34,9 @@
 		cleanedLines,
 		deleteLists,
 		deleteOne,
+		mayStillBeOn,
+		stillOnQuestion,
+		turnedOffLine,
 		loadUses,
 		pluginUseGroups,
 		useGroups,
@@ -387,7 +390,7 @@
 			const res = await loadUses(id);
 			if (res.ok) told = coreUses = res.data;
 		}
-		const using2 = told ? deleteLists(told) : null;
+		const using2 = told ? deleteLists(told, false, { [id]: device.attributes?.on }) : null;
 		const yes = await ask({
 			title: `Delete ${name}?`,
 			lost: [
@@ -416,14 +419,23 @@
 		// One device, asked for by itself, so homeCore says what it tidied.
 		// A mode goes through its own route (deleteDevices).
 		if (core.since(REPLACE_SINCE) && !isModeId(id)) {
-			const res = await deleteOne(id);
+			let res = await deleteOne(id);
+			// A plugin switches it and it could not be turned off: asked again, in so many words.
+			const still = res.ok ? null : mayStillBeOn(res.said);
+			if (still) {
+				const anyway = await ask({
+					...stillOnQuestion([still]),
+					go: 'Delete anyway',
+					danger: true
+				});
+				if (!anyway) return;
+				res = await deleteOne(id, true);
+			}
 			if (!res.ok) return void (trouble = res.error);
-			const lines = cleanedLines(
-				res.data?.affected_rules ?? [],
-				res.data?.cleaned,
-				false,
-				res.data?.plugins
-			);
+			const lines = [
+				...turnedOffLine(res.data?.turned_off),
+				...cleanedLines(res.data?.affected_rules ?? [], res.data?.cleaned, false, res.data?.plugins)
+			];
 			// What else changed is said here, on the page the device left.
 			if (lines.length) return void (tidied = { id, name: called, lines });
 		} else {

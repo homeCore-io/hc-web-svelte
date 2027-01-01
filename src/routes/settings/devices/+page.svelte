@@ -43,6 +43,8 @@
 		REPLACE_SINCE,
 		cleanedLines,
 		deleteLists,
+		stillOnQuestion,
+		turnedOffLine,
 		loadUsesOf,
 		mergeCleaned
 	} from '#lib/deviceReplace.js';
@@ -259,8 +261,10 @@
 		const many = names.length > 1;
 		const fromPlugins = ids.filter((id) => !devices.byId[id]?.plugin_id?.startsWith('core.'));
 		// What uses them, asked of homeCore now, so the question says what goes with them.
-		const told = asksUses ? await loadUsesOf(ids.filter((id) => !isModeId(id))) : null;
-		const using = told ? deleteLists(told.uses, many) : null;
+		// Modes too: a plugin's settings may follow one.
+		const told = asksUses ? await loadUsesOf(ids) : null;
+		const on = Object.fromEntries(ids.map((id) => [id, devices.byId[id]?.attributes?.on]));
+		const using = told ? deleteLists(told.uses, many, on) : null;
 		const yes = await ask({
 			title: `Delete ${many ? `${names.length} devices` : names[0]}?`,
 			body: many
@@ -297,12 +301,50 @@
 		});
 		if (!yes) return;
 		busy = true;
-		const done = await deleteDevices(ids);
+		let done = await deleteDevices(ids);
 		busy = false;
 		tidied = null;
 		if (done.error) return void (note = done.error);
-		const title = many ? `${names.length} devices deleted` : `Deleted ${names[0]}`;
-		const lines = cleanedLines(done.rules, mergeCleaned(done.cleaned), many, done.plugins);
+		// Switches a plugin controls that could not be turned off stayed: asked
+		// about by themselves, in so many words.
+		const kept = done.stillOn ?? [];
+		let left = 0;
+		if (kept.length > 0) {
+			const anyway = await ask({
+				...stillOnQuestion(kept),
+				go: kept.length === 1 ? 'Delete anyway' : 'Delete them anyway',
+				danger: true
+			});
+			if (anyway) {
+				busy = true;
+				const rest = await deleteDevices(
+					kept.map((k) => k.device_id),
+					true
+				);
+				busy = false;
+				if (rest.error) return void (note = rest.error);
+				done = {
+					error: null,
+					rules: [...new Set([...done.rules, ...rest.rules])],
+					cleaned: { ...done.cleaned, ...rest.cleaned },
+					plugins: done.plugins,
+					turnedOff: { ...done.turnedOff, ...rest.turnedOff }
+				};
+			} else left = kept.length;
+		}
+		const gone = names.length - left;
+		const nameOf = (id: string) => names[ids.indexOf(id)] ?? id;
+		const title =
+			gone === 0
+				? 'Nothing deleted'
+				: many
+					? `${gone} ${gone === 1 ? 'device' : 'devices'} deleted`
+					: `Deleted ${names[0]}`;
+		const lines = [
+			...kept.slice(0, left).map((k) => `${k.name} was not deleted: it may still be on.`),
+			...Object.entries(done.turnedOff ?? {}).flatMap(([id, t]) => turnedOffLine(t, nameOf(id))),
+			...cleanedLines(done.rules, mergeCleaned(done.cleaned), many, done.plugins)
+		];
 		note = lines.length > 0 ? null : `${title}.`;
 		if (lines.length > 0) tidied = { title, lines };
 		picked = {};

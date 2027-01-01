@@ -48,7 +48,8 @@ export const POST: RequestHandler = async (event) => {
 	let there: boolean;
 	try {
 		const [uses, device] = await Promise.all([
-			ask(`/devices/${encodeURIComponent(from)}/uses`),
+			// Only what homeCore itself holds: no plugin is asked, so none is waited for.
+			ask(`/devices/${encodeURIComponent(from)}/uses?plugins=false`),
 			ask(`/devices/${encodeURIComponent(to)}`)
 		]);
 		if (!uses.ok) throw new Error(String(uses.status));

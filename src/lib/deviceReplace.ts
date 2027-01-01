@@ -256,16 +256,113 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<An
 const one = (id: string) => `/api/v1/devices/${encodeURIComponent(id)}`;
 
 export const loadUses = (id: string) => call<DeviceUses>('GET', `${one(id)}/uses`);
+
+/** The sentence with the names homeCore or a plugin put in backticks set apart, to show as code. */
+export const codeBits = (message: string) =>
+	message
+		.split('`')
+		.map((text, i) => ({ text, code: i % 2 === 1 }))
+		.filter((b) => b.text);
 export const previewReplace = (id: string, body: ReplaceBody) =>
 	call<Preview>('POST', `${one(id)}/replace-with/preview`, body);
 export const replaceWith = (id: string, body: ReplaceBody) =>
 	call<Replaced>('POST', `${one(id)}/replace-with`, body);
 /** Delete one device; the answer says which rules it turned off and what it tidied. */
-export const deleteOne = (id: string) =>
-	call<{ affected_rules?: string[]; cleaned?: Cleaned; plugins?: PluginReferences[] }>(
-		'DELETE',
-		one(id)
+export const deleteOne = (id: string, mayStayOn = false) =>
+	call<{
+		affected_rules?: string[];
+		cleaned?: Cleaned;
+		plugins?: PluginReferences[];
+		turned_off?: TurnedOff;
+	}>('DELETE', `${one(id)}${mayStayOn ? '?may_stay_on=true' : ''}`);
+
+/** Whether a switch a plugin controls was turned off before it was deleted. From homeCore 0.3.29. */
+export interface TurnedOff {
+	sent: boolean;
+	confirmed: boolean;
+	reason?: string;
+}
+
+/**
+ * A device homeCore did not delete, because a plugin switches it and it may
+ * still be on (409 `may_still_be_on`). From homeCore 0.3.29.
+ */
+export interface MayStillBeOn {
+	device_id: string;
+	name: string;
+	reason: string;
+	off_sent?: boolean;
+	controlled_by: { plugin_id: string; where: string }[];
+}
+
+/** homeCore's refusal, when it is that one. */
+export function mayStillBeOn(said: unknown): MayStillBeOn | null {
+	const s = said as Partial<MayStillBeOn> & { code?: unknown };
+	return s && s.code === 'may_still_be_on' && typeof s.device_id === 'string'
+		? {
+				device_id: s.device_id,
+				name: typeof s.name === 'string' ? s.name : s.device_id,
+				reason: typeof s.reason === 'string' ? s.reason : 'homeCore could not tell',
+				off_sent: s.off_sent === true,
+				controlled_by: Array.isArray(s.controlled_by) ? s.controlled_by : []
+			}
+		: null;
+}
+
+/** The second question: delete what may still be on all the same? */
+export function stillOnQuestion(list: MayStillBeOn[]): { title: string; lost: string[] } {
+	const one = list.length === 1;
+	const lost = list.map((d) => {
+		const by = d.controlled_by.map((c) => `${pluginLabel(c.plugin_id)} (${c.where})`).join(', ');
+		const why = d.reason.replace(/^./, (c) => c.toUpperCase());
+		return `${one ? '' : `${d.name}: `}${by || 'A plugin'} switches it. ${why}.`;
+	});
+	lost.push(
+		`Once ${one ? 'it is' : 'they are'} deleted, nothing in homeCore can turn ${one ? 'it' : 'them'} off.`,
+		`Check that ${one ? 'it is' : 'they are'} off before you go on.`
 	);
+	return {
+		title: one ? `${list[0]!.name} may still be on` : `${list.length} devices may still be on`,
+		lost
+	};
+}
+
+/**
+ * For the question before a delete: the switches that are on and that a
+ * plugin says it turns on and off. homeCore turns those off first.
+ * `on`: each device's `on` as it is now, by id.
+ */
+export function offFirstLines(
+	plugins: PluginReferences[] | undefined,
+	on: Record<string, unknown>,
+	many = false
+): string[] {
+	const out: string[] = [];
+	for (const p of plugins ?? []) {
+		const sets = p.references.filter(
+			(r) => r.access === 'set' && r.attribute === 'on' && on[r.device_id] === true
+		);
+		if (!sets.length) continue;
+		const label = pluginLabel(p.plugin_id);
+		const n = new Set(sets.map((r) => r.device_id)).size;
+		out.push(
+			many
+				? `${n === 1 ? 'One of them is' : `${n} of them are`} on, and ${label} switches ${n === 1 ? 'it' : 'them'}. homeCore turns ${n === 1 ? 'it' : 'each'} off first, then deletes it.`
+				: `It is on, and ${label} switches it (${sets.map((r) => r.where).join('; ')}). homeCore turns it off first, then deletes it.`
+		);
+	}
+	return out;
+}
+
+/** What became of turning it off, for the lines shown after a delete. */
+export function turnedOffLine(t: TurnedOff | undefined, name = 'It'): string[] {
+	if (!t) return [];
+	return [
+		t.confirmed
+			? `${name} was turned off first.`
+			: `${name} may still be on: ${t.reason ?? 'homeCore could not tell'}. Check it by hand.`
+	];
+}
 
 /**
  * The app's own documents follow a replacement homeCore made: favorites,
@@ -617,9 +714,13 @@ export function mergeUses(all: DeviceUses[]): DeviceUses {
  * What deleting a device will do to what uses it, for the question asked
  * first. `many`: the question is about several devices, so "them".
  */
-export function deleteLists(u: DeviceUses, many = false): { lost: string[]; lists: UseGroup[] } {
+export function deleteLists(
+	u: DeviceUses,
+	many = false,
+	on: Record<string, unknown> = {}
+): { lost: string[]; lists: UseGroup[] } {
 	const it = many ? 'them' : 'it';
-	const lost: string[] = [];
+	const lost: string[] = offFirstLines(u.plugins, on, many);
 	const structural = u.automations.filter((a) => a.parts.length > 0);
 	if (structural.length)
 		lost.push(

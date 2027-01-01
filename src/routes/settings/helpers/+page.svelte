@@ -44,6 +44,9 @@
 		cleanedLines,
 		deleteLists,
 		deleteOne,
+		mayStillBeOn,
+		stillOnQuestion,
+		turnedOffLine,
 		loadUses
 	} from '#lib/deviceReplace.js';
 	import SettingsPage from '#lib/components/SettingsPage.svelte';
@@ -277,8 +280,8 @@
 		const yes = await ask({
 			title: `Delete ${label}?`,
 			lost: told?.ok
-				? deleteLists(told.data).lost.length > 0
-					? deleteLists(told.data).lost
+				? deleteLists(told.data, false, { [id]: helper.attributes?.on }).lost.length > 0
+					? deleteLists(told.data, false, { [id]: helper.attributes?.on }).lost
 					: ['Nothing uses it.']
 				: [
 						...(told && !told.ok ? [`homeCore did not say what uses it (${told.error}).`] : []),
@@ -287,7 +290,7 @@
 							: 'No automations use it.'
 					],
 			lists: told?.ok
-				? deleteLists(told.data).lists.map((g) => ({
+				? deleteLists(told.data, false, { [id]: helper.attributes?.on }).lists.map((g) => ({
 						heading: g.heading,
 						items: g.rows.map((r) => r.name)
 					}))
@@ -299,14 +302,23 @@
 		tidied = null;
 		if (tidies) {
 			// Asked for by itself, so homeCore says what it tidied.
-			const res = await deleteOne(id);
+			let res = await deleteOne(id);
+			// A plugin switches it and it could not be turned off: asked again, in so many words.
+			const still = res.ok ? null : mayStillBeOn(res.said);
+			if (still) {
+				const anyway = await ask({
+					...stillOnQuestion([still]),
+					go: 'Delete anyway',
+					danger: true
+				});
+				if (!anyway) return;
+				res = await deleteOne(id, true);
+			}
 			if (!res.ok) return void (trouble = res.error);
-			const lines = cleanedLines(
-				res.data?.affected_rules ?? [],
-				res.data?.cleaned,
-				false,
-				res.data?.plugins
-			);
+			const lines = [
+				...turnedOffLine(res.data?.turned_off),
+				...cleanedLines(res.data?.affected_rules ?? [], res.data?.cleaned, false, res.data?.plugins)
+			];
 			if (lines.length > 0) tidied = { title: `Deleted ${label}`, lines };
 		} else {
 			const done = await deleteDevices([id]);

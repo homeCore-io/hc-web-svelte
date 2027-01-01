@@ -432,10 +432,13 @@
 								href={href(r.id)}
 							>
 								<span class="top">
-									<PluginIcon icon={pluginIconUrls(r.record, registryOf(r.record, registry))}>
+									<PluginIcon
+										icon={pluginIconUrls(r.record, registryOf(r.record, registry))}
+										size={60}
+									>
 										<span class={`mark ${kindOf(r)}`} aria-hidden="true">
-											{#if g?.icon}<Icon name={g.icon} size={22} />{:else}<Plug
-													size={22}
+											{#if g?.icon}<Icon name={g.icon} size={28} />{:else}<Plug
+													size={28}
 													strokeWidth={1.8}
 												/>{/if}
 										</span>
@@ -651,8 +654,9 @@
 		flex: none;
 		display: grid;
 		place-items: center;
-		width: 44px;
-		height: 44px;
+		/* The side of the plugin's own icon (PluginIcon), so cards line up. */
+		width: 60px;
+		height: 60px;
 		border-radius: var(--r-m);
 		background: var(--surface-2);
 		color: var(--ink-muted);

@@ -558,8 +558,8 @@
 					<li>
 						<button type="button" class="hc-panel tile" onclick={() => pick(p.id)}>
 							<span class="top">
-								<PluginIcon icon={pluginIconUrls(null, p)} size={32}>
-									<span class="hc-item-icon" aria-hidden="true"><Plug size={16} /></span>
+								<PluginIcon icon={pluginIconUrls(null, p)} size={52}>
+									<span class="hc-item-icon" aria-hidden="true"><Plug size={24} /></span>
 								</PluginIcon>
 								<span class="named"
 									><strong>{p.name}</strong>
@@ -618,8 +618,8 @@
 									aria-current={chosen?.id === p.id ? 'page' : undefined}
 									onclick={() => pick(p.id)}
 								>
-									<PluginIcon icon={pluginIconUrls(null, p)} size={32}>
-										<span class="hc-item-icon" aria-hidden="true"><Plug size={16} /></span>
+									<PluginIcon icon={pluginIconUrls(null, p)} size={40}>
+										<span class="hc-item-icon" aria-hidden="true"><Plug size={18} /></span>
 									</PluginIcon>
 									<span class="text">
 										<strong>{p.name}</strong>
@@ -664,7 +664,7 @@
 					<section class="hc-panel">
 						<div class="hc-panel-head">
 							{#if pluginIconUrls(null, chosen)}
-								<PluginIcon icon={pluginIconUrls(null, chosen)} size={44} />
+								<PluginIcon icon={pluginIconUrls(null, chosen)} size={64} />
 							{/if}
 							<div class="who">
 								<h2 class="hc-section-title">{chosen.name}</h2>
@@ -1187,6 +1187,15 @@
 		gap: var(--space-3);
 		min-width: 0;
 		font-size: var(--text-row);
+	}
+	/* The usual symbol takes the side of a plugin's own icon, so rows line up. */
+	.tile .hc-item-icon {
+		width: 52px;
+		height: 52px;
+	}
+	.list .hc-item-icon {
+		width: 40px;
+		height: 40px;
 	}
 	.tile .line {
 		flex: 1;

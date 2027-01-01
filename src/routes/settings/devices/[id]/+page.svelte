@@ -28,6 +28,18 @@
 	import { alertRules as loadAlertRules } from '#lib/admin.js';
 	import type { AlertRule } from '#lib/alerts.js';
 	import { deleteDevices, patchDevice } from '#lib/deviceAdmin.js';
+	import {
+		REPLACE_HELP,
+		REPLACE_SINCE,
+		cleanedLines,
+		deleteLists,
+		deleteOne,
+		loadUses,
+		useGroups,
+		type DeviceUses
+	} from '#lib/deviceReplace.js';
+	import { isModeId } from '#lib/coreIds.js';
+	import ReplaceFlow from '#lib/components/admin/ReplaceFlow.svelte';
 	import Chart from '#lib/components/Chart.svelte';
 	import SaveBar from '#lib/components/admin/SaveBar.svelte';
 	import SettingsPage from '#lib/components/SettingsPage.svelte';
@@ -135,6 +147,32 @@
 		alertRules = (await loadAlertRules()) ?? [];
 	});
 	const uses = $derived(device ? usesOf(device, rules, scenes.list, alertRules) : null);
+
+	// ---- what uses it, as homeCore itself lists it (homeCore 0.3.28) ----
+	const fromCore = $derived(core.since(REPLACE_SINCE) && session.can('automations:read'));
+	let coreUses = $state<DeviceUses | null>(null);
+	let usesTrouble = $state<string | null>(null);
+	async function readUses() {
+		const which = id;
+		const res = await loadUses(which);
+		if (which !== id) return;
+		if (res.ok) {
+			coreUses = res.data;
+			usesTrouble = null;
+		} else usesTrouble = res.error;
+	}
+	$effect(() => {
+		coreUses = null;
+		usesTrouble = null;
+		if (fromCore && id) void readUses();
+	});
+	const useList = $derived(coreUses ? useGroups(coreUses) : []);
+	const mayReplace = $derived(
+		core.since(REPLACE_SINCE) &&
+			session.can('devices:write') &&
+			session.can('automations:write') &&
+			session.can('scenes:write')
+	);
 
 	// ---- another device in its place, in every rule (homeCore 0.1.82) ----
 	let instead = $state('');
@@ -333,14 +371,27 @@
 	const charts = $derived(device ? chartable(device) : []);
 
 	// ---- delete ----
+	/** What deleting it also changed, shown once it is gone. */
+	let tidied = $state<{ id: string; name: string; lines: string[] } | null>(null);
 	async function remove() {
 		if (!device) return;
 		const using = uses ? uses.rules.length + uses.scenes.length + uses.alertRules.length : 0;
+		// What uses it, read now: the list on the page may be a while old.
+		let told = coreUses;
+		if (fromCore) {
+			const res = await loadUses(id);
+			if (res.ok) told = coreUses = res.data;
+		}
+		const using2 = told ? deleteLists(told) : null;
 		const yes = await ask({
 			title: `Delete ${name}?`,
 			lost: [
 				'Its name and room in homeCore go; its recorded history stays.',
-				...(using > 0 ? ['Rules that name it are turned off until someone changes them.'] : []),
+				...(using2
+					? using2.lost
+					: using > 0
+						? ['Rules that name it are turned off until someone changes them.']
+						: []),
 				...(fromPlugin
 					? [
 							core.since('0.1.82')
@@ -349,12 +400,26 @@
 						]
 					: [])
 			],
+			lists: using2?.lists.map((g) => ({
+				heading: g.heading,
+				items: g.rows.map((r) => r.name)
+			})),
 			go: 'Delete',
 			danger: true
 		});
 		if (!yes) return;
-		const done = await deleteDevices([id]);
-		if (done.error) return void (trouble = done.error);
+		// One device, asked for by itself, so homeCore says what it tidied.
+		// A mode goes through its own route (deleteDevices).
+		if (core.since(REPLACE_SINCE) && !isModeId(id)) {
+			const res = await deleteOne(id);
+			if (!res.ok) return void (trouble = res.error);
+			const lines = cleanedLines(res.data?.affected_rules ?? [], res.data?.cleaned);
+			// What else changed is said here, on the page the device left.
+			if (lines.length) return void (tidied = { id, name, lines });
+		} else {
+			const done = await deleteDevices([id]);
+			if (done.error) return void (trouble = done.error);
+		}
 		void goto(back.href);
 	}
 </script>
@@ -363,7 +428,24 @@
 	<p class="quiet">Settings are for people who may change the house.</p>
 {:else if !device}
 	<SettingsPage title="Device">
-		{#if devices.loaded}
+		{#if tidied?.id === id}
+			<section class="hc-panel">
+				<div class="hc-panel-head"><h2 class="hc-eyebrow">Deleted {tidied.name}</h2></div>
+				<ul class="hc-list">
+					{#each tidied.lines as line, i (i)}<li class="hc-item">
+							<span class="hc-item-body">{line}</span>
+						</li>{/each}
+				</ul>
+				<div class="hc-panel-body rows">
+					<p class="hc-small">
+						Its recorded history stays. <a href={REPLACE_HELP} target="_blank" rel="noreferrer"
+							>What deleting a device changes</a
+						>
+					</p>
+					<a class="hc-btn audit" href={back.href}>Back to {back.label}</a>
+				</div>
+			</section>
+		{:else if devices.loaded}
 			<section class="hc-panel">
 				<div class="hc-empty">
 					<strong>There is no such device</strong>
@@ -663,11 +745,35 @@
 			<section class="hc-panel">
 				<div class="hc-panel-head">
 					<h2 class="hc-eyebrow">Used by</h2>
-					{#if uses}<span class="hc-small"
+					{#if coreUses}<span class="hc-small">{coreUses.count}</span>
+					{:else if uses && !fromCore}<span class="hc-small"
 							>{uses.rules.length + uses.scenes.length + uses.alertRules.length}</span
 						>{/if}
 				</div>
-				{#if uses && uses.rules.length + uses.scenes.length + uses.alertRules.length > 0}
+				{#if fromCore}
+					{#if usesTrouble}
+						<p class="hc-small pad" role="alert">
+							homeCore would not say what uses it: {usesTrouble}
+							<button type="button" class="link" onclick={readUses}>Try again</button>
+						</p>
+					{:else if !coreUses}
+						<p class="hc-small pad">Asking homeCore…</p>
+					{:else if useList.length > 0}
+						<ul class="hc-list uses">
+							{#each useList as g (g.heading)}
+								{#each g.rows as r (r.key)}<li class="hc-item">
+										<span class="hc-item-body" class:off={r.muted}>
+											{#if r.href}<a href={r.href}>{r.name}</a>{:else}{r.name}{/if}
+											{#if r.note}<span class="hc-small note">{r.note}</span>{/if}
+										</span>
+										<span class="hc-small">{r.kind}</span>
+									</li>{/each}
+							{/each}
+						</ul>
+					{:else}
+						<p class="hc-small pad">Nothing in homeCore names it.</p>
+					{/if}
+				{:else if uses && uses.rules.length + uses.scenes.length + uses.alertRules.length > 0}
 					<ul class="hc-list uses">
 						{#each uses.rules as r (r.id)}<li class="hc-item">
 								<a class="hc-item-body" href={`/settings/automations/${encodeURIComponent(r.id)}`}
@@ -693,7 +799,7 @@
 					{#if card?.alarm}
 						<p class="hc-small">Its {card.alarm} is a built-in alert, which needs no rule.</p>
 					{/if}
-					{#if uses?.rules.length && core.since('0.1.82') && session.can('automations:write')}
+					{#if !mayReplace && uses?.rules.length && core.since('0.1.82') && session.can('automations:write')}
 						<label class="hc-field">
 							<span class="hc-label">Replaced? Use another device in its automations</span>
 							<span class="inline">
@@ -719,6 +825,10 @@
 					{/if}
 				</div>
 			</section>
+
+			{#if mayReplace}
+				<ReplaceFlow {id} ondone={readUses} />
+			{/if}
 
 			<section class="hc-panel">
 				<div class="hc-panel-head"><h2 class="hc-eyebrow">About</h2></div>
@@ -910,6 +1020,13 @@
 	}
 	.uses a:hover {
 		text-decoration: underline;
+	}
+	.uses .note {
+		display: block;
+	}
+	.uses .off,
+	.uses .off a {
+		color: var(--ink-muted);
 	}
 	.pad {
 		margin: 0;

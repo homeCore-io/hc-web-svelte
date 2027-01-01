@@ -58,6 +58,7 @@
 		levelLabel,
 		fromLevel,
 		toLevel,
+		alertRuleTrouble,
 		ranOut,
 		ruleName,
 		sameState,
@@ -67,6 +68,7 @@
 		type AlertRule,
 		type StateChoice
 	} from '#lib/alerts.js';
+	import { removedId, removedLabel } from '#lib/removedDevices.js';
 	import {
 		alertIgnores,
 		createAlertRule,
@@ -147,7 +149,11 @@
 	);
 	const label = (d: (typeof all)[number]) =>
 		`${displayName(d)} · ${placeName(d, rooms.list, 'no room')}`;
-	const nameOf = (id: string) => (devices.byId[id] ? displayName(devices.byId[id]) : id);
+	// A device deleted from under a rule is left as `DELETED:<id>` (homeCore 0.3.28).
+	const nameOf = (id: string) => {
+		const gone = removedId(id);
+		return gone ? removedLabel(gone) : devices.byId[id] ? displayName(devices.byId[id]) : id;
+	};
 
 	/** A rule's state, in the device's words. */
 	function stateOf(r: AlertRule): string {
@@ -350,7 +356,9 @@
 	}
 	async function change(r: AlertRule) {
 		editing = r;
-		ids = r.device_ids.length ? [...r.device_ids] : [''];
+		// A removed device isn't one to keep: the form starts with those still there.
+		const there = r.device_ids.filter((x) => !removedId(x));
+		ids = there.length ? there : [''];
 		stateKey = keyOf(r);
 		after = r.after ?? '';
 		until = r.until ?? '';
@@ -943,6 +951,11 @@
 											? ` · tells ${r.notify === 'all' ? 'every channel' : r.notify}`
 											: ''}</span
 									>
+									{#if r.error}
+										<span class="hc-small bad"
+											>Turned off: {alertRuleTrouble(r.error)} Choose another device to turn it on.</span
+										>
+									{/if}
 								</button>
 								{#if has318}
 									<button
@@ -1567,5 +1580,8 @@
 		background: transparent;
 		color: var(--ink-muted);
 		font-weight: 400;
+	}
+	.hc-small.bad {
+		color: var(--state-bad-ink);
 	}
 </style>

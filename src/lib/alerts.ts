@@ -224,6 +224,16 @@ export interface AlertRule {
 	/** Only while this mode (its device id) is on, or off with `mode_on: false` (homeCore 0.3.18). */
 	mode?: string | null;
 	mode_on?: boolean;
+	/** Why homeCore turned it off: the only device it watched was deleted (homeCore 0.3.28). */
+	error?: string | null;
+}
+
+/** An alert rule's `error` as a sentence: homeCore's words, said plainly. */
+export function alertRuleTrouble(error: string): string {
+	const m = /^references deleted device: (\S+?)(; it was already off)?$/.exec(error.trim());
+	if (m) return `the device it watched (${m[1]}) was deleted.`;
+	const e = error.trim();
+	return /[.!?]$/.test(e) ? e : `${e}.`;
 }
 
 /** What trying a rule found for one of its devices (`POST /alert-rules/try`, homeCore 0.3.18). */

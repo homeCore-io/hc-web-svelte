@@ -803,7 +803,7 @@
 </script>
 
 {#snippet pluginMark()}
-	<PluginIcon icon={pluginIconUrls(plugin, reg)} size={40} />
+	<PluginIcon icon={pluginIconUrls(plugin, reg)} size={56} />
 {/snippet}
 
 <SettingsPage

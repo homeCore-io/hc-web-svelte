@@ -1,11 +1,14 @@
 <!--
-	A plugin's own icon, on a neutral rounded tile: the picture its author
-	shipped, served by homeCore (`pluginIconUrls`). Always an `<img>`, never
-	inline, so the file can do nothing here. In a dark theme the dark one
-	shows when the plugin has one; a plugin with only the usual one keeps a
-	light tile there, so a dark drawing stays visible. With no icon, or one
-	that doesn't load, the usual symbol shows instead (`children`, else a
-	plug).
+	A plugin's own icon: the picture its author shipped, served by homeCore
+	(`pluginIconUrls`). Always an `<img>`, never inline, so the file can do
+	nothing here. It is the first thing people look for, so it is drawn large:
+	the picture fills all but a thin rim of the tile.
+
+	A plugin with one icon gets a white plate with a hairline, in every theme:
+	a maker's mark is drawn for white, and stays as its maker drew it. A plugin
+	that also ships one for dark themes drew for both grounds: its pictures sit
+	on the theme's own tile, the dark one in a dark theme. With no icon, or one
+	that doesn't load, the usual symbol shows instead (`children`, else a plug).
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
@@ -30,7 +33,7 @@
 </script>
 
 {#if shown}
-	<span class="tile" class:solo={!shown.dark} style:--side={`${size}px`} aria-hidden="true">
+	<span class="tile" class:plate={!shown.dark} style:--side={`${size}px`} aria-hidden="true">
 		<img
 			class="light"
 			class:both={!!shown.dark}
@@ -70,11 +73,20 @@
 		box-sizing: border-box;
 		width: var(--side);
 		height: var(--side);
-		padding: calc(var(--side) * 0.14);
+		/* A thin rim: the picture is drawn at 0.86 of the tile's side. */
+		padding: calc(var(--side) * 0.07);
 		border-radius: var(--r-m);
 		background: var(--surface-2);
 		color: var(--ink-muted);
 		overflow: hidden;
+	}
+	/* One icon: white under it in every theme, with a hairline so the plate
+	   has an edge on a white card. */
+	.tile.plate {
+		/* style-guard: ok a maker's mark is drawn for white, whatever the theme */
+		background: #fff;
+		/* style-guard: ok the white plate's own edge, the same in every theme */
+		box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.1);
 	}
 	.tile.plain {
 		padding: 0;
@@ -98,17 +110,11 @@
 		:global(:root:not([data-theme='light'])) .light.both {
 			display: none;
 		}
-		:global(:root:not([data-theme='light'])) .tile.solo {
-			background: color-mix(in srgb, var(--ink) 88%, var(--surface-2));
-		}
 	}
 	:global(:root[data-theme='dark']) .dark {
 		display: block;
 	}
 	:global(:root[data-theme='dark']) .light.both {
 		display: none;
-	}
-	:global(:root[data-theme='dark']) .tile.solo {
-		background: color-mix(in srgb, var(--ink) 88%, var(--surface-2));
 	}
 </style>

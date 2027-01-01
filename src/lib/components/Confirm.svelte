@@ -42,7 +42,7 @@
 		>
 			{#if q.icon}
 				<div class="about">
-					<PluginIcon icon={q.icon} size={40} />
+					<PluginIcon icon={q.icon} size={48} />
 					<h2 id="confirm-title">{q.title}</h2>
 				</div>
 			{:else}

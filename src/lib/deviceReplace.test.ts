@@ -4,7 +4,14 @@ import {
 	changedGroups,
 	changedText,
 	cleanedLines,
+	coreDone,
 	deleteLists,
+	failedText,
+	mergePlugins,
+	pluginChangeGroups,
+	pluginLines,
+	pluginPlaceCount,
+	pluginUseGroups,
 	mergeCleaned,
 	mergeUses,
 	handText,
@@ -13,6 +20,8 @@ import {
 	useGroups,
 	whoName,
 	type DeviceUses,
+	type PluginPlaces,
+	type PluginReferences,
 	type Replaced
 } from './deviceReplace.js';
 import { alertRuleTrouble } from './alerts.js';
@@ -267,4 +276,197 @@ it('reads an alert rule’s error as a sentence', () => {
 		'the device it watched (yolink.door) was deleted.'
 	);
 	expect(alertRuleTrouble('something else')).toBe('something else.');
+});
+
+describe('plugins whose own settings name a device', () => {
+	const refs: PluginReferences[] = [
+		{
+			plugin_id: 'plugin.thermostat',
+			asked: true,
+			references: [
+				{
+					id: 'office:sensor',
+					device_id: 'yolink.t1',
+					where: 'Office thermostat, sensor',
+					attribute: 'temperature',
+					access: 'read'
+				},
+				{
+					id: 'garage:switch',
+					device_id: 'yolink.t1',
+					where: 'Garage thermostat, switch',
+					attribute: 'on',
+					access: 'set'
+				}
+			]
+		},
+		{ plugin_id: 'plugin.matter', asked: false, reason: 'it is stopped', references: [] }
+	];
+
+	it('lists them by plugin, and names one that could not be asked', () => {
+		const groups = pluginUseGroups(refs);
+		expect(groups.map((g) => [g.heading, g.rows.map((r) => [r.name, r.note, !!r.muted])])).toEqual([
+			[
+				'Thermostat',
+				[
+					['Office thermostat, sensor', 'Reads its temperature', false],
+					['Garage thermostat, switch', 'Turns it on and off', false]
+				]
+			],
+			[
+				'Matter',
+				[['Could not be asked', 'It is stopped. Its settings may still name this device.', true]]
+			]
+		]);
+		expect(groups[0]!.rows[0]!.href).toBe('/settings/plugins/plugin.thermostat');
+		expect(pluginUseGroups(undefined)).toEqual([]);
+	});
+
+	it('says before a deletion that plugins keep the device, and after it what still names it', () => {
+		const u = { ...mergeUses([]), plugins: refs } as DeviceUses;
+		const asked = deleteLists(u);
+		expect(asked.lost).toEqual([
+			"Thermostat names it in its own settings (Office thermostat, sensor; Garage thermostat, switch) and will keep doing so. Deleting does not change a plugin's settings.",
+			'Matter could not be asked whether it names it. It is stopped. Its settings may still name it.'
+		]);
+		expect(asked.lists.map((g) => g.heading)).toEqual(['Thermostat', 'Matter']);
+		expect(cleanedLines([], undefined, false, refs)).toEqual([
+			'Thermostat still names it: Office thermostat, sensor; Garage thermostat, switch. Give those another device in the plugin, or use another device in its place.',
+			'Matter could not be asked whether it names it. It is stopped. Its settings may still name it.'
+		]);
+		expect(pluginLines(refs, true)[1]).toContain('names them');
+	});
+
+	it('merges several devices’ answers, each plugin and place once', () => {
+		const merged = mergePlugins([refs, refs, [{ ...refs[1]!, asked: true, reason: null }]]);
+		expect(merged).toHaveLength(2);
+		expect(merged[0]!.references).toHaveLength(2);
+		// Not asked for one of them: the doubt stands.
+		expect(merged[1]!.asked).toBe(false);
+	});
+
+	const places: PluginPlaces[] = [
+		{
+			plugin_id: 'plugin.thermostat',
+			asked: true,
+			places: [
+				{
+					id: 'office:sensor',
+					where: 'Office thermostat, sensor',
+					result: 'would_change',
+					attribute: 'temperature',
+					access: 'read'
+				},
+				{
+					id: 'garage:switch',
+					where: 'Garage thermostat, switch',
+					result: 'refused',
+					reason: 'Door does not report `on` as on or off, so it is not a plug or switch'
+				}
+			]
+		},
+		{ plugin_id: 'plugin.matter', asked: false, reason: 'it did not answer within 5 s', places: [] }
+	];
+
+	it('previews what each plugin would do, with what stays and why', () => {
+		expect(pluginPlaceCount(places, false)).toBe(1);
+		expect(
+			pluginChangeGroups(places, false).map((g) => [
+				g.heading,
+				g.rows.map((r) => [r.name, r.note, !!r.muted])
+			])
+		).toEqual([
+			[
+				'Thermostat',
+				[
+					['Office thermostat, sensor', 'Reads its temperature', false],
+					[
+						'Garage thermostat, switch',
+						'Stays as it is: Door does not report `on` as on or off, so it is not a plug or switch',
+						true
+					]
+				]
+			],
+			[
+				'Matter',
+				[
+					[
+						'Could not be asked',
+						'It did not answer within 5 s. Its settings may still name the old device.',
+						true
+					]
+				]
+			]
+		]);
+	});
+
+	it('shows what plugins changed, and lets the app’s pages follow when only a plugin held back', () => {
+		const done: PluginPlaces[] = [
+			{
+				...places[0]!,
+				places: [{ ...places[0]!.places[0]!, result: 'changed' }, places[0]!.places[1]!]
+			},
+			places[1]!
+		];
+		expect(pluginChangeGroups(done, true).map((g) => g.rows.map((r) => r.name))).toEqual([
+			['Office thermostat, sensor']
+		]);
+		// What the plugin adds about a change is said with it.
+		const noted: PluginPlaces[] = [
+			{
+				plugin_id: 'plugin.thermostat',
+				asked: true,
+				places: [
+					{
+						id: 'garage:switch',
+						where: 'Garage thermostat, switch',
+						result: 'changed',
+						attribute: 'on',
+						access: 'set',
+						note: 'The old switch zwave.plug was on and is offline, so it could not be turned off. Check that it is off.'
+					}
+				]
+			}
+		];
+		expect(pluginChangeGroups(noted, true)[0]!.rows[0]!.note).toBe(
+			'Turns it on and off. The old switch zwave.plug was on and is offline, so it could not be turned off. Check that it is off.'
+		);
+		const r = {
+			changed: {
+				automations: [{ id: 'a', name: 'A' }],
+				rotations: [],
+				scenes: [],
+				alert_rules: [],
+				alert_ignores: [],
+				helpers: [],
+				name: false,
+				room: false
+			},
+			plugins: done,
+			failed: [
+				{
+					step: 'plugin',
+					plugin_id: 'plugin.matter',
+					error: 'could not be asked: it did not answer within 15 s'
+				},
+				{
+					step: 'plugin',
+					plugin_id: 'plugin.thermostat',
+					id: 'garage:switch',
+					name: 'Garage thermostat, switch',
+					error: 'Door is not a plug or switch'
+				}
+			]
+		} as unknown as Replaced;
+		expect(changedText(r)).toBe('Changed 1 automation and 1 plugin setting.');
+		expect(coreDone(r)).toBe(true);
+		expect(r.failed.map(failedText)).toEqual([
+			{
+				name: 'Matter',
+				why: 'Could not be asked: it did not answer within 15 s. Its settings may still name the old device.'
+			},
+			{ name: 'Garage thermostat, switch', why: 'Thermostat: Door is not a plug or switch' }
+		]);
+		expect(coreDone({ failed: [{ step: 'scenes', error: 'disk full' }] })).toBe(false);
+	});
 });

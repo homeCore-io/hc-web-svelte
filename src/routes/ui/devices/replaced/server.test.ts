@@ -25,7 +25,7 @@ const OLD = 'yolink.d88b4c01';
 const NEW = 'zigbee.0x00124b0029a1';
 
 /** What homeCore answers: how many places still name the old device, and whether the new one is there. */
-let core: { count: number | null; there: boolean; asked: string[] };
+let core: { count: number | null; there: boolean; asked: string[]; plugins?: unknown };
 let dir: string;
 let before: string | undefined;
 
@@ -53,7 +53,10 @@ beforeEach(async () => {
 		if (url.endsWith('/uses'))
 			return core.count === null
 				? new Response('{}', { status: 500 })
-				: Response.json({ count: core.count });
+				: Response.json({
+						count: core.count,
+						...(core.plugins ? { plugin_count: 1, plugins: core.plugins } : {})
+					});
 		return core.there ? Response.json({ device_id: NEW }) : new Response('{}', { status: 404 });
 	});
 	vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -89,6 +92,20 @@ describe('POST /ui/devices/replaced', () => {
 		await post({ from: OLD, to: NEW });
 		expect(await post({ from: OLD, to: NEW })).toEqual({ status: 200, body: { changed: 0 } });
 		expect(await docs().read('house', 'house')).toMatchObject({ version: 2 });
+	});
+
+	it('follows once homeCore’s own places moved, whatever a plugin still names', async () => {
+		// A thermostat kept the old sensor and the bridge could not be asked:
+		// the app's pages still follow, since `count` is homeCore's own places.
+		core.plugins = [
+			{
+				plugin_id: 'plugin.thermostat',
+				asked: true,
+				references: [{ id: 'office:sensor', device_id: OLD, where: 'Office thermostat, sensor' }]
+			},
+			{ plugin_id: 'plugin.matter', asked: false, reason: 'it is stopped', references: [] }
+		];
+		expect(await post({ from: OLD, to: NEW })).toEqual({ status: 200, body: { changed: 2 } });
 	});
 
 	it('leaves every document alone until homeCore says the replacement happened', async () => {

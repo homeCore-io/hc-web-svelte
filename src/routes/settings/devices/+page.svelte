@@ -302,7 +302,7 @@
 		tidied = null;
 		if (done.error) return void (note = done.error);
 		const title = many ? `${names.length} devices deleted` : `Deleted ${names[0]}`;
-		const lines = cleanedLines(done.rules, mergeCleaned(done.cleaned), many);
+		const lines = cleanedLines(done.rules, mergeCleaned(done.cleaned), many, done.plugins);
 		note = lines.length > 0 ? null : `${title}.`;
 		if (lines.length > 0) tidied = { title, lines };
 		picked = {};

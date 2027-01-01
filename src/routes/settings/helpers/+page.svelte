@@ -277,7 +277,7 @@
 		const yes = await ask({
 			title: `Delete ${label}?`,
 			lost: told?.ok
-				? told.data.count > 0
+				? deleteLists(told.data).lost.length > 0
 					? deleteLists(told.data).lost
 					: ['Nothing uses it.']
 				: [
@@ -301,7 +301,12 @@
 			// Asked for by itself, so homeCore says what it tidied.
 			const res = await deleteOne(id);
 			if (!res.ok) return void (trouble = res.error);
-			const lines = cleanedLines(res.data?.affected_rules ?? [], res.data?.cleaned);
+			const lines = cleanedLines(
+				res.data?.affected_rules ?? [],
+				res.data?.cleaned,
+				false,
+				res.data?.plugins
+			);
 			if (lines.length > 0) tidied = { title: `Deleted ${label}`, lines };
 		} else {
 			const done = await deleteDevices([id]);

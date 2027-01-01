@@ -35,6 +35,7 @@
 		deleteLists,
 		deleteOne,
 		loadUses,
+		pluginUseGroups,
 		useGroups,
 		type DeviceUses
 	} from '#lib/deviceReplace.js';
@@ -166,7 +167,9 @@
 		usesTrouble = null;
 		if (fromCore && id) void readUses();
 	});
-	const useList = $derived(coreUses ? useGroups(coreUses) : []);
+	const useList = $derived(
+		coreUses ? [...useGroups(coreUses), ...pluginUseGroups(coreUses.plugins)] : []
+	);
 	const mayReplace = $derived(
 		core.since(REPLACE_SINCE) &&
 			session.can('devices:write') &&
@@ -415,7 +418,12 @@
 		if (core.since(REPLACE_SINCE) && !isModeId(id)) {
 			const res = await deleteOne(id);
 			if (!res.ok) return void (trouble = res.error);
-			const lines = cleanedLines(res.data?.affected_rules ?? [], res.data?.cleaned);
+			const lines = cleanedLines(
+				res.data?.affected_rules ?? [],
+				res.data?.cleaned,
+				false,
+				res.data?.plugins
+			);
 			// What else changed is said here, on the page the device left.
 			if (lines.length) return void (tidied = { id, name: called, lines });
 		} else {
@@ -770,7 +778,7 @@
 											{#if r.href}<a href={r.href}>{r.name}</a>{:else}{r.name}{/if}
 											{#if r.note}<span class="hc-small note">{r.note}</span>{/if}
 										</span>
-										<span class="hc-small">{r.kind}</span>
+										<span class="hc-small">{r.kind === 'Plugin' ? g.heading : r.kind}</span>
 									</li>{/each}
 							{/each}
 						</ul>

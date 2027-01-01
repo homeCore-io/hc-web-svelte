@@ -21,13 +21,16 @@
 		REPLACE_HELP,
 		candidatesFor,
 		changedGroups,
+		coreDone,
+		failedText,
+		pluginChangeGroups,
+		pluginPlaceCount,
 		changedText,
 		followReplaced,
 		handText,
 		placeCount,
 		previewReplace,
 		replaceWith,
-		stepName,
 		useGroups,
 		whoName,
 		type UseGroup,
@@ -112,6 +115,11 @@
 		});
 	});
 
+	/** What the replacement changed: homeCore's places, then plugins' own. */
+	const changed = $derived(
+		result ? [...changedGroups(result), ...pluginChangeGroups(result.plugins, true)] : []
+	);
+
 	async function follow() {
 		if (!result) return;
 		followed = null;
@@ -134,8 +142,9 @@
 		}
 		result = res.data;
 		ondone?.();
-		// The app's pages follow only a replacement homeCore finished.
-		if (res.data.complete) await follow();
+		// The app's pages follow once everything homeCore holds has moved; a
+		// plugin that kept the old device does not hold them back.
+		if (coreDone(res.data)) await follow();
 	}
 
 	const roomCalled = (slug: string | null) =>
@@ -341,12 +350,16 @@
 					</label>
 				{/if}
 
-				{#if placeCount(preview.changes) > 0}
+				{@const inPlugins = pluginChangeGroups(preview.plugins, false)}
+				{@const moving = preview.count + pluginPlaceCount(preview.plugins, false)}
+				{#if placeCount(preview.changes) > 0 || inPlugins.length > 0}
 					<p class="lead">
-						{preview.count === 1 ? 'One place' : `${preview.count} places`} will use {preview.names
-							.to.after ?? preview.to.name}
+						{moving === 1 ? 'One place' : `${moving} places`} will use {preview.names.to.after ??
+							preview.to.name}
 					</p>
-					<div class="groups">{@render places(useGroups(preview.changes, day))}</div>
+					<div class="groups">
+						{@render places([...useGroups(preview.changes, day), ...inPlugins])}
+					</div>
 				{:else}
 					<p class="hc-small">Nothing homeCore holds names {fromName}.</p>
 				{/if}
@@ -375,8 +388,8 @@
 				{/if}
 
 				<p class="hc-small">
-					{fromName} keeps its recorded history and is not deleted. Plugin settings are not changed. This
-					cannot be undone in one step.
+					{fromName} keeps its recorded history and is not deleted. A plugin's own settings change only
+					where they are listed above. This cannot be undone in one step.
 				</p>
 				<div class="buttons">
 					<button type="button" class="hc-btn" onclick={reset} disabled={busy}
@@ -397,7 +410,9 @@
 				<span class="hc-notice-text">
 					{result.complete
 						? `${result.names.to.after ?? result.to.name} is used instead. ${changedText(result)}`
-						: `Not everything changed. ${changedText(result)}`}
+						: coreDone(result)
+							? `${result.names.to.after ?? result.to.name} is used instead, except in the plugin settings below. ${changedText(result)}`
+							: `Not everything changed. ${changedText(result)}`}
 				</span>
 				{#if !result.complete}
 					<button type="button" class="hc-btn small" disabled={busy} onclick={go}
@@ -413,17 +428,18 @@
 					<h3 class="hc-eyebrow">Not changed <span class="n">{result.failed.length}</span></h3>
 					<ul class="hc-list">
 						{#each result.failed as f, i (i)}
+							{@const said = failedText(f)}
 							<li class="hc-item">
 								<span class="hc-item-body">
-									{f.name ?? f.id ?? stepName(f.step)}
-									<span class="hc-small line">{stepName(f.step)}: {f.error}</span>
+									{said.name}
+									<span class="hc-small line">{said.why}</span>
 								</span>
 							</li>
 						{/each}
 					</ul>
 				</div>
 			{/if}
-			{#if result.complete && followed === null}
+			{#if coreDone(result) && followed === null}
 				<p class="hc-small" role="status">Updating your pages and favorites…</p>
 			{:else if followed}
 				<div class="hc-notice bad" role="alert">
@@ -433,8 +449,8 @@
 					<button type="button" class="hc-btn small" onclick={follow}>Try again</button>
 				</div>
 			{/if}
-			{#if changedGroups(result).length > 0}
-				<div class="groups">{@render places(changedGroups(result))}</div>
+			{#if changed.length > 0}
+				<div class="groups">{@render places(changed)}</div>
 			{/if}
 			{#if result.by_hand.length}
 				<div class="group">

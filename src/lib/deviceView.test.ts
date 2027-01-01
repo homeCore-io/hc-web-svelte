@@ -118,7 +118,9 @@ describe('values said for a person, not as JSON', () => {
 	});
 
 	it('times, named numbers, run-together words and whole percents', () => {
-		const at = '2026-10-21T17:20:56Z';
+		// A time in this year, whenever the test runs: another year's is said
+		// with its year.
+		const at = `${new Date().getFullYear()}-06-21T17:20:56Z`;
 		const said = reading({ last_alert_at: at }, { attributes: {} }, 'last_alert_at')!;
 		expect(said).not.toContain('T17');
 		expect(said).toBe(

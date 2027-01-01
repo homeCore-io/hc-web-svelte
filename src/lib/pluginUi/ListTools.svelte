@@ -93,7 +93,7 @@
 		<span class="acts"><svelte:element this={"slot"}></svelte:element></span>
 	</div>
 	{#if shown.length > 1}
-		<div class="chips" role="group" aria-label="Show">
+		<div class="chips" role="group" aria-label="Show" data-scroll-x>
 			{#each shown as c (c.id)}
 				<button
 					type="button"

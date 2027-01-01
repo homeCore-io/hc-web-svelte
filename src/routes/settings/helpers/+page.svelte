@@ -38,6 +38,14 @@
 	} from '#lib/helpers.js';
 	import { rulesNaming, type RuleRef } from '#lib/uses.js';
 	import { deleteDevices, deviceCall, patchDevice } from '#lib/deviceAdmin.js';
+	import { PLACEHOLDER, removedId, removedLabel } from '#lib/removedDevices.js';
+	import {
+		REPLACE_SINCE,
+		cleanedLines,
+		deleteLists,
+		deleteOne,
+		loadUses
+	} from '#lib/deviceReplace.js';
 	import SettingsPage from '#lib/components/SettingsPage.svelte';
 	import ListDetail from '#lib/components/admin/ListDetail.svelte';
 	import SaveBar from '#lib/components/admin/SaveBar.svelte';
@@ -64,15 +72,20 @@
 	const asked = $derived(page.url.searchParams.get('h'));
 	const newType = $derived(page.url.searchParams.get('new'));
 	const making = $derived(page.url.searchParams.has('new'));
-	const choices = $derived(
-		Object.values(devices.byId)
+	/** A threshold whose device was deleted still names it (`DELETED:<id>`), to be read as removed. */
+	const gone = $derived(
+		removedId(asked ? devices.byId[asked]?.attributes?.source_device_id : null)
+	);
+	const choices = $derived([
+		...(gone ? [{ value: `${PLACEHOLDER}${gone}`, label: removedLabel(gone) }] : []),
+		...Object.values(devices.byId)
 			.filter((d) => d.device_type !== 'scene' && d.device_id !== asked)
 			.map((d) => ({
 				value: d.device_id,
 				label: `${displayName(d)} · ${placeName(d, rooms.list, 'no room')}`
 			}))
 			.sort((a, b) => a.label.localeCompare(b.label))
-	);
+	]);
 	const kinds = $derived(helperKinds(choices, core.since('0.1.82')));
 	const groups = $derived(
 		kinds
@@ -249,23 +262,51 @@
 
 	// ---- uses and delete ----
 	const using = $derived(helper ? rulesNaming(rules, helper.device_id, helper.canonical_name) : []);
+	// Asked with the page, so homeCore's version is known by the time Delete is pressed.
+	$effect(() => core.load());
+	const tidies = $derived(core.since(REPLACE_SINCE));
+	const asksUses = $derived(tidies && session.can('automations:read'));
+	/** What deleting one also changed, said until the next or until closed. */
+	let tidied = $state<{ title: string; lines: string[] } | null>(null);
 	async function remove() {
 		if (!helper) return;
 		const label = displayName(helper);
+		const id = helper.device_id;
+		// What uses it, asked of homeCore now: scenes, alert rules and groups too.
+		const told = asksUses ? await loadUses(id) : null;
 		const yes = await ask({
 			title: `Delete ${label}?`,
-			lost:
-				using.length > 0
-					? [
-							`${using.length === 1 ? 'One automation uses' : `${using.length} automations use`} it, and ${using.length === 1 ? 'is' : 'are'} turned off until changed: ${using.map((r) => r.name).join(', ')}.`
-						]
-					: ['No automations use it.'],
+			lost: told?.ok
+				? told.data.count > 0
+					? deleteLists(told.data).lost
+					: ['Nothing uses it.']
+				: [
+						...(told && !told.ok ? [`homeCore did not say what uses it (${told.error}).`] : []),
+						using.length > 0
+							? `${using.length === 1 ? 'One automation uses' : `${using.length} automations use`} it, and ${using.length === 1 ? 'is' : 'are'} turned off until changed: ${using.map((r) => r.name).join(', ')}.`
+							: 'No automations use it.'
+					],
+			lists: told?.ok
+				? deleteLists(told.data).lists.map((g) => ({
+						heading: g.heading,
+						items: g.rows.map((r) => r.name)
+					}))
+				: undefined,
 			go: 'Delete',
 			danger: true
 		});
 		if (!yes) return;
-		const done = await deleteDevices([helper.device_id]);
-		if (done.error) return void (trouble = done.error);
+		tidied = null;
+		if (tidies) {
+			// Asked for by itself, so homeCore says what it tidied.
+			const res = await deleteOne(id);
+			if (!res.ok) return void (trouble = res.error);
+			const lines = cleanedLines(res.data?.affected_rules ?? [], res.data?.cleaned);
+			if (lines.length > 0) tidied = { title: `Deleted ${label}`, lines };
+		} else {
+			const done = await deleteDevices([id]);
+			if (done.error) return void (trouble = done.error);
+		}
 		void open('');
 	}
 </script>
@@ -281,6 +322,21 @@
 				>
 			{/if}
 		{/snippet}
+		{#if tidied}
+			<section class="hc-panel tidied" role="status">
+				<div class="hc-panel-head">
+					<h2 class="hc-eyebrow">{tidied.title}</h2>
+					<button type="button" class="hc-btn small quiet" onclick={() => (tidied = null)}
+						>Close</button
+					>
+				</div>
+				<ul class="hc-list">
+					{#each tidied.lines as line, i (i)}<li class="hc-item">
+							<span class="hc-item-body">{line}</span>
+						</li>{/each}
+				</ul>
+			</section>
+		{/if}
 		<ListDetail {chosen} label="Helpers">
 			{#snippet list()}
 				{#if groups.length === 0}

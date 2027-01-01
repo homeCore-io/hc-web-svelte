@@ -20,6 +20,8 @@
 	import { devices } from '#lib/devices.svelte.js';
 	import { rooms } from '#lib/rooms.svelte.js';
 	import { session } from '#lib/me.svelte.js';
+	import { core } from '#lib/core.svelte.js';
+	import { isModeId } from '#lib/coreIds.js';
 	import { wide } from '#lib/wide.svelte.js';
 	import { ask } from '#lib/confirm.svelte.js';
 	import { clock } from '#lib/clock.svelte.js';
@@ -36,6 +38,14 @@
 	} from '#lib/inventory.js';
 	import DeviceBand from '#lib/components/admin/DeviceBand.svelte';
 	import { deleteDevices, moveDevices } from '#lib/deviceAdmin.js';
+	import {
+		REPLACE_HELP,
+		REPLACE_SINCE,
+		cleanedLines,
+		deleteLists,
+		loadUsesOf,
+		mergeCleaned
+	} from '#lib/deviceReplace.js';
 	import { isSystemDevice } from '#lib/summary.js';
 
 	// The filter lives in the address, so Back returns to the same list.
@@ -238,18 +248,28 @@
 		note = `Saved ${shown.length === 1 ? 'one device' : `${shown.length} devices`} to your downloads.`;
 	}
 
+	// Asked with the page, so homeCore's version is known by the time Delete is pressed.
+	$effect(() => core.load());
+	const asksUses = $derived(core.since(REPLACE_SINCE) && session.can('automations:read'));
+	/** What a deletion also changed, said until the next one or until closed. */
+	let tidied = $state<{ title: string; lines: string[] } | null>(null);
 	async function remove() {
-		const names = selected.map((id) => rows.find((r) => r.id === id)?.name ?? id);
-		const fromPlugins = selected.filter((id) => !devices.byId[id]?.plugin_id?.startsWith('core.'));
+		const ids = [...selected];
+		const names = ids.map((id) => rows.find((r) => r.id === id)?.name ?? id);
+		const many = names.length > 1;
+		const fromPlugins = ids.filter((id) => !devices.byId[id]?.plugin_id?.startsWith('core.'));
+		// What uses them, asked of homeCore now, so the question says what goes with them.
+		const told = asksUses ? await loadUsesOf(ids.filter((id) => !isModeId(id))) : null;
+		const using = told ? deleteLists(told.uses, many) : null;
 		const yes = await ask({
-			title: `Delete ${names.length === 1 ? names[0] : `${names.length} devices`}?`,
-			body:
-				names.length > 1
-					? names.slice(0, 8).join(', ') +
-						(names.length > 8 ? `, and ${names.length - 8} more` : '')
-					: undefined,
+			title: `Delete ${many ? `${names.length} devices` : names[0]}?`,
+			body: many
+				? names.slice(0, 8).join(', ') + (names.length > 8 ? `, and ${names.length - 8} more` : '')
+				: undefined,
 			lost: [
-				'Their names and rooms in homeCore go; recorded history stays.',
+				many
+					? 'Their names and rooms in homeCore go; recorded history stays.'
+					: 'Its name and room in homeCore go; its recorded history stays.',
 				...(fromPlugins.length > 0
 					? [
 							removed !== null
@@ -257,23 +277,35 @@
 								: 'A plugin that still reports one brings it back as new on its next report. Remove it in the plugin (or its hub) first.'
 						]
 					: []),
-				'Automations that name them are turned off until someone changes them.'
+				...(using ? using.lost : []),
+				...(!told || told.error
+					? [
+							(told?.error
+								? `homeCore did not say what uses ${told.missed === 1 ? 'one of them' : `${told.missed} of them`} (${told.error}). `
+								: '') +
+								`Automations that name ${many ? 'them' : 'it'} are turned off until someone changes them.`
+						]
+					: [])
 			],
+			lists: using?.lists.map((g) => ({
+				heading: g.heading,
+				items: g.rows.map((r) => r.name)
+			})),
 			go: 'Delete',
 			danger: true,
 			typed: names.length > 5 ? 'delete' : undefined
 		});
 		if (!yes) return;
 		busy = true;
-		const done = await deleteDevices(selected);
+		const done = await deleteDevices(ids);
 		busy = false;
-		note =
-			done.error ??
-			`${names.length === 1 ? 'One device' : `${names.length} devices`} deleted.` +
-				(done.rules.length > 0
-					? ` Turned off ${done.rules.length === 1 ? 'the automation' : `${done.rules.length} automations`} that named ${names.length === 1 ? 'it' : 'them'}: ${done.rules.join(', ')}.`
-					: '');
-		if (!done.error) picked = {};
+		tidied = null;
+		if (done.error) return void (note = done.error);
+		const title = many ? `${names.length} devices deleted` : `Deleted ${names[0]}`;
+		const lines = cleanedLines(done.rules, mergeCleaned(done.cleaned), many);
+		note = lines.length > 0 ? null : `${title}.`;
+		if (lines.length > 0) tidied = { title, lines };
+		picked = {};
 	}
 </script>
 
@@ -372,6 +404,28 @@
 		</div>
 
 		{#if note}<p class="note" role="status">{note}</p>{/if}
+		{#if tidied}
+			<section class="hc-panel tidied" role="status">
+				<div class="hc-panel-head">
+					<h2 class="hc-eyebrow">{tidied.title}</h2>
+					<button type="button" class="hc-btn small quiet" onclick={() => (tidied = null)}
+						>Close</button
+					>
+				</div>
+				<ul class="hc-list">
+					{#each tidied.lines as line, i (i)}<li class="hc-item">
+							<span class="hc-item-body">{line}</span>
+						</li>{/each}
+				</ul>
+				<div class="hc-panel-body">
+					<p class="hc-small">
+						Recorded history stays. <a href={REPLACE_HELP} target="_blank" rel="noreferrer"
+							>What deleting a device changes</a
+						>
+					</p>
+				</div>
+			</section>
+		{/if}
 
 		{#if orphans && orphans.total_orphans > 0 && !query.trim()}
 			<!-- One line, opened to read (#80): it used to take a phone's first two screens. -->

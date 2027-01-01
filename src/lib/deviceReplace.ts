@@ -1,5 +1,6 @@
 /**
- * What uses a device, and using another in its place (homeCore 0.3.28).
+ * What uses a device, and using another in its place (homeCore 0.3.28; the
+ * plugins whose own settings name it since 0.3.29).
  *
  * homeCore lists every place it holds that names a device (`GET
  * /devices/{id}/uses`): automations, scenes, alert rules, alert ignores,
@@ -9,10 +10,17 @@
  * MQTT topics) and what the new device lacks. The app's own documents follow
  * through `/ui/devices/replaced`.
  *
+ * A plugin that keeps other plugins' device ids (a thermostat's sensor, a
+ * bridge's shared devices) says so to homeCore, which lists those places
+ * under `plugins` and asks the plugin to change them. One that is stopped or
+ * does not answer is named as not asked, never left out. `count` stays what
+ * homeCore itself holds; `plugin_count` is beside it.
+ *
  * The calls, and the words a screen says about their answers.
  */
 import { kindOf } from './card.js';
 import { displayName, type CoreDevice } from './devices.js';
+import { pluginLabel } from './inventory.js';
 import { removedLabel } from './removedDevices.js';
 
 export const REPLACE_SINCE = '0.3.28';
@@ -77,12 +85,51 @@ export interface Places {
 	helpers: HelperUse[];
 	rotations: Named[];
 }
+/** One place in a plugin's own settings that names a device. */
+export interface PluginReference {
+	id: string;
+	device_id: string;
+	where: string;
+	attribute?: string;
+	access?: 'read' | 'set';
+	action?: string;
+}
+/** What one plugin says it names, or why it could not be asked. */
+export interface PluginReferences {
+	plugin_id: string;
+	asked: boolean;
+	reason?: string | null;
+	references: PluginReference[];
+}
+/** One place in a plugin's settings, before or after a replacement. */
+export interface PluginPlace {
+	id: string;
+	where: string;
+	result: 'changed' | 'would_change' | 'unchanged' | 'refused' | 'not_allowed';
+	reason?: string | null;
+	/** Something to know about a place that changed: the old switch could not be turned off. */
+	note?: string | null;
+	attribute?: string;
+	access?: 'read' | 'set';
+	action?: string;
+}
+export interface PluginPlaces {
+	plugin_id: string;
+	asked: boolean;
+	reason?: string | null;
+	places: PluginPlace[];
+}
+
 export interface DeviceUses extends Places {
 	device_id: string;
 	exists: boolean;
 	name: string | null;
+	/** The places homeCore itself holds. Plugins' are in `plugin_count`. */
 	count: number;
 	by_hand_count: number;
+	/** Since homeCore 0.3.29. */
+	plugins?: PluginReferences[];
+	plugin_count?: number;
 }
 
 export interface HandItem extends ByHand {
@@ -126,9 +173,14 @@ export interface Preview {
 	room: RoomChange;
 	compatibility: Problem[];
 	blocked: boolean;
+	/** What each plugin would do in its own settings. Since homeCore 0.3.29. */
+	plugins?: PluginPlaces[];
+	plugin_count?: number;
 }
 export interface Failed {
 	step: string;
+	/** The plugin, for a `plugin` step. */
+	plugin_id?: string | null;
 	id?: string | null;
 	name?: string | null;
 	error: string;
@@ -151,6 +203,8 @@ export interface Replaced {
 	failed: Failed[];
 	names: Names;
 	complete: boolean;
+	plugins?: PluginPlaces[];
+	plugin_count?: number;
 }
 export interface ReplaceBody {
 	to: string;
@@ -202,13 +256,113 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<An
 const one = (id: string) => `/api/v1/devices/${encodeURIComponent(id)}`;
 
 export const loadUses = (id: string) => call<DeviceUses>('GET', `${one(id)}/uses`);
+
+/** The sentence with the names homeCore or a plugin put in backticks set apart, to show as code. */
+export const codeBits = (message: string) =>
+	message
+		.split('`')
+		.map((text, i) => ({ text, code: i % 2 === 1 }))
+		.filter((b) => b.text);
 export const previewReplace = (id: string, body: ReplaceBody) =>
 	call<Preview>('POST', `${one(id)}/replace-with/preview`, body);
 export const replaceWith = (id: string, body: ReplaceBody) =>
 	call<Replaced>('POST', `${one(id)}/replace-with`, body);
 /** Delete one device; the answer says which rules it turned off and what it tidied. */
-export const deleteOne = (id: string) =>
-	call<{ affected_rules?: string[]; cleaned?: Cleaned }>('DELETE', one(id));
+export const deleteOne = (id: string, mayStayOn = false) =>
+	call<{
+		affected_rules?: string[];
+		cleaned?: Cleaned;
+		plugins?: PluginReferences[];
+		turned_off?: TurnedOff;
+	}>('DELETE', `${one(id)}${mayStayOn ? '?may_stay_on=true' : ''}`);
+
+/** Whether a switch a plugin controls was turned off before it was deleted. From homeCore 0.3.29. */
+export interface TurnedOff {
+	sent: boolean;
+	confirmed: boolean;
+	reason?: string;
+}
+
+/**
+ * A device homeCore did not delete, because a plugin switches it and it may
+ * still be on (409 `may_still_be_on`). From homeCore 0.3.29.
+ */
+export interface MayStillBeOn {
+	device_id: string;
+	name: string;
+	reason: string;
+	off_sent?: boolean;
+	controlled_by: { plugin_id: string; where: string }[];
+}
+
+/** homeCore's refusal, when it is that one. */
+export function mayStillBeOn(said: unknown): MayStillBeOn | null {
+	const s = said as Partial<MayStillBeOn> & { code?: unknown };
+	return s && s.code === 'may_still_be_on' && typeof s.device_id === 'string'
+		? {
+				device_id: s.device_id,
+				name: typeof s.name === 'string' ? s.name : s.device_id,
+				reason: typeof s.reason === 'string' ? s.reason : 'homeCore could not tell',
+				off_sent: s.off_sent === true,
+				controlled_by: Array.isArray(s.controlled_by) ? s.controlled_by : []
+			}
+		: null;
+}
+
+/** The second question: delete what may still be on all the same? */
+export function stillOnQuestion(list: MayStillBeOn[]): { title: string; lost: string[] } {
+	const one = list.length === 1;
+	const lost = list.map((d) => {
+		const by = d.controlled_by.map((c) => `${pluginLabel(c.plugin_id)} (${c.where})`).join(', ');
+		const why = d.reason.replace(/^./, (c) => c.toUpperCase());
+		return `${one ? '' : `${d.name}: `}${by || 'A plugin'} switches it. ${why}.`;
+	});
+	lost.push(
+		`Once ${one ? 'it is' : 'they are'} deleted, nothing in homeCore can turn ${one ? 'it' : 'them'} off.`,
+		`Check that ${one ? 'it is' : 'they are'} off before you go on.`
+	);
+	return {
+		title: one ? `${list[0]!.name} may still be on` : `${list.length} devices may still be on`,
+		lost
+	};
+}
+
+/**
+ * For the question before a delete: the switches that are on and that a
+ * plugin says it turns on and off. homeCore turns those off first.
+ * `on`: each device's `on` as it is now, by id.
+ */
+export function offFirstLines(
+	plugins: PluginReferences[] | undefined,
+	on: Record<string, unknown>,
+	many = false
+): string[] {
+	const out: string[] = [];
+	for (const p of plugins ?? []) {
+		const sets = p.references.filter(
+			(r) => r.access === 'set' && r.attribute === 'on' && on[r.device_id] === true
+		);
+		if (!sets.length) continue;
+		const label = pluginLabel(p.plugin_id);
+		const n = new Set(sets.map((r) => r.device_id)).size;
+		out.push(
+			many
+				? `${n === 1 ? 'One of them is' : `${n} of them are`} on, and ${label} switches ${n === 1 ? 'it' : 'them'}. homeCore turns ${n === 1 ? 'it' : 'each'} off first, then deletes it.`
+				: `It is on, and ${label} switches it (${sets.map((r) => r.where).join('; ')}). homeCore turns it off first, then deletes it.`
+		);
+	}
+	return out;
+}
+
+/** What became of turning it off, for the lines shown after a delete. */
+export function turnedOffLine(t: TurnedOff | undefined, name = 'It'): string[] {
+	if (!t) return [];
+	return [
+		t.confirmed
+			? `${name} was turned off first.`
+			: `${name} may still be on: ${t.reason ?? 'homeCore could not tell'}. Check it by hand.`
+	];
+}
 
 /**
  * The app's own documents follow a replacement homeCore made: favorites,
@@ -373,6 +527,137 @@ export function useGroups(p: Places, day?: (iso: string) => string): UseGroup[] 
 	return groups.filter((g) => g.rows.length > 0);
 }
 
+// ---- plugins' own settings ----
+
+/** How a plugin's place uses the device: "Reads its temperature". */
+export function placeUse(p: Pick<PluginReference, 'attribute' | 'access' | 'action'>): string {
+	if (p.attribute === 'on' && p.access === 'set') return 'Turns it on and off';
+	if (p.attribute) return `${p.access === 'set' ? 'Sets' : 'Reads'} its ${spaced(p.attribute)}`;
+	if (p.action) return `Runs its ${spaced(p.action)}`;
+	return '';
+}
+
+/** Why a plugin could not be asked, as a sentence: "It is stopped." */
+const whyNot = (reason?: string | null) => {
+	const r = (reason ?? '').trim().replace(/\.$/, '');
+	return r ? `${r[0]!.toUpperCase()}${r.slice(1)}.` : '';
+};
+
+const notAskedRow = (p: { plugin_id: string; reason?: string | null }, after: boolean): UseRow => ({
+	key: `p:${p.plugin_id}:not-asked`,
+	name: 'Could not be asked',
+	href: `/settings/plugins/${enc(p.plugin_id)}`,
+	kind: 'Plugin',
+	note: `${whyNot(p.reason)} Its settings may still name ${after ? 'the old device' : 'this device'}.`.trim(),
+	muted: true
+});
+
+/** The places plugins' own settings name a device, one group per plugin. */
+export function pluginUseGroups(plugins: PluginReferences[] | undefined): UseGroup[] {
+	return (plugins ?? [])
+		.map((p) => ({
+			heading: pluginLabel(p.plugin_id),
+			rows: p.asked
+				? p.references.map((r, i) => ({
+						key: `p:${p.plugin_id}:${r.id}:${r.device_id}:${i}`,
+						name: r.where,
+						href: `/settings/plugins/${enc(p.plugin_id)}`,
+						kind: 'Plugin',
+						note: placeUse(r) || undefined
+					}))
+				: [notAskedRow(p, false)]
+		}))
+		.filter((g) => g.rows.length > 0);
+}
+
+/**
+ * What plugins would do, or did, in their own settings, one group per
+ * plugin. Before (`done` false): every place with what will happen to it.
+ * After: the places that changed; the rest are in the result's `failed`.
+ */
+export function pluginChangeGroups(plugins: PluginPlaces[] | undefined, done: boolean): UseGroup[] {
+	return (plugins ?? [])
+		.map((p) => {
+			const rows: UseRow[] = [];
+			if (!p.asked && !done) rows.push(notAskedRow(p, true));
+			p.places.forEach((x, i) => {
+				const stays = x.result === 'refused' || x.result === 'not_allowed';
+				if (done ? x.result !== 'changed' : x.result === 'unchanged') return;
+				rows.push({
+					key: `p:${p.plugin_id}:${x.id}:${i}`,
+					name: x.where,
+					href: `/settings/plugins/${enc(p.plugin_id)}`,
+					kind: 'Plugin',
+					note: stays
+						? `Stays as it is: ${x.reason ?? 'the plugin will not change it'}`
+						: [placeUse(x), x.note].filter(Boolean).join('. ') || undefined,
+					muted: stays
+				});
+			});
+			return { heading: pluginLabel(p.plugin_id), rows };
+		})
+		.filter((g) => g.rows.length > 0);
+}
+
+/** How many places in plugins' settings would change, or changed. */
+export const pluginPlaceCount = (plugins: PluginPlaces[] | undefined, done: boolean) =>
+	(plugins ?? []).reduce(
+		(n, p) => n + p.places.filter((x) => x.result === (done ? 'changed' : 'would_change')).length,
+		0
+	);
+
+/** Several devices' plugin answers as one: each plugin once, each place once. */
+export function mergePlugins(all: (PluginReferences[] | undefined)[]): PluginReferences[] {
+	const by: Record<string, PluginReferences> = {};
+	for (const list of all)
+		for (const p of list ?? []) {
+			const had = by[p.plugin_id];
+			if (!had) {
+				by[p.plugin_id] = { ...p, references: [...p.references] };
+				continue;
+			}
+			// Asked for one device and not for another: what it said stands, and so does the doubt.
+			had.asked &&= p.asked;
+			had.reason ??= p.reason;
+			for (const r of p.references)
+				if (!had.references.some((x) => x.id === r.id && x.device_id === r.device_id))
+					had.references.push(r);
+		}
+	return Object.values(by);
+}
+
+/**
+ * What a deletion means for the plugins that name the device, one sentence
+ * per plugin: they keep its id, and nobody changes that for them.
+ */
+export function pluginLines(
+	plugins: PluginReferences[] | undefined,
+	many = false,
+	gone = false
+): string[] {
+	const it = many ? 'them' : 'it';
+	const out: string[] = [];
+	for (const p of plugins ?? []) {
+		const label = pluginLabel(p.plugin_id);
+		if (p.references.length) {
+			const where = [...new Set(p.references.map((r) => r.where))].join('; ');
+			out.push(
+				gone
+					? `${label} still names ${it}: ${where}. Give ${p.references.length === 1 ? 'that' : 'those'} another device in the plugin, or use another device in its place.`
+					: `${label} names ${it} in its own settings (${where}) and will keep doing so. Deleting does not change a plugin's settings.`
+			);
+		}
+		if (!p.asked)
+			out.push(
+				`${label} could not be asked whether it names ${it}. ${whyNot(p.reason)} Its settings may still name ${it}.`.replace(
+					/\s+/g,
+					' '
+				)
+			);
+	}
+	return out;
+}
+
 export const placeCount = (p: Places) =>
 	p.automations.length +
 	p.scenes.length +
@@ -419,7 +704,9 @@ export function mergeUses(all: DeviceUses[]): DeviceUses {
 			placeCount(merged) -
 			merged.automations.filter((a) => a.parts.length === 0 && !a.deleted).length,
 		by_hand_count: all.reduce((n, u) => n + u.by_hand_count, 0),
-		...merged
+		...merged,
+		plugins: mergePlugins(all.map((u) => u.plugins)),
+		plugin_count: all.reduce((n, u) => n + (u.plugin_count ?? 0), 0)
 	};
 }
 
@@ -427,9 +714,13 @@ export function mergeUses(all: DeviceUses[]): DeviceUses {
  * What deleting a device will do to what uses it, for the question asked
  * first. `many`: the question is about several devices, so "them".
  */
-export function deleteLists(u: DeviceUses, many = false): { lost: string[]; lists: UseGroup[] } {
+export function deleteLists(
+	u: DeviceUses,
+	many = false,
+	on: Record<string, unknown> = {}
+): { lost: string[]; lists: UseGroup[] } {
 	const it = many ? 'them' : 'it';
-	const lost: string[] = [];
+	const lost: string[] = offFirstLines(u.plugins, on, many);
 	const structural = u.automations.filter((a) => a.parts.length > 0);
 	if (structural.length)
 		lost.push(
@@ -450,7 +741,8 @@ export function deleteLists(u: DeviceUses, many = false): { lost: string[]; list
 		lost.push(`${plural(thresholds, 'threshold')} will have nothing to follow until changed.`);
 	if (u.rotations.length)
 		lost.push(`${plural(u.rotations.length, 'rotation')} will have nothing to play on.`);
-	return { lost, lists: useGroups(u) };
+	lost.push(...pluginLines(u.plugins, many));
+	return { lost, lists: [...useGroups(u), ...pluginUseGroups(u.plugins)] };
 }
 
 /**
@@ -476,8 +768,16 @@ export function mergeCleaned(by: Record<string, Cleaned> | undefined): Cleaned {
 	};
 }
 
-/** What a deletion tidied, one sentence each. `many`: several devices went, so "them". */
-export function cleanedLines(rules: string[], c: Cleaned | undefined, many = false): string[] {
+/**
+ * What a deletion tidied, one sentence each, then what it left in plugins'
+ * own settings. `many`: several devices went, so "them".
+ */
+export function cleanedLines(
+	rules: string[],
+	c: Cleaned | undefined,
+	many = false,
+	plugins?: PluginReferences[]
+): string[] {
 	const it = many ? 'them' : 'it';
 	const out: string[] = [];
 	if (rules.length)
@@ -513,6 +813,7 @@ export function cleanedLines(rules: string[], c: Cleaned | undefined, many = fal
 		out.push(
 			`${f.name ?? f.id ?? stepName(f.step)} still names ${many ? 'one of them' : 'it'}: ${f.error}`
 		);
+	out.push(...pluginLines(plugins, many, true));
 	return out;
 }
 
@@ -547,9 +848,30 @@ const STEPS: Record<string, string> = {
 	alert_ignores: 'Ignored alerts',
 	helpers: 'Helpers',
 	name: 'Its name',
-	room: 'Its room'
+	room: 'Its room',
+	plugin: 'Plugin settings'
 };
 export const stepName = (step: string) => STEPS[step] ?? step;
+
+/**
+ * Whether everything homeCore itself holds moved: what the app's own pages
+ * wait for. A plugin that refused or could not be asked does not hold them
+ * back; it is said, and trying again is for it.
+ */
+export const coreDone = (r: Pick<Replaced, 'failed'>) => r.failed.every((f) => f.step === 'plugin');
+
+/** What was not changed, as a row: what it is, then why. */
+export function failedText(f: Failed): { name: string; why: string } {
+	if (f.step === 'plugin' && f.plugin_id) {
+		const label = pluginLabel(f.plugin_id);
+		// "could not be asked: it is stopped" reads as a sentence about the plugin.
+		const error = f.error.replace(/^could not be asked: /, 'Could not be asked: ');
+		return f.name
+			? { name: f.name, why: `${label}: ${error}` }
+			: { name: label, why: `${error}. Its settings may still name the old device.` };
+	}
+	return { name: f.name ?? f.id ?? stepName(f.step), why: `${stepName(f.step)}: ${f.error}` };
+}
 
 /** What a replacement changed, in one line: "3 automations, 1 scene and its name". */
 export function changedText(r: Replaced): string {
@@ -561,6 +883,9 @@ export function changedText(r: Replaced): string {
 		c.alert_ignores.length ? plural(c.alert_ignores.length, 'ignored alert') : '',
 		c.helpers.length ? plural(c.helpers.length, 'helper') : '',
 		c.rotations.length ? plural(c.rotations.length, 'rotation') : '',
+		pluginPlaceCount(r.plugins, true)
+			? plural(pluginPlaceCount(r.plugins, true), 'plugin setting')
+			: '',
 		c.name ? 'its name' : '',
 		c.room ? 'its room' : ''
 	].filter(Boolean);

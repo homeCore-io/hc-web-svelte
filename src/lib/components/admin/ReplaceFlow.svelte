@@ -8,6 +8,7 @@
 <script lang="ts">
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 	import ArrowDown from '@lucide/svelte/icons/arrow-down';
+	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 	import { devices } from '#lib/devices.svelte.js';
 	import { displayName, type CoreDevice } from '#lib/devices.js';
 	import { rooms } from '#lib/rooms.svelte.js';
@@ -20,14 +21,18 @@
 	import {
 		REPLACE_HELP,
 		candidatesFor,
+		codeBits,
 		changedGroups,
+		coreDone,
+		failedText,
+		pluginChangeGroups,
+		pluginPlaceCount,
 		changedText,
 		followReplaced,
 		handText,
 		placeCount,
 		previewReplace,
 		replaceWith,
-		stepName,
 		useGroups,
 		whoName,
 		type UseGroup,
@@ -112,6 +117,11 @@
 		});
 	});
 
+	/** What the replacement changed: homeCore's places, then plugins' own. */
+	const changed = $derived(
+		result ? [...changedGroups(result), ...pluginChangeGroups(result.plugins, true)] : []
+	);
+
 	async function follow() {
 		if (!result) return;
 		followed = null;
@@ -134,18 +144,15 @@
 		}
 		result = res.data;
 		ondone?.();
-		// The app's pages follow only a replacement homeCore finished.
-		if (res.data.complete) await follow();
+		// The app's pages follow once everything homeCore holds has moved; a
+		// plugin that kept the old device does not hold them back.
+		if (coreDone(res.data)) await follow();
 	}
 
 	const roomCalled = (slug: string | null) =>
 		slug ? (rooms.list.find((r) => r.slug === slug)?.name ?? slug) : 'no room';
 	/** homeCore's sentence, with the names it put in backticks set as code. */
-	const said = (message: string) =>
-		message
-			.split('`')
-			.map((text, i) => ({ text, code: i % 2 === 1 }))
-			.filter((b) => b.text);
+	const said = codeBits;
 	const blocking = $derived(preview?.compatibility.filter((p) => p.blocks) ?? []);
 	const warnings = $derived(preview?.compatibility.filter((p) => !p.blocks) ?? []);
 	const day = (iso: string) => momentOf(iso);
@@ -173,7 +180,10 @@
 					<li class="hc-item">
 						<span class="hc-item-body" class:muted={r.muted}>
 							{#if r.href}<a href={r.href}>{r.name}</a>{:else}{r.name}{/if}
-							{#if r.note}<span class="hc-small line">{r.note}</span>{/if}
+							{#if r.note}<span class="hc-small line"
+									>{#each said(r.note) as bit, i (i)}{#if bit.code}<code>{bit.text}</code
+											>{:else}{bit.text}{/if}{/each}</span
+								>{/if}
 						</span>
 					</li>
 				{/each}
@@ -341,12 +351,16 @@
 					</label>
 				{/if}
 
-				{#if placeCount(preview.changes) > 0}
+				{@const inPlugins = pluginChangeGroups(preview.plugins, false)}
+				{@const moving = preview.count + pluginPlaceCount(preview.plugins, false)}
+				{#if placeCount(preview.changes) > 0 || inPlugins.length > 0}
 					<p class="lead">
-						{preview.count === 1 ? 'One place' : `${preview.count} places`} will use {preview.names
-							.to.after ?? preview.to.name}
+						{moving === 1 ? 'One place' : `${moving} places`} will use {preview.names.to.after ??
+							preview.to.name}
 					</p>
-					<div class="groups">{@render places(useGroups(preview.changes, day))}</div>
+					<div class="groups">
+						{@render places([...useGroups(preview.changes, day), ...inPlugins])}
+					</div>
 				{:else}
 					<p class="hc-small">Nothing homeCore holds names {fromName}.</p>
 				{/if}
@@ -375,8 +389,8 @@
 				{/if}
 
 				<p class="hc-small">
-					{fromName} keeps its recorded history and is not deleted. Plugin settings are not changed. This
-					cannot be undone in one step.
+					{fromName} keeps its recorded history and is not deleted. A plugin's own settings change only
+					where they are listed above. This cannot be undone in one step.
 				</p>
 				<div class="buttons">
 					<button type="button" class="hc-btn" onclick={reset} disabled={busy}
@@ -386,7 +400,11 @@
 						type="button"
 						class="hc-btn go"
 						disabled={busy || (preview.blocked && !accept)}
-						onclick={go}>{busy ? 'Changing' : 'Use it instead'}</button
+						aria-busy={busy}
+						onclick={go}
+						>{#if busy}<span class="hc-spin working" aria-hidden="true"
+								><LoaderCircle size={14} /></span
+							>Changing{:else}Use it instead{/if}</button
 					>
 				</div>
 			{/if}
@@ -397,11 +415,15 @@
 				<span class="hc-notice-text">
 					{result.complete
 						? `${result.names.to.after ?? result.to.name} is used instead. ${changedText(result)}`
-						: `Not everything changed. ${changedText(result)}`}
+						: coreDone(result)
+							? `${result.names.to.after ?? result.to.name} is used instead, except in the plugin settings below. ${changedText(result)}`
+							: `Not everything changed. ${changedText(result)}`}
 				</span>
 				{#if !result.complete}
 					<button type="button" class="hc-btn small" disabled={busy} onclick={go}
-						>{busy ? 'Trying' : 'Try again'}</button
+						>{#if busy}<span class="hc-spin working" aria-hidden="true"
+								><LoaderCircle size={14} /></span
+							>Trying{:else}Try again{/if}</button
 					>
 				{/if}
 			</div>
@@ -413,17 +435,21 @@
 					<h3 class="hc-eyebrow">Not changed <span class="n">{result.failed.length}</span></h3>
 					<ul class="hc-list">
 						{#each result.failed as f, i (i)}
+							{@const not = failedText(f)}
 							<li class="hc-item">
 								<span class="hc-item-body">
-									{f.name ?? f.id ?? stepName(f.step)}
-									<span class="hc-small line">{stepName(f.step)}: {f.error}</span>
+									{not.name}
+									<span class="hc-small line"
+										>{#each said(not.why) as bit, i (i)}{#if bit.code}<code>{bit.text}</code
+												>{:else}{bit.text}{/if}{/each}</span
+									>
 								</span>
 							</li>
 						{/each}
 					</ul>
 				</div>
 			{/if}
-			{#if result.complete && followed === null}
+			{#if coreDone(result) && followed === null}
 				<p class="hc-small" role="status">Updating your pages and favorites…</p>
 			{:else if followed}
 				<div class="hc-notice bad" role="alert">
@@ -433,8 +459,8 @@
 					<button type="button" class="hc-btn small" onclick={follow}>Try again</button>
 				</div>
 			{/if}
-			{#if changedGroups(result).length > 0}
-				<div class="groups">{@render places(changedGroups(result))}</div>
+			{#if changed.length > 0}
+				<div class="groups">{@render places(changed)}</div>
 			{/if}
 			{#if result.by_hand.length}
 				<div class="group">
@@ -466,6 +492,11 @@
 </section>
 
 <style>
+	.working {
+		color: inherit;
+		margin-right: var(--space-2);
+		vertical-align: -2px;
+	}
 	.wide {
 		grid-column: 1 / -1;
 	}

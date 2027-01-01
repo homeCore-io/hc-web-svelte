@@ -37,7 +37,8 @@
 		type CoreMode
 	} from '#lib/modes.js';
 	import { rulesNaming, type RuleRef } from '#lib/uses.js';
-	import { deviceCall } from '#lib/deviceAdmin.js';
+	import { deleteMode, deviceCall } from '#lib/deviceAdmin.js';
+	import { REPLACE_SINCE, loadUses, pluginLines, pluginUseGroups } from '#lib/deviceReplace.js';
 	import { MODE_PREFIX, isModeId } from '#lib/coreIds.js';
 	import SettingsPage from '#lib/components/SettingsPage.svelte';
 	import { clock } from '#lib/clock.svelte.js';
@@ -212,19 +213,29 @@
 
 	async function remove() {
 		if (!mode) return;
+		// The plugins whose own settings follow it (a time of day in a presence
+		// plugin), asked of homeCore now. They keep following it.
+		const told = core.since(REPLACE_SINCE) ? await loadUses(mode.config.id) : null;
+		const named = told?.ok ? told.data.plugins : undefined;
 		const yes = await ask({
 			title: `Delete ${mode.config.name}?`,
-			lost:
-				using.length > 0
+			lost: [
+				...(using.length > 0
 					? [
 							`${using.length === 1 ? 'One rule checks' : `${using.length} rules check`} it and won’t find it: ${using.map((r) => r.name).join(', ')}.`
 						]
-					: ['No rules check it.'],
+					: ['No rules check it.']),
+				...pluginLines(named)
+			],
+			lists: pluginUseGroups(named).map((g) => ({
+				heading: g.heading,
+				items: g.rows.map((r) => r.name)
+			})),
 			go: 'Delete',
 			danger: true
 		});
 		if (!yes) return;
-		trouble = await deviceCall('DELETE', `/modes/${encodeURIComponent(mode.config.id)}`);
+		trouble = (await deleteMode(mode.config.id)).error;
 		if (!trouble) {
 			await load();
 			void open('');
